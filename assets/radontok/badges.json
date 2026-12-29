@@ -1,0 +1,78 @@
+{
+  "_comment": "В usernames вписывайте ники с @ или без, в userIds — цифровые ID в кавычках. Можно заполнить оба списка.",
+  "categories": [
+    {
+      "id": "friends",
+      "text": "Дружеский",
+      "usernames": [],
+      "userIds": []
+    },
+    {
+      "id": "droped",
+      "text": "Создатель Droped TD",
+      "usernames": [],
+      "userIds": []
+    },
+    {
+      "id": "bee",
+      "text": "Дождался Пчёлку",
+      "usernames": [],
+      "userIds": []
+    }
+  ],
+  "badges": [
+    {
+      "id": "creator",
+      "handle": "giftedhoneybee33",
+      "text": "Создатель RadonTok",
+      "users": [],
+      "category": "creators"
+    },
+    {
+      "id": "coder",
+      "handle": "OpenAI",
+      "text": "Кодер Мода",
+      "users": [],
+      "category": "creators"
+    },
+    {
+      "id": "maintainer",
+      "handle": "googlegemini",
+      "text": "Сопровождатель по созданию",
+      "users": [],
+      "category": "creators"
+    },
+    {
+      "id": "base",
+      "handle": "narezany",
+      "text": "Маргит · Автор базы MargyT",
+      "users": [
+        "7551880794956989495"
+      ],
+      "category": "creators"
+    }
+  ],
+  "community": [
+    {
+      "id": "beta_testers",
+      "text": "Бета-тестер",
+      "color": "#94AEC5",
+      "userIds": [],
+      "usernames": []
+    },
+    {
+      "id": "bug_hunters",
+      "text": "Багоискатель",
+      "color": "#FFAA32",
+      "userIds": [],
+      "usernames": []
+    },
+    {
+      "id": "contributors",
+      "text": "Внёс вклад в развитие RadonTok",
+      "color": "#38BFF8",
+      "userIds": [],
+      "usernames": []
+    }
+  ]
+}

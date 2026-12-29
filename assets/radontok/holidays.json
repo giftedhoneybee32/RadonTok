@@ -1,0 +1,5 @@
+[
+  {"id":"new_year","start":"12-24","end":"01-08","tint":"#249CCA"},
+  {"id":"valentines","start":"02-14","end":"02-14","tint":"#E04474"},
+  {"id":"halloween","start":"10-31","end":"10-31","tint":"#EC7618"}
+]

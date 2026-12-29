@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "codename": "CytokinesisRTok 1.0 (BetaRTok)",
+  "schema": 1,
+  "revision": 1,
+  "defaultRegion": "us",
+  "pinnedRegions": [
+    "us",
+    "gb"
+  ],
+  "holidayThemes": true,
+  "github": {
+    "repository": "",
+    "branch": "main",
+    "publicKey": ""
+  }
+}
