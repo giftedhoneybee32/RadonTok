@@ -21,51 +21,35 @@ RadonTok — кастомный клиент TikTok для Android на базе
 
 Исходный код распространяется по [GPL-3.0](LICENSE) с [дополнительными условиями](ADDITIONAL-TERMS.md). Ссылки и поддержка narezany сохранены в настройках мода.
 
-## How the build works
+## Как устроена сборка
 
-The short version: **the apk is never taken apart.** No apktool, no aapt2,
-nothing that rebuilds a resource table it did not write. The build edits the
-bytes that have to change and copies everything else across exactly as it found
-it.
+Сборщик меняет только нужные байты, а остальные данные копирует без изменений. Для этого не требуется разбирать весь APK с помощью apktool или заново создавать таблицу ресурсов через aapt2.
 
-| what | how |
+| Компонент | Как он обрабатывается |
 |---|---|
-| the zip | rewritten entry by entry, each one still compressed the way it arrived; `resources.arsc` stays stored and four-byte aligned |
-| `AndroidManifest.xml` | parsed and rebuilt by `margyt/axml.py`, which round-trips aapt2's own output byte for byte |
-| `resources.arsc` | read to find where things live, and written only in place: a colour repainted where it lies, never a byte moved |
-| the icon | the files behind the existing resource are replaced, so no new id is ever needed |
-| the accent | `margyt/palette.py` moves the whole family of reds onto the chosen colour, in the table and in every compiled xml that draws one |
-| the theme | `margyt/nightly.py` reads the style table to find which colours TikTok itself repaints between light and dark, and writes that set into the mod |
-| the dex | the files that hold something worth rewriting go through baksmali and smali; the rest are copied |
-| the mod | javac and d8, in as the next `classesN.dex` — the run has to be unbroken or the runtime stops reading |
-| the landing sites | every static a rewrite points at is checked against the mod's own dex before the apk is written: smali assembles a call to a method nobody wrote without a word, and the runtime only finds out on the screen that reaches it |
+| ZIP-архив | Сборщик переписывает архив по одной записи, сохраняя исходный способ сжатия каждой. Файл `resources.arsc` остаётся несжатым с выравниванием по границе четырёх байт. |
+| `AndroidManifest.xml` | Модуль `margyt/axml.py` разбирает и заново собирает манифест. Без правок результат побайтно совпадает с исходным файлом aapt2. |
+| `resources.arsc` | Сборщик находит нужные значения в таблице ресурсов и меняет цвета на месте, сохраняя все смещения. |
+| Иконка | Сборщик заменяет файлы существующего ресурса, поэтому новый идентификатор не нужен. |
+| Акцентный цвет | Модуль `margyt/palette.py` заменяет всю гамму красных оттенков оттенками выбранного цвета в таблице ресурсов и во всех скомпилированных XML-файлах, где они используются. |
+| Тема | Модуль `margyt/nightly.py` определяет по таблице стилей, какие цвета TikTok меняет при переключении светлой и тёмной тем, и записывает их в мод. |
+| DEX-файлы | Файлы, требующие правок, проходят через baksmali и smali. Остальные копируются без изменений. |
+| Мод | Сборщик компилирует мод с помощью javac и d8 и добавляет его как очередной `classesN.dex`. При пропуске номера среда выполнения прекращает загрузку следующих файлов. |
+| Целевые методы | Перед записью APK сборщик проверяет, что все статические методы, на которые направлены изменённые вызовы, есть в DEX-файле мода. Иначе smali без предупреждения соберёт вызов отсутствующего метода, а ошибка проявится только при открытии соответствующего экрана. |
 
-Five files in `inject/java/` are written by the build rather than by hand —
-`Version`, `Baked`, `Nightly`, `Anchors`, `Emblem` and `Icons` — and each says
-so at the top. They hold what only the apk in front of the build can know: what
-it calls itself, what colour it was baked with, which colours are themed, and
-where the methods the mod hands calls back to actually live.
+При сборке в `inject/java/` автоматически создаются файлы `Version`, `Baked`, `Nightly`, `Anchors`, `Emblem` и `Icons`. В начале каждого есть пометка об этом. Они содержат сведения о версии исходного APK, выбранном акцентном цвете, цветах темы и расположении методов, которым мод передаёт вызовы.
 
-The package name stays TikTok's. Renaming it is what made the earlier version of
-this repository hard to trust: provider authorities collide with the official
-app, the OAuth redirect scheme ends up claimed twice, and every
-`com.zhiliaoapp.musically.something` string inside fifty-two dex files becomes
-half true. The cost of keeping it is that the two cannot be installed side by
-side — the signature differs, so Android will not put this one over the
-official app, and the official app has to go first.
+Имя пакета остаётся таким же, как у TikTok. В прежних версиях переименование приводило к конфликтам идентификаторов поставщиков данных с официальным приложением. Два приложения регистрировали одну схему перенаправления OAuth, а строки вида `com.zhiliaoapp.musically.something` в 52 DEX-файлах лишь частично соответствовали новому имени.
 
-The one permission the build adds is `REQUEST_INSTALL_PACKAGES`, and only
-because the mod offers its own updates.
+Из-за одинакового имени пакета установить оба приложения одновременно нельзя. Подписи различаются, поэтому перед установкой мода придётся удалить официальный TikTok.
 
-## Building it yourself
+Для установки собственных обновлений мод запрашивает единственное дополнительное разрешение `REQUEST_INSTALL_PACKAGES`.
 
-You need a JDK (17 or newer) and Python 3. Nothing else: smali, d8, android.jar
-and the signer are downloaded into `tools/` on the first run, each pinned to a
-version. And a **universal** apk of TikTok **47.9.3**, the version the current
-patches are written against — on APKMirror the variant of type **APK**, not
-**BUNDLE**, `arm64-v8a`, `nodpi`. A split has no resource table of its own to
-read. The exact apk the releases are built from is also at
-`https://margy.narez.xyz/original/tiktok-47-9-3.apk`.
+## Самостоятельная сборка
+
+Понадобятся JDK 17 или новее и Python 3. При первом запуске сборщик скачает в `tools/` заранее заданные версии smali, d8, android.jar и утилиты подписи.
+
+Патчи рассчитаны на **универсальный APK TikTok 47.9.3**. На APKMirror выберите **APK** с параметрами `arm64-v8a`, `nodpi`. Вариант **BUNDLE** не подходит, поскольку у отдельной части пакета нет собственной таблицы ресурсов для чтения. Исходный APK для релизных сборок также доступен по адресу `https://margy.narez.xyz/original/tiktok-47-9-3.apk`.
 
 ```bash
 git clone https://github.com/giftedhoneybee32/RadonTok.git
@@ -73,118 +57,94 @@ cd RadonTok
 MARGYT_ART=1 ./build.sh path/to/tiktok-47-9-3.apk
 ```
 
-`MARGYT_ART=1` is how the releases are built: with the runtime hooks described
-above. Without it everything is done by rewriting the bytecode, as it was
-before 2.5.
+Релизные сборки используют `MARGYT_ART=1` для перехвата вызовов во время работы приложения. Без этой переменной сборщик ограничивается изменением байткода, как в версиях до 2.5.
 
-The apk lands in `build/`. Reaching the colour where it actually lives means
-opening most of the dex files rather than a handful, so the first build is
-minutes of taking them apart and putting them back, several at a time and as
-many as the machine has memory for.
+Готовый APK появится в `build/`. Чтобы заменить цвета во всех местах, где они заданы, сборщику приходится обрабатывать большинство DEX-файлов. Первая сборка занимает несколько минут. Файлы разбираются и собираются параллельно, а число одновременных задач зависит от доступной памяти.
 
-The builds after it are shorter, because three things are kept in
-`~/.cache/margyt-dex`: every dex taken apart, every patched dex under a name
-made from what was rewritten in it, and which of those a given set of rules
-led to. Change only the mod's Java and no dex is opened at all; change one
-hook and every dex is rewritten again but only the ones that came out
-different are reassembled. `MARGYT_NO_CACHE=1` ignores all of it,
-`MARGYT_WORKERS` says how many dex files to do at once.
+Последующие сборки идут быстрее благодаря кешу в `~/.cache/margyt-dex`. В нём хранятся разобранные DEX-файлы, исправленные файлы с именами, зависящими от внесённых изменений, и соответствия между наборами правил и результатами.
+
+Если изменился только Java-код мода, сборщик даже не открывает исходные DEX-файлы. При изменении одного перехватчика он повторно применяет правила ко всем файлам, но пересобирает только те, где результат изменился. Переменная `MARGYT_NO_CACHE=1` отключает кеш, а `MARGYT_WORKERS` задаёт число одновременно обрабатываемых DEX-файлов.
+
+Пример вывода сборщика в переводе на русский язык
 
 ```
-==> Opening the apk
-    26151 entries
-    package com.zhiliaoapp.musically, staying as it is
+==> Открытие APK
+    26151 запись
+    имя пакета com.zhiliaoapp.musically остаётся без изменений
     minSdk 23, dex 035
-==> The accent colour
+==> Акцентный цвет
     #FE2C55
-==> Rewriting the bytecode
-    38 of 52 dex files mention it
+==> Изменение байткода
+    совпадения найдены в 38 из 52 DEX-файлов
     classes22.dex: 21 (getSimCountryIso x1, getSimState x10, ...)
 ```
 
-To move the brand colour everywhere, including the pictures the palette cannot
-reach while the app runs:
+Эта команда меняет фирменный цвет везде, включая изображения, которые нельзя перекрасить во время работы приложения.
 
 ```bash
 ./build.sh path/to/tiktok.apk --accent 38BFF8
 ```
 
-Everything the build produces is made for the apk's own minSdk, and it checks:
-a dex assembled for a newer api is stamped with a newer format, and an Android
-that does not know that format refuses the whole app rather than the one file.
-TikTok's is dex 035, back to Android 6 — which is not where this would have been
-noticed.
+Сборщик создаёт и проверяет все компоненты с учётом minSdk исходного APK. При сборке под более новый API DEX-файл может получить более новый формат. Если Android не распознает этот формат, он отклонит всё приложение. TikTok использует формат DEX 035, совместимый с Android 6. На более новых устройствах такую ошибку легко пропустить.
 
-If a rewrite matches nothing where it must match something, the build stops
-rather than handing you an apk that quietly does nothing.
+Если обязательное правило замены не находит ни одного совпадения, сборка останавливается. Это исключает выпуск APK, в котором нужная правка не сработала.
 
-## Tests
+## Тесты
 
-Generate the test fixture locally with Android SDK Build Tools and an Android platform JAR.
-The repository includes its sources in `tests/fixture/`.
+Сначала создайте тестовый APK локально с помощью Android SDK Build Tools и JAR-файла платформы Android. Исходники тестового приложения находятся в `tests/fixture/`.
 
 ```bash
 bash tests/make_fixture.sh /path/to/aapt2 /path/to/android.jar
 python3 -m unittest discover tests
 ```
 
-## What this repository does not contain
+## Чего нет в репозитории
 
-- **TikTok's apk**, and nothing derived from it: not the resources, not the
-  smali. It is someone else's proprietary code and it is not ours to
-  redistribute. The build needs the apk; you bring your own.
-- **A signing key.** uber-apk-signer uses its own debug one. Ship the result to
-  anyone and they will have to uninstall before they can take an update signed
-  by a different key.
+- **APK TikTok и производных файлов**, включая ресурсы и код smali. Это закрытый код стороннего разработчика, и у нас нет права его распространять. Для сборки понадобится собственная копия APK.
+- **Ключа подписи.** Утилита uber-apk-signer использует собственный отладочный ключ. Если распространить такую сборку, пользователям придётся удалить её перед установкой обновления, подписанного другим ключом.
 
-## Files here
+## Файлы репозитория
 
-| | |
+| Файл или каталог | Назначение |
 |---|---|
-| `build.sh` | the whole thing, one command |
-| `margyt/axml.py` | binary XML: parse, edit, write |
-| `margyt/arsc.py` | the resource table, read and patched in place |
-| `margyt/apkzip.py` | the zip, rewritten entry by entry |
-| `margyt/dexpatch.py` | every rewrite, and what it is anchored on |
-| `margyt/palette.py` | which colours the accent takes over, and what it turns them into |
-| `margyt/nightly.py` | which colours TikTok itself repaints between light and dark |
-| `margyt/icon.py` | the icon, replaced file by file |
-| `margyt/png.py` | just enough PNG to resize an icon, so Pillow is not needed |
-| `margyt/vector.py` | vector drawables, compiled without aapt2 |
-| `margyt/plugin.py` | packs a folder into an `.mtp`, with the same pinned toolchain |
-| `margyt/delta.py` | makes and applies `.mpatch` updates |
-| `native/margyhook/` | the runtime hook library, built on LSPlant |
-| `third_party/lsplant/` | the built library and the licences of what it links |
-| `server/` | the MargyT server: badges, frames, gifts, coins, codes, hotfixes, the Telegram bot |
-| `patcher/` | the old Margy Patcher, and `catalog.json`, the list of releases Margy Store reads |
-| `inject/java/` | the mod itself: its screen, and the methods the rewrites land in |
-| `version.json` | what the latest release is, read from here by every install |
-| `docs/plugins.md` | the plugin format, the hooks, and the honest part about safety |
-| `docs/mtui.md` | the `.mtui` interface style format |
-| `examples/hello/` | a plugin small enough to read in a minute |
-| `icons/` | the Material icons the settings screen draws, Apache 2.0 |
-| `icon_out/` | the app icon: the 512px master the build scales from, and the density set |
-| `tests/` | test fixture sources and assertions |
+| `build.sh` | Запуск всей сборки одной командой |
+| `margyt/axml.py` | Разбор, изменение и запись двоичного XML |
+| `margyt/arsc.py` | Чтение таблицы ресурсов и внесение правок на месте |
+| `margyt/apkzip.py` | Перезапись ZIP-архива по одной записи |
+| `margyt/dexpatch.py` | Правила изменения байткода и признаки, по которым определяются места замены |
+| `margyt/palette.py` | Выбор исходных цветов и расчёт новых оттенков акцентного цвета |
+| `margyt/nightly.py` | Определение цветов, которые TikTok меняет при переключении светлой и тёмной тем |
+| `margyt/icon.py` | Пофайловая замена иконки |
+| `margyt/png.py` | Изменение размера иконки в формате PNG без Pillow |
+| `margyt/vector.py` | Компиляция векторных изображений без aapt2 |
+| `margyt/plugin.py` | Упаковка папки в файл `.mtp` с помощью того же набора инструментов фиксированных версий |
+| `margyt/delta.py` | Создание и применение обновлений `.mpatch` |
+| `native/margyhook/` | Библиотека перехвата вызовов во время работы приложения на базе LSPlant |
+| `third_party/lsplant/` | Собранная библиотека и лицензии связанных с ней компонентов |
+| `server/` | Сервер MargyT для работы с бейджами, рамками, подарками, монетами, кодами, срочными исправлениями и Telegram-ботом |
+| `patcher/` | Прежний инструмент Margy Patcher и файл `catalog.json` со списком релизов для Margy Store |
+| `inject/java/` | Код мода, включая экран настроек и методы, на которые перенаправляются вызовы |
+| `version.json` | Сведения о последнем релизе, которые читают установленные экземпляры приложения |
+| `docs/plugins.md` | Формат плагинов, перехват вызовов и ограничения безопасности |
+| `docs/mtui.md` | Формат стилей интерфейса `.mtui` |
+| `examples/hello/` | Небольшой пример плагина, который можно изучить за минуту |
+| `icons/` | Иконки Material для экрана настроек под лицензией Apache 2.0 |
+| `icon_out/` | Исходная иконка приложения размером 512 пикселей для масштабирования при сборке и набор вариантов для разных плотностей экрана |
+| `tests/` | Исходники тестового приложения и проверки |
 
-`margyt/dexpatch.py` is the file to read before moving the mod to a newer
-TikTok. Everything else is either ours outright or finds its own targets; the
-rewrites are the part that has to find them again in a rebuilt apk.
+Перед переносом мода на более новую версию TikTok начните с `margyt/dexpatch.py`. Остальные компоненты либо полностью принадлежат проекту, либо сами находят нужные объекты. Для правил изменения байткода в новой сборке APK придётся заново определить места замены.
 
-## Licence
+## Лицензия
 
-- **Original project:** MargyT by `narezany` ([https://git.narez.xyz/narezany/MargyT](https://git.narez.xyz/narezany/MargyT))
-- **Fork & modifications:** RadonTok by **GiftedHoneyBee33**
+- **Оригинальный проект** — MargyT by `narezany` ([https://git.narez.xyz/narezany/MargyT](https://git.narez.xyz/narezany/MargyT))
+- **Форк и модификации** — RadonTok by **GiftedHoneyBee33**
 
-GPL-3.0-or-later, with additional terms under its section 7 that are in
-[ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md). The short version: fork it, change
-it, ship it, but leave the screen that names the author and asks for support
-where people can see it, and say that your build is yours rather than his.
+Проект распространяется по лицензии GPL-3.0-or-later с дополнительными условиями согласно разделу 7. Они приведены в [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md).
 
-Up to 0.23.2 this was MIT and those copies stay MIT.
+Вы можете создавать форки, изменять и распространять проект. Сохраните на видном месте экран с именем автора и предложением поддержать его. Явно укажите, что изменённую сборку выпускаете вы и что автор оригинала её не выпускает.
 
-TikTok's apk is not here and its terms are its own: this repository is patches,
-not a redistribution.
+До версии 0.23.2 включительно проект распространялся по лицензии MIT. Для этих копий она остаётся в силе.
 
-The Material icons under `icons/` are Google's, Apache 2.0. The Ysabeau and
-Commissioner fonts of the Margy design are under the SIL Open Font License, with
-the texts next to them in `assets/fonts/`.
+На APK TikTok распространяются собственные условия. Репозиторий содержит патчи и не включает сам APK.
+
+Иконки Material в `icons/` принадлежат Google и распространяются по лицензии Apache 2.0. Шрифты Ysabeau и Commissioner из оформления Margy распространяются по лицензии SIL Open Font License. Тексты лицензий находятся рядом со шрифтами в `assets/fonts/`.
