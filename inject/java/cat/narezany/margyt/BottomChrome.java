@@ -25,7 +25,10 @@ final class BottomChrome {
     static void protect(View view) {
         if (view == null) return;
         // the mod's own bar has put the backing away on purpose
-        if (NavBar.wears(view)) return;
+        if (NavBar.wears(view) || SystemBars.is(view)) {
+            if (isRail(view)) restore();
+            return;
+        }
         if (rail.get() != view) { restore(); rail = new WeakReference<View>(view); }
         if (backing != null && view.getBackground() == backing) {if(shield!=null){if(shield.getAlpha()!=255)shield.setAlpha(255);if(shield.getColor()!=Color.BLACK)shield.setColor(Color.BLACK);if(shield.getColorFilter()!=null)shield.clearColorFilter();}return;}
         // Retain native styling above the backing, including future background changes.
@@ -38,7 +41,7 @@ final class BottomChrome {
 
     static void restore() {
         View view = rail.get();
-        if (view != null && view.getBackground() == backing) view.setBackgroundDrawable(original);
+        if (view != null && backing != null && view.getBackground() == backing) view.setBackgroundDrawable(original);
         rail = new WeakReference<View>(null);
         original = null; backing = null;shield=null;
     }

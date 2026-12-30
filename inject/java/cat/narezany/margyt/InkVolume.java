@@ -97,8 +97,7 @@ final class InkVolume {
             win.setDimAmount(0f);
             win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             win.setWindowAnimations(0);
-            win.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            win.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             dialog.setContentView(made, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             dialog.setCanceledOnTouchOutside(false);
             win.getDecorView().setPadding(0, 0, 0, 0);
@@ -108,7 +107,10 @@ final class InkVolume {
             at.height = Math.round(TALL * metrics.density);
             at.gravity = Gravity.TOP | Gravity.RIGHT;
             at.x = 0;
-            at.y = Math.max(0, Math.round(metrics.heightPixels * .36f - TALL * metrics.density / 2f));
+            android.graphics.Rect safe = SystemBars.safe(activity.getWindow().getDecorView().getRootWindowInsets());
+            int available = Math.max(1, metrics.heightPixels - safe.top - safe.bottom);
+            at.height = Math.min(at.height, available);
+            at.y = Math.max(0, Math.min(available - at.height, Math.round(available * .36f - at.height / 2f)));
             win.setAttributes(at);
             window = dialog;
             swell = made;

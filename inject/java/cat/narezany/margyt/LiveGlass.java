@@ -222,6 +222,7 @@ final class LiveGlass {
         }
 
         int iw = Math.round(w), ih = Math.round(h);
+        if (iw <= 0 || ih <= 0) return;
         if(!dirty&&fill.hasDisplayList()&&iw==oldWidth&&ih==oldHeight&&tint==oldTint&&level==oldLevel&&bend==lastBend
                 &&rTop==oldRadius&&rBottom==lastBottom&&oldDx==dx&&oldDy==dy){
             canvas.drawRenderNode(fill);
@@ -233,7 +234,8 @@ final class LiveGlass {
         float radius = Math.min(rTop, Math.min(w, h) / 2f);
         outline.setRoundRect(0, 0, iw, ih, radius);
         fill.setOutline(outline);
-        fill.setClipToOutline(true);
+        // Clip the two radii independently for a sheet with square lower corners.
+        fill.setClipToOutline(rTop == rBottom);
         float thick = Math.max(1f, Math.min(11f * density, Math.min(w, h) / 5f));
         if (bend && android.os.Build.VERSION.SDK_INT >= 33) {
             Lens shaded = lens instanceof Lens ? (Lens) lens : null;

@@ -53,12 +53,12 @@ ALARM_ACTIONS = [
 # builds the list -- but the screen has to still be called this for the mod to
 # recognise it, so the build checks rather than hopes.
 TIKTOK_SETTINGS = "com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity"
-LABEL = "MargyT"
+LABEL = "RadonTok"
 
 # The screen has no launcher entry of its own -- it is opened from the row in
 # TikTok's settings -- but an activity still wants a label: it is what the
 # recents card and any "open with" list show.
-SETTINGS_LABEL = "MargyT settings"
+SETTINGS_LABEL = "RadonTok settings"
 SETTINGS_THEME = "Theme_DeviceDefault_Light_NoActionBar"
 
 # what a renamed provider authority ends in, so two mods of the same app can
@@ -167,7 +167,7 @@ class Build:
         self.key_password = key_password
         self.test = test
         self.lite = False
-        self.accent = dexpatch.TIKTOK_PINK if accent is None else accent
+        self.accent = 0xFF38BFF8 if accent is None else accent
         self.started = time.time()
         self.patched_dex_count = 0
         self.total_dex_count = 0
@@ -342,6 +342,10 @@ class Build:
         self.add_assets(apk)
         self.add_prerecoloured(apk)
 
+        if not self.lite:
+            with open(os.path.join(self.root, "version.json"), encoding="utf-8") as release:
+                code = json.load(release)["versionCode"]
+            manifest_module.set_version_code(manifest, max(code, manifest_module.version_code(manifest)))
         apk.replace("AndroidManifest.xml", manifest.build())
         if extended is not None:
             apk.replace("resources.arsc", extended, STORED)
@@ -452,10 +456,8 @@ class Build:
         one thing it refuses to do -- so the emblem travels as bytes in a class
         instead, and is decoded once when it is first drawn.
         """
-        source = os.path.join(self.root, "icon_out", "mipmap-xxhdpi",
-                              "ic_launcher_foreground.png")
-        with open(source, "rb") as handle:
-            png = base64.b64encode(handle.read()).decode("ascii")
+        badge = self._radon_image(108)
+        png = base64.b64encode(badge).decode("ascii")
         chunks = [png[at:at + 76] for at in range(0, len(png), 76)]
         body = "\n                    + ".join('"%s"' % chunk for chunk in chunks)
 
@@ -475,7 +477,7 @@ class Build:
                 "    static final String PNG =\n            %s;\n"
                 "}\n" % body
             )
-        self.detail("emblem: %d bytes of png in the code" % os.path.getsize(source))
+        self.detail("emblem: %d bytes of png in the code" % len(badge))
 
     def write_icons(self) -> None:
         """Put the settings screen's icons into the code.
@@ -595,7 +597,7 @@ class Build:
                            "true" if ART else "false",
                            "true" if os.environ.get("MARGYT_PROFILEABLE") == "1" else "false")
             )
-        self.detail("MargyT %s%s%s on TikTok %s%s"
+        self.detail("RadonTok %s%s%s on TikTok %s%s"
                     % ("Lite " if self.lite else "", mod, " «%s»" % name if name else "", tiktok, ", a test build" if test else ""))
 
     def write_theme(self, arsc: Arsc) -> None:
@@ -666,6 +668,8 @@ class Build:
         """
         asset_root = os.path.join(self.root, "assets")
         entries = emoji_asset_entries(asset_root)
+        for name in ("config.json", "holidays.json", "countries.json", "badges.json"):
+            entries.append(("assets/radontok/" + name, os.path.join(asset_root, "radontok", name)))
         entries.append(("assets/margyt/meow.ogg", os.path.join(asset_root, "meow.ogg")))
         entries.append(("assets/margyt/licenses/liquid-glass-MIT.txt",
                         os.path.join(self.root, "third_party", "liquid-glass", "LICENSE")))
@@ -784,32 +788,29 @@ class Build:
     ICON_ALIAS = "cat.narezany.margyt.Icon"
 
     def _default_icon_png(self) -> str:
-        """The bitmap the default icon's sizes are made from: the picture default when there is one."""
-        if artwork.DEFAULT_RASTER:
-            full = os.path.join(self.root, artwork.DEFAULT_RASTER, "full.png")
-            if os.path.exists(full):
-                return full
-        return os.path.join(self.root, artwork.MASTER_PNG)
+        return os.path.join(self.root, "assets", "radontok", "icon.png")
+
+    def _radon_image(self, size, monochrome=False):
+        from PIL import Image
+        from io import BytesIO
+        with Image.open(self._default_icon_png()) as source:
+            image = source.convert("RGBA").resize((size, size), Image.LANCZOS)
+        if monochrome:
+            mask = image.getchannel("G").point(lambda value: max(0, min(255, (value - 40) * 2)))
+            image = Image.new("RGBA", image.size, "white")
+            image.putalpha(mask)
+        out = BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
 
     def _default_icon_layers(self):
-        """The picture default's adaptive layers, 432 px (108 dp at xxxhdpi), or None for the vector note."""
-        if not artwork.DEFAULT_RASTER:
-            return None
-        folder = os.path.join(self.root, artwork.DEFAULT_RASTER)
-        if not all(os.path.exists(os.path.join(folder, n + ".png")) for n in ("background", "foreground", "full")):
-            return None
         from PIL import Image
-        import io as _io
-        layers = {}
-        for key, name in (("background", "background"), ("foreground", "foreground"), (None, "full")):
-            with Image.open(os.path.join(folder, name + ".png")) as picture:
-                out = _io.BytesIO()
-                picture.convert("RGBA").resize((432, 432), Image.LANCZOS).save(out, "PNG", optimize=True)
-                layers[key] = out.getvalue()
-        # themed icons (Android 13): the default's own one-colour layer, added with the choices (add_icon_choices)
-        if os.path.exists(os.path.join(folder, "monochrome.png")):
-            layers["monochrome_id"] = self._icon_id(self._mono_index(default=True))
-        return layers
+        from io import BytesIO
+        background = BytesIO()
+        Image.new("RGBA", (432, 432), "#0F172A").save(background, "PNG")
+        picture = self._radon_image(432)
+        return {"background": background.getvalue(), "foreground": picture, None: picture,
+                "monochrome_id": self._icon_id(self._mono_index(default=True))}
 
     def _icon_files(self) -> List[str]:
         return [os.path.join(self.root, "icons", "launcher", key + ".png")
@@ -968,15 +969,9 @@ class Build:
         mono_path = "res/margyt/note_mono.png"
         apk.add(mono_path, self._note_monochrome())
         layers = [("note_mono", mono_path, mono_path)]
-        party_mono = os.path.join(self.root, artwork.DEFAULT_RASTER or "", "monochrome.png")
-        if artwork.DEFAULT_RASTER and os.path.exists(party_mono):
-            from PIL import Image
-            import io as _io
-            out = _io.BytesIO()
-            with Image.open(party_mono) as picture:
-                picture.convert("RGBA").resize((432, 432), Image.LANCZOS).save(out, "PNG", optimize=True)
-            apk.add("res/margyt/default_mono.png", out.getvalue())
-            layers.append(("default_mono", "res/margyt/default_mono.png", "res/margyt/default_mono.png"))
+        mono = "res/margyt/default_mono.png"
+        apk.add(mono, self._radon_image(432, monochrome=True))
+        layers.append(("default_mono", mono, mono))
 
         extended = resadd.add_adaptive_icons(arsc.build(), self.ICON_PACKAGE, rows + backs + fronts + layers)
         self.detail("%d icons added to the resource table as package 0x%02X, adaptive with a themed layer from Android 8"

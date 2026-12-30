@@ -253,7 +253,7 @@ public class SettingsActivity extends Activity {
 
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(0, statusBar(), 0, dp(32));
+        column.setPadding(0, 0, 0, dp(32));
         scroll.addView(column, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -263,6 +263,9 @@ public class SettingsActivity extends Activity {
         root.addView(scroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // The root owns the safe area for the scroll view, dock and floating controls.
+        if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        SystemBars.fit(root);
         setContentView(root);
         Design.page(this, root, skin.page);
         if(getIntent().getBooleanExtra("margyt_quick",false))settingsGroup=QUICK_PAGE;
@@ -317,7 +320,7 @@ public class SettingsActivity extends Activity {
         quickCard(liveToggleRow("fast_forward", Local.of("Спонсор-блок"), SponsorBlock.enabled(), on -> SponsorBlock.set(SponsorBlock.KEY_ON, on)),
                 Local.of("Куски, где автор что-то рекламирует, пропускаются сами, а вернуться можно кнопкой «Вернуть»."));
         LinearLayout all = card();
-        all.addView(actionRow("tune", Local.of("Все настройки MargyT"), null, () -> {
+        all.addView(actionRow("tune", Local.of("Все настройки RadonTok"), null, () -> {
             if (navigating) return;
             navigating = true;
             Motion.navigate(column, 1f, () -> { settingsGroup = 0; settingsPage = null; navigate(); navigating = false; });
@@ -456,7 +459,7 @@ public class SettingsActivity extends Activity {
         out.append("⚡ ").append(Local.of("Вовлечённость")).append(": ").append(share(engaged, views)).append('\n');
         if (s.getLong("created") > 0) out.append("🕒 ").append(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.LONG,
                 java.text.DateFormat.SHORT).format(new java.util.Date(s.getLong("created") * 1000L))).append('\n');
-        out.append("🔗 ").append(postLink(s)).append("\n\nMargyT");
+        out.append("🔗 ").append(postLink(s)).append("\n\nRadonTok");
         return out.toString();
     }
 
@@ -758,13 +761,11 @@ public class SettingsActivity extends Activity {
         try {
             getWindow().setStatusBarColor(Design.margy() ? 0 : skin.page);
             getWindow().setNavigationBarColor(skin.page);
-            if (Design.margy()) {
-                getWindow().getDecorView().setSystemUiVisibility(android.os.Build.VERSION.SDK_INT >= 26 && NavBar.bright(skin.page) > .5f
-                        ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR | (Ink.light() ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0) : Ink.light() ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
-            } else if (!skin.dark()) {
-                getWindow().getDecorView().setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-            }
+            View decor = getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26) light |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(skin.dark() ? flags & ~light : flags | light);
         } catch (Throwable ignored) {
         }
     }
@@ -805,7 +806,6 @@ public class SettingsActivity extends Activity {
         if (dock != null) { root.removeView(dock); dock = null; dockShown = false; }
         if (floatingSearch != null) { root.removeView(floatingSearch); floatingSearch = null; }
         if (Design.fluent()) root.setBackground(mica()); else root.setBackgroundColor(skin.page);
-        if (liftWatch != null) { root.getViewTreeObserver().removeOnGlobalLayoutListener(liftWatch); liftWatch = null; }
         homeHero = settingsGroup == 0 && !Version.LITE && !Design.frosted();
         if (settingsGroup == 0 && !Version.LITE && Design.frosted() && searchQuery.length() == 0) {
             glassHome();
@@ -872,7 +872,7 @@ public class SettingsActivity extends Activity {
         Shelf open = shelf(settingsPage);
         if (open != null && open.group != settingsGroup) { settingsPage = null; open = null; }
         if (open != null && open.id.equals("tongue")) askDesks();
-        if (!homeHero) column.addView(title(settingsGroup == 0 ? (Version.LITE ? "MargyT Lite" : "MargyT") : open != null ? margyName(open) : groupName(settingsGroup)));
+        if (!homeHero) column.addView(title(settingsGroup == 0 ? (Version.LITE ? "RadonTok Lite" : "RadonTok") : open != null ? margyName(open) : groupName(settingsGroup)));
         // 2.3.1: the birthday letter, a gold note under the title that opens the invitation
         if (!homeHero && settingsGroup == 0 && searchQuery.length() == 0) {
             View letter = Party.letter(this, null);
@@ -947,13 +947,15 @@ public class SettingsActivity extends Activity {
     private View inkCap;
 
     private void inkCap() {
+        if (inkCap != null) return;
         inkCap = new View(this);
         GradientDrawable shape = new Design.FixedGradient();
         float r = dp(20);
         shape.setCornerRadii(new float[] {0, 0, 0, 0, r, r, r, r});
         shape.setColor(Ink.body());
         inkCap.setBackground(shape);
-        root.addView(inkCap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, statusBar(), Gravity.TOP));
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-1, dp(12), Gravity.TOP);
+        root.addView(inkCap, at);
     }
 
     private ImageView margyMark(String glyph, String said, View.OnClickListener tap) {
@@ -981,7 +983,7 @@ public class SettingsActivity extends Activity {
     }
 
     private View margyBar() {
-        inkHead = new InkHead(this, statusBar(), 26, 26);
+        inkHead = new InkHead(this, 0, 26, 26);
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1016,7 +1018,7 @@ public class SettingsActivity extends Activity {
     }
 
     private InkHead margyHead(boolean dripping) {
-        final InkHead head = new InkHead(this, statusBar(), 26, 22);
+        final InkHead head = new InkHead(this, 0, 26, 22);
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1050,7 +1052,7 @@ public class SettingsActivity extends Activity {
         if (!dripping) return head;
 
         final TextView word = new TextView(this);
-        word.setText(Version.LITE ? "MargyT Lite" : "MargyT");
+        word.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
         word.setTextColor(Ink.milk());
         Ink.head(word, 54);
         word.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1214,13 +1216,14 @@ public class SettingsActivity extends Activity {
         keep.addView(actionRow("download", Local.of("Загрузить настройки"), null, this::pickBackup));
         keep.addView(actionRow("school", Local.of("Обучение"), null, () -> Tutorial.show(this)));
         column.addView(wrap(keep));
+        projectCards();
 
         LinearLayout foot = new LinearLayout(this);
         foot.setOrientation(LinearLayout.HORIZONTAL);
         foot.setGravity(Gravity.CENTER_VERTICAL);
         foot.setPadding(dp(24), dp(6), dp(14), dp(10));
         TextView version = new TextView(this);
-        version.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + Version.MOD);
+        version.setText((Version.LITE ? "RadonTok Lite " : "RadonTok ") + releaseLabel());
         version.setTextColor(Ink.onPageDim());
         version.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         version.setOnClickListener(v -> aboutPanel());
@@ -1846,7 +1849,7 @@ public class SettingsActivity extends Activity {
         diagnostics.addView(quiet(Local.of("Нужно, только если присылаешь отчёт о лагах. Пока включено, немного тратит батарею.")));
         diagnostics.addView(line());
         diagnostics.addView(actionRow("article", Text.COPY_DIAGNOSTICS, null,
-                () -> copy("MargyT diagnostics", DevMode.isOn()
+                () -> copy("RadonTok diagnostics", DevMode.isOn()
                         ? Diagnostics.fullReport() : Diagnostics.report())));
         column.addView(wrap(diagnostics));
 
@@ -2194,7 +2197,7 @@ public class SettingsActivity extends Activity {
             FrameLayout.LayoutParams floating = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-            floating.setMargins(dp(12), 0, dp(12), dp(12) + navigationBar());
+            floating.setMargins(dp(12), 0, dp(12), dp(12));
             root.addView(restartBar, floating);
             Motion.rise(restartBar);
         }
@@ -2213,8 +2216,8 @@ public class SettingsActivity extends Activity {
             restartBar = null;
             restartSymbol=null;restartWhy=null;restartAction=null;restartBackground=null;
         }
-        column.setPadding(0, homeHero || Design.margy() ? 0 : statusBar(), 0,
-                dp(32) + (pending ? dp(92) + navigationBar() : 0));
+        column.setPadding(0, 0, 0,
+                dp(32) + (pending ? dp(92) : 0));
     }
 
     /** The restart bar floats: a rounded tonal container with the accent laid over it. */
@@ -2448,7 +2451,7 @@ public class SettingsActivity extends Activity {
         final java.util.List<String> held = NickFonts.mine();
         final String worn = NickFonts.mineWorn();
         String own = Account.profileName();
-        final String name = own == null || own.trim().isEmpty() ? "MargyT" : own.trim();
+        final String name = own == null || own.trim().isEmpty() ? "RadonTok" : own.trim();
         int tile = skin.card;
         int tonal = Design.m3TonalContainer(skin), onTonal = Design.m3OnTonalContainer(skin);
         LinearLayout hero = new LinearLayout(this);
@@ -5399,9 +5402,9 @@ public class SettingsActivity extends Activity {
         // the author and the licence live here as well: the licence asks that
         // a fork keep this line and the card that asks for support, rather
         // than moving the name into print nobody reads
-        // a named update reads "MargyT Fun Update (2.2.1)": a name is easier to remember than numbers
-        String mod = Version.NAME.length() > 0 ? Version.NAME + " (" + Version.MOD + ")" : Version.MOD;
-        view.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + mod
+        // a named update reads "RadonTok Fun Update (2.2.1)": a name is easier to remember than numbers
+        String mod = releaseLabel();
+        view.setText((Version.LITE ? "RadonTok Lite " : "RadonTok ") + mod
                 + (Version.LITE ? " beta  ·  TikTok Lite " : "  ·  TikTok ") + Version.TIKTOK
                 + "\n" + Text.MADE_BY);
         view.setTextColor(skin.muted());
@@ -5830,13 +5833,8 @@ public class SettingsActivity extends Activity {
         close.setOnClickListener(v -> sky.dismiss());
         android.widget.FrameLayout.LayoutParams corner = new android.widget.FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP | Gravity.END);
         frame.addView(close, corner);
-        frame.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = insets.getSystemWindowInsetTop();
-            corner.topMargin = top;
-            close.setLayoutParams(corner);
-            space.setTopInset(top + dp(40));
-            return insets;
-        });
+        SystemBars.fit(frame);
+        space.setTopInset(dp(40));
         sky.setContentView(frame);
         android.view.Window window = sky.getWindow();
         if (window != null) {
@@ -5957,7 +5955,7 @@ public class SettingsActivity extends Activity {
         into.addView(actionRow("tune", Text.DEV_FLAGS, Text.DEV_FLAGS_NOTE, this::showFlags));
         into.addView(line());
         into.addView(actionRow("article", Text.DEV_FULL_REPORT, Text.DEV_FULL_NOTE,
-                () -> copy("MargyT full report", Diagnostics.fullReport())));
+                () -> copy("RadonTok full report", Diagnostics.fullReport())));
         into.addView(line());
         into.addView(toggleRow("tune", Text.DEV_SWITCH, true, on -> {
             if (!on) {
@@ -6449,7 +6447,7 @@ public class SettingsActivity extends Activity {
             else for (String line : Diary.lines()) out.append(line).append('\n');
             ClipboardManager clipboard =
                     (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText("MargyT", out.toString()));
+            clipboard.setPrimaryClip(ClipData.newPlainText("RadonTok", out.toString()));
             Toast.makeText(this, Text.COPIED, Toast.LENGTH_SHORT).show();
         } catch (Throwable error) {
             Toast.makeText(this, String.valueOf(error), Toast.LENGTH_LONG).show();
@@ -6569,7 +6567,7 @@ public class SettingsActivity extends Activity {
             return none;
         }
         if (Design.fluent() && settingsGroup != 0) {
-            android.text.SpannableStringBuilder crumbs = new android.text.SpannableStringBuilder("MargyT  ›  ");
+            android.text.SpannableStringBuilder crumbs = new android.text.SpannableStringBuilder("RadonTok  ›  ");
             crumbs.setSpan(new android.text.style.ForegroundColorSpan(skin.muted()), 0, crumbs.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             crumbs.append(text);
             view.setText(crumbs);
@@ -6996,7 +6994,7 @@ public class SettingsActivity extends Activity {
             case 7: return Local.of("Чаты, серии, уведомления");
             case 8: return Text.FUN;
             case 9: return Local.of("Приватность");
-            default: return "MargyT";
+            default: return "RadonTok";
         }
     }
 
@@ -7013,6 +7011,25 @@ public class SettingsActivity extends Activity {
                 .quiet(Local.of("Обучение"),() -> Tutorial.show(this)).primary(Local.of("Понятно"),null).show();
     }
 
+    private static String releaseLabel() {
+        return Version.NAME.isEmpty() ? Version.MOD : Version.MOD + " (" + Version.NAME + ")";
+    }
+
+    private void projectCards() {
+        column.addView(section(Local.of("Поддержать MargyT")));
+        LinearLayout original = card();
+        original.addView(linkRow("link", "MargyT 3.1", "@narezany", GIT));
+        original.addView(quiet(Text.MADE_BY));
+        original.addView(actionRow("favorite_border", Text.DONATE, "@narezany", this::showDonations));
+        column.addView(wrap(original));
+
+        column.addView(section(Local.of("Поддержать RadonTok")));
+        LinearLayout fork = card();
+        fork.addView(linkRow("chat", "Telegram", "@RadonTok", "https://t.me/RadonTok"));
+        fork.addView(linkRow("link", "GitHub", "giftedhoneybee32/RadonTok", "https://github.com/giftedhoneybee32/RadonTok"));
+        column.addView(wrap(fork));
+    }
+
     private void homePage() {
         if (Design.margy()) { margyHome(); return; }
         column.addView(heroCard());
@@ -7027,11 +7044,12 @@ public class SettingsActivity extends Activity {
         column.addView(quickChips(asking && !Design.frosted()));
         dock = buildDock();
         FrameLayout.LayoutParams dockAt = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        dockAt.topMargin = statusBar() + dp(8);
+        dockAt.topMargin = dp(8);
         root.addView(dock, dockAt);
         column.post(() -> updateDock(false));
         column.addView(bento());
         column.addView(updateCard());
+        projectCards();
         if (homeEnter) { homeEnter = false; rise(); }
     }
 
@@ -7078,12 +7096,12 @@ public class SettingsActivity extends Activity {
         LinearLayout lines = new LinearLayout(this);
         lines.setOrientation(LinearLayout.VERTICAL);
         TextView number = new TextView(this);
-        number.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + Version.MOD);
+        number.setText((Version.LITE ? "RadonTok Lite " : "RadonTok ") + releaseLabel());
         number.setTextColor(skin.text);
         number.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         number.setTypeface(Typeface.create("sans-serif", md3 ? Typeface.BOLD : Typeface.NORMAL));
         lines.addView(number);
-        if (Version.NAME.length() > 0) {
+        if (Version.LITE && Version.NAME.length() > 0) {
             TextView name = new TextView(this);
             name.setText(Version.NAME);
             name.setTextColor(skin.muted());
@@ -7267,7 +7285,7 @@ public class SettingsActivity extends Activity {
 
     private String ownName() {
         String name = Account.profileName();
-        if (name == null || name.trim().length() == 0) return "MargyT";
+        if (name == null || name.trim().length() == 0) return "RadonTok";
         String uid = Account.id();
         if (uid == null) return name;
         try {
@@ -7487,7 +7505,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(0, statusBar(), 0, dp(4));
+        hero.setPadding(0, 0, 0, dp(4));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -7552,7 +7570,7 @@ public class SettingsActivity extends Activity {
         brand.setGravity(Gravity.CENTER_HORIZONTAL);
         brand.setPadding(dp(20), dp(16), dp(20), dp(18));
         TextView word = new TextView(this);
-        word.setText(Version.LITE ? "MargyT Lite" : "MargyT");
+        word.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
         word.setTextColor(0xFFFFFFFF);
         word.setTextSize(TypedValue.COMPLEX_UNIT_SP, 37);
         word.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
@@ -7563,7 +7581,7 @@ public class SettingsActivity extends Activity {
         word.setOnClickListener(v -> { Cats.tapped(word); developerTap(); });
         brand.addView(word, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView ver = new TextView(this);
-        ver.setText("v" + Version.MOD);
+        ver.setText("v" + releaseLabel());
         ver.setTextColor(0xECFFFFFF);
         ver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         ver.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
@@ -7709,7 +7727,7 @@ public class SettingsActivity extends Activity {
             pill.addView(logo, logoAt);
         }
         TextView word = new TextView(this);
-        word.setText(Version.LITE ? "MargyT Lite" : "MargyT");
+        word.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
         word.setTextColor(ink);
         word.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         word.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -7759,7 +7777,6 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private android.view.ViewTreeObserver.OnGlobalLayoutListener liftWatch;
 
     private void glassSearch() {
         LinearLayout pill = new LinearLayout(this);
@@ -7807,30 +7824,11 @@ public class SettingsActivity extends Activity {
         input.setOnFocusChangeListener((v, focused) -> clear.setVisibility(focused || input.length() > 0 ? View.VISIBLE : View.GONE));
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50), Gravity.BOTTOM);
         at.leftMargin = at.rightMargin = dp(16);
-        at.bottomMargin = navigationBar() + dp(12);
+        at.bottomMargin = dp(12);
         floatingSearch = pill;
         root.addView(pill, at);
         root.setFocusableInTouchMode(true);
         root.requestFocus();
-        liftWatch = () -> {
-            if (floatingSearch == null || android.os.Build.VERSION.SDK_INT < 30) return;
-            android.view.WindowInsets insets = root.getRootWindowInsets();
-            if (insets == null) return;
-            int keyboard = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
-            int[] where = new int[2];
-            root.getLocationOnScreen(where);
-            int bottom = where[1] + root.getHeight() - navigationBar() - dp(12);
-            int keyboardTop = getResources().getDisplayMetrics().heightPixels + statusBarAllowance() - keyboard;
-            float lift = keyboard > 0 ? Math.min(0, keyboardTop - dp(10) - bottom) : 0;
-            if (floatingSearch.getTranslationY() != lift) floatingSearch.setTranslationY(lift);
-        };
-        root.getViewTreeObserver().addOnGlobalLayoutListener(liftWatch);
-    }
-
-    private int statusBarAllowance() {
-        android.util.DisplayMetrics real = new android.util.DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(real);
-        return real.heightPixels - getResources().getDisplayMetrics().heightPixels;
     }
 
     private View quickChips(boolean withBanner) {
@@ -8302,7 +8300,7 @@ public class SettingsActivity extends Activity {
         box.addView(heading, headAt);
 
         int gap = dp(8);
-        float cBig = dp(30), cMed = dp(16), cWide = dp(24);
+        float cBig = dp(22), cMed = dp(22), cWide = dp(22);
 
         LinearLayout topBlock = new LinearLayout(this);
         topBlock.setOrientation(LinearLayout.HORIZONTAL);
@@ -8546,8 +8544,8 @@ public class SettingsActivity extends Activity {
     }
 
     private void aboutPanel() {
-        Panel.with(this, skin, "MargyT " + Version.MOD)
-                .text((Version.NAME.length() > 0 ? Version.NAME + "\n" : "") + "TikTok " + Version.TIKTOK + "\n\n" + Text.MADE_BY)
+        Panel.with(this, skin, "RadonTok " + releaseLabel())
+                .text("TikTok " + Version.TIKTOK + "\n\n" + Text.MADE_BY)
                 .primary(Local.of("Проверить обновления"), () -> Updater.check(this, true))
                 .quiet(Text.BACKUP_EXPORT, this::createBackup)
                 .quiet(Text.BACKUP_IMPORT, this::pickBackup)
@@ -8559,9 +8557,9 @@ public class SettingsActivity extends Activity {
     private View glassBar() {
         android.widget.FrameLayout bar = new android.widget.FrameLayout(this);
         bar.setBackgroundColor((skin.page & 0xFFFFFF) | 0xF0000000);
-        bar.setPadding(0, statusBar(), 0, 0);
+        bar.setPadding(0, 0, 0, 0);
         TextView name = new TextView(this);
-        name.setText(Version.LITE ? "MargyT Lite" : "MargyT");
+        name.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
         name.setTextColor(skin.text);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -8680,7 +8678,7 @@ public class SettingsActivity extends Activity {
         if (!Version.LITE) top.addView(button(ios, Mailbox.button(this, skin.text, dp(42)), null, null), new LinearLayout.LayoutParams(dp(42), dp(42)));
         column.addView(top);
         TextView big = new TextView(this);
-        big.setText(Version.LITE ? "MargyT Lite" : "MargyT");
+        big.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
         big.setTextColor(skin.text);
         big.setTextSize(TypedValue.COMPLEX_UNIT_SP, ios ? 34 : 28);
         big.setTypeface(ios ? Typeface.create("sans-serif", Typeface.BOLD) : Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -8723,7 +8721,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout version = card();
         LinearLayout line = row();
-        line.addView(label("MargyT " + Version.MOD), grow());
+        line.addView(label("RadonTok " + Version.MOD), grow());
         if (Version.NAME.length() > 0) {
             TextView value = detail(Version.NAME);
             value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -9069,7 +9067,7 @@ public class SettingsActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setPadding(dp(16), dp(16), dp(16), dp(16));
-        float cardR = dp(28);
+        float cardR = dp(22);
         tile.setBackground(plateCorners(surface(), new float[] {cardR, cardR, cardR, cardR, cardR, cardR, cardR, cardR}));
         tile.setContentDescription(groupName(1));
         tile.setOnClickListener(v -> openGroup(1));
@@ -9098,28 +9096,18 @@ public class SettingsActivity extends Activity {
         header.addView(mid, grow());
 
         int btnBg = Expressive.mix(surface(), skin.text, 0.09f);
-        LinearLayout sideBtns = new LinearLayout(this);
-        sideBtns.setOrientation(LinearLayout.VERTICAL);
-        ImageView themeBtn = glyphView(SettingsGlyph.make("flare", skin.text));
-        themeBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
-        themeBtn.setContentDescription(Text.THEME);
-        themeBtn.setBackground(plateSolid(btnBg, dp(12)));
-        themeBtn.setOnClickListener(v -> openShelf("theme"));
-        Motion.touch(themeBtn);
-        sideBtns.addView(themeBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
-
-        ImageView settings = glyphView(SettingsGlyph.make("settings", skin.text));
-        settings.setPadding(dp(8), dp(8), dp(8), dp(8));
-        settings.setContentDescription(groupName(1) + ". " + Local.of("Настроить"));
-        settings.setBackground(plateSolid(btnBg, dp(12)));
-        settings.setOnClickListener(v -> openGroup(1));
-        Motion.touch(settings);
-        LinearLayout.LayoutParams stAt = new LinearLayout.LayoutParams(dp(34), dp(34));
-        stAt.topMargin = dp(6);
-        sideBtns.addView(settings, stAt);
-        header.addView(sideBtns, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ImageView presets = glyphView(SettingsGlyph.make("tune", skin.text));
+        presets.setPadding(dp(13), dp(13), dp(13), dp(13));
+        presets.setContentDescription(Text.THEME_PRESETS);
+        presets.setBackground(plateSolid(btnBg, dp(16)));
+        presets.setOnClickListener(v -> chooseThemePreset());
+        Motion.touch(presets);
+        header.addView(presets, new LinearLayout.LayoutParams(dp(48), dp(48)));
         tile.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        android.widget.HorizontalScrollView styles = new android.widget.HorizontalScrollView(this);
+        styles.setHorizontalScrollBarEnabled(false);
+        styles.setFillViewport(true);
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
         String[] keys = {"margy", "md3", "glass", "fluent", "tiktok"};
@@ -9130,8 +9118,8 @@ public class SettingsActivity extends Activity {
             LinearLayout part = new LinearLayout(this);
             part.setOrientation(LinearLayout.HORIZONTAL);
             part.setGravity(Gravity.CENTER);
-            part.setPadding(dp(4), dp(4), dp(4), dp(4));
-            part.setMinimumHeight(dp(46));
+            part.setPadding(dp(12), dp(6), dp(12), dp(6));
+            part.setMinimumHeight(dp(48));
             part.setSelected(on);
             int partInk = on ? darkInk : skin.text;
             if (on) {
@@ -9150,7 +9138,7 @@ public class SettingsActivity extends Activity {
             label.setIncludeFontPadding(false);
             part.addView(label);
             GradientDrawable shape = new Design.FixedGradient();
-            float r = dp(on ? 23 : 14);
+            float r = dp(16);
             shape.setCornerRadius(r);
             shape.setColor(on ? pastel : Expressive.mix(surface(), skin.text, 0.08f));
             GradientDrawable mask = new GradientDrawable();
@@ -9161,13 +9149,16 @@ public class SettingsActivity extends Activity {
             part.setContentDescription(Text.DESIGN + ": " + names[i]);
             part.setOnClickListener(v -> { if (!key.equals(Design.key())) applyDesign(key); });
             Motion.touch(part);
-            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2, 1f);
             if (i > 0) at.setMarginStart(dp(6));
             seg.addView(part, at);
+            if (on) styles.post(() -> styles.scrollTo(Math.max(0, part.getLeft() - (styles.getWidth() - part.getWidth()) / 2), 0));
         }
         LinearLayout.LayoutParams segAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         segAt.topMargin = dp(14);
-        tile.addView(seg, segAt);
+        styles.addView(seg);
+        tile.addView(styles, segAt);
+        tile.addView(actionRow("palette", Text.THEME, null, () -> openShelf("theme")));
         return tile;
     }
 
@@ -9828,7 +9819,7 @@ public class SettingsActivity extends Activity {
         if (card instanceof Expressive.Group) explain((ViewGroup) card);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(edge(), 0, edge(), dp(Design.margy() ? 10 : 6));
+        box.setPadding(edge(), 0, edge(), dp(10));
         if (!(card instanceof Expressive.Group)) {
             LinearLayout single = card();
             single.addView(card);
@@ -9923,10 +9914,9 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        if (Design.glass()) row.setPadding(dp(16), dp(2), dp(16), dp(2));
-        else if (Design.frosted()) row.setPadding(dp(16), dp(4), dp(20), dp(4));
+        if (Design.frosted()) row.setPadding(dp(16), dp(8), dp(16), dp(8));
         else row.setPadding(dp(16), dp(10), dp(16), dp(10));
-        row.setMinimumHeight(dp(Design.margy() ? 60 : Design.glass() ? 48 : 56));
+        row.setMinimumHeight(dp(Design.margy() ? 60 : 56));
         Motion.press(row);
         return row;
     }
@@ -10030,44 +10020,6 @@ public class SettingsActivity extends Activity {
         int red = (colour >> 16) & 0xFF, green = (colour >> 8) & 0xFF, blue = colour & 0xFF;
         int brightness = (red * 299 + green * 587 + blue * 114) / 1000;
         return brightness > 150 ? 0xFF1C2C24 : 0xFFFFFFFF;
-    }
-
-    /**
-     * How much of the bottom belongs to the system, keyboard excluded.
-     *
-     * The system window inset counts the keyboard as well, so a rebuild while
-     * one was up -- adding a hashtag, say -- padded the restart bar by the
-     * height of the keyboard and turned it into half a screen.
-     */
-    private int navigationBar() {
-        try {
-            android.view.WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-            if (insets == null) return 0;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                return insets.getInsets(
-                        android.view.WindowInsets.Type.navigationBars()).bottom;
-            }
-            return insets.getStableInsetBottom();
-        } catch (Throwable ignored) {
-        }
-        return 0;
-    }
-
-    private int statusBar() {
-        try {
-            android.view.WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-            int top = 0;
-            if (insets != null) {
-                top = android.os.Build.VERSION.SDK_INT >= 30
-                        ? insets.getInsets(
-                                android.view.WindowInsets.Type.statusBars()).top
-                        : insets.getStableInsetTop();
-            }
-            if (top > 0) return top;
-        } catch (Throwable ignored) {
-        }
-        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
     }
 
     private int dp(int value) {

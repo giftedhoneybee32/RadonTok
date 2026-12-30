@@ -48,6 +48,12 @@ final class GlassTint {
         return (1f+.25f*(1f-t))*(1f-.4f*t);
     }
 
+    // One wash over the sampled backdrop, regardless of the renderer.
+    static float wash(boolean fluent, boolean large, int level) {
+        if (fluent) return large ? .72f : .62f;
+        return large ? .55f + .20f * amount(level) : .10f + .14f * amount(level);
+    }
+
     static int fallback(boolean dark,int level){
         int shade=Math.round(110-92*amount(level));
         if(!dark)shade=255-shade;

@@ -265,7 +265,7 @@ final class GlassBackdrop {
         private void accept(View source,Bitmap destination,int ticket){
             copied=SystemClock.uptimeMillis();
             if(disposed || !videoVisible() || ticket!=bound || video.get()!=source || !candidate(source))return;
-            if(pixels!=null && pixels.sameAs(destination))return;
+            if(frame.ready && pixels!=null && pixels.sameAs(destination))return;
             Bitmap previous=pixels;pixels=destination;spare=previous;publish(source);
         }
         private void publish(View source){
@@ -285,7 +285,7 @@ final class GlassBackdrop {
         private final Runnable again=()->{layout=true;request(false,false);};
         private boolean holding(){return frame.ready && shownVideo!=0 && SystemClock.uptimeMillis()-shownVideo<1200L;}
         Frame scene(){
-            if(frame.bitmap==null)return frame;
+            if(frame.bitmap==null || root.get()==null)return frame;
             if(expanded.bitmap==null || expanded.bitmap.getWidth()!=frame.bitmap.getWidth() || expanded.bitmap.getHeight()!=frame.bitmap.getHeight()){
                 expanded.bitmap=Bitmap.createBitmap(frame.bitmap.getWidth(),frame.bitmap.getHeight(),Bitmap.Config.ARGB_8888);
                 expanded.canvas=new Canvas(expanded.bitmap);expanded.scale=frame.scale;sceneDirty=true;
@@ -301,7 +301,7 @@ final class GlassBackdrop {
         }
         private void invalidateOwners(){for(View owner:new ArrayList<>(owners.keySet()))if(owner!=null && owner.isShown())owner.postInvalidateOnAnimation();}
         void dispose(){
-            disposed=true;MAIN.removeCallbacks(refresh);MAIN.removeCallbacks(again);View window=host.get(),source=root.get();
+            disposed=true;bound++;frame.ready=expanded.ready=false;MAIN.removeCallbacks(refresh);MAIN.removeCallbacks(again);View window=host.get(),source=root.get();
             Choreographer.getInstance().removeFrameCallback(this);animating=false;
             if(source!=null)observe(source,false);if(window!=null){if(window!=source)observe(window,false);window.removeOnAttachStateChangeListener(this);}
             owners.clear();pixels=spare=background=null;frame.bitmap=expanded.bitmap=null;frame.canvas=expanded.canvas=null;

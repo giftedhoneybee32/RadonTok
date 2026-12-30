@@ -297,10 +297,18 @@ def _keytool() -> str:
 
 
 def _run(command: list) -> None:
+    # javac supports argument files, including quoted paths containing spaces.
+    if os.name == "nt" and command[0] == "javac" and len(subprocess.list2cmdline(command)) > 30000:
+        with tempfile.TemporaryDirectory() as folder:
+            args = os.path.join(folder, "javac.args")
+            with open(args, "w", encoding="utf-8") as handle:
+                for arg in command[1:]:
+                    handle.write('"' + arg.replace(os.sep, "/") + '"\n')
+            return _run(["javac", "@" + args])
     environment = dict(os.environ)
     # the wrapper's own JVM options print a banner into every tool's output
     environment.pop("JAVA_TOOL_OPTIONS", None)
-    result = subprocess.run(command, capture_output=True, text=True, env=environment)
+    result = subprocess.run(command, capture_output=True, text=True, errors='replace', env=environment)
     if result.returncode != 0:
         sys.stderr.write(result.stdout + result.stderr)
         raise RuntimeError("%s failed" % os.path.basename(command[0]))

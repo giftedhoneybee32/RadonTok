@@ -37,7 +37,7 @@ public final class GlassVideo {
         if(!(view instanceof TextureView) || ((TextureView)view).getSurfaceTexture()!=texture)return;
         if(!aid.equals(NativeRead.aid(NativeRead.get(controller.get(),"LLJJLIIIJLLLLLLLZ"))))return;
         long stamp;try{stamp=texture.getTimestamp();}catch(RuntimeException released){return;}
-        if(textureReady && stamp==textureStamp)return;
+        if(stamp<=0 || (textureReady && stamp==textureStamp))return;
         textureReady=true;textureStamp=stamp;GlassBackdrop.frameAvailable();
     }
     static boolean frameReady(View view){return !(view instanceof TextureView) || textureReady;}
@@ -71,7 +71,7 @@ public final class GlassVideo {
         if(next instanceof SurfaceView)nextSurface=((SurfaceView)next).getHolder().getSurface();
         boolean changed=controller.get()!=owner || !aid.equals(id) || render.get()!=next || surface.get()!=nextSurface;
         if(changed){
-            generation++;controller=new WeakReference<>(owner);manager=new WeakReference<>(NativeRead.get(owner,"getPlayerManager"));
+            lastCheck=0;generation++;controller=new WeakReference<>(owner);manager=new WeakReference<>(NativeRead.get(owner,"getPlayerManager"));
             render=new WeakReference<>(next);surface=new WeakReference<>(nextSurface);aid=id;
             textureStamp=Long.MIN_VALUE;textureReady=false;
             android.util.Log.w("MargyTGlass","Current renderer "+type(next)+", surface="+(nextSurface!=null)+", generation="+generation);

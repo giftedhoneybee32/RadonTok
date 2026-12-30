@@ -45,9 +45,9 @@ final class Design {
         String known=chosen;
         if(known!=null)return known;
         Context context=Margy.context();
-        if(context==null)return "margy";
-        String saved=context.getSharedPreferences(Margy.PREFS,0).getString(KEY,"margy");
-        chosen=valid(saved)?saved:"margy";
+        if(context==null)return "glass";
+        String saved=context.getSharedPreferences(Margy.PREFS,0).getString(KEY,"glass");
+        chosen=valid(saved)?saved:"glass";
         return chosen;
     }
 

@@ -36,6 +36,7 @@ final class SheetDialog extends Dialog {
             well.setOnClickListener(v -> { if (dragAllowed) cancel(); });
             sheetCard = null;
             sheetRoot = well;
+            SystemBars.fit(well);
             super.setContentView(well, new android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
             return;
@@ -67,36 +68,18 @@ final class SheetDialog extends Dialog {
                 maxW, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
         root.addView(view, lp);
-        final int baseBottom = view.getPaddingBottom();
+        // A fixed width from DisplayMetrics would overflow in split screen or beside a cutout.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int nav = 0;
-            int ime = 0;
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                nav = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
-                ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
-            } else {
-                nav = insets.getSystemWindowInsetBottom();
-            }
-            android.widget.FrameLayout.LayoutParams cur = (android.widget.FrameLayout.LayoutParams) view.getLayoutParams();
-            if (ime > nav) {
-                if (view.getPaddingBottom() != baseBottom) {
-                    view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), baseBottom);
-                }
-                if (cur.bottomMargin != ime) {
-                    cur.bottomMargin = ime;
-                    view.setLayoutParams(cur);
-                }
-            } else {
-                int wantPad = baseBottom + nav;
-                if (view.getPaddingBottom() != wantPad) {
-                    view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), wantPad);
-                }
-                if (cur.bottomMargin != 0) {
-                    cur.bottomMargin = 0;
-                    view.setLayoutParams(cur);
-                }
-            }
+            android.graphics.Rect safe = SystemBars.safe(insets);
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             return insets;
+        });
+        root.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            int width = Math.min(dp(640), r - l - v.getPaddingLeft() - v.getPaddingRight());
+            if (width > 0 && lp.width != width) {
+                lp.width = width;
+                view.setLayoutParams(lp);
+            }
         });
         sheetRoot = root;
         if (ink != null) ink.rain(root);
@@ -146,6 +129,12 @@ final class SheetDialog extends Dialog {
                 }
                 if (sheetRoot != null) sheetRoot.requestApplyInsets();
             }
+        }
+        // Floating glass/small dialogs keep WindowManager's fitted frame.
+        if (sheetRoot == null) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         dim = getWindow().getAttributes().dimAmount;
         if (Motion.enabled(getContext())) shade(0f, dim, m3 && centered ? 220L : 280L);

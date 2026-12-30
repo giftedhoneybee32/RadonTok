@@ -12,7 +12,7 @@ final class FluentShader {
         uniform float pressed;
         uniform float grainAmount;
         half4 main(float2 p) {
-            float radius = p.y < size.y * .5 ? radii.x : radii.y;
+            float radius = clamp(p.y < size.y * .5 ? radii.x : radii.y, 0., min(size.x,size.y)*.5);
             float2 q = abs(p - size * .5) - size * .5 + radius;
             float d = length(max(q, float2(0))) + min(max(q.x,q.y),0.) - radius;
             float coverage = 1. - smoothstep(-.7,.7,d);
@@ -24,7 +24,7 @@ final class FluentShader {
             float3 colour = mix(backdrop,tint.rgb,tint.a);
             float2 cell = floor(p / max(1.,density));
             float grain = fract(sin(dot(cell,float2(12.9898,78.233))) * 43758.5453) - .5;
-            colour += grain * grainAmount + pressed * .018;
+            colour += grain * clamp(grainAmount,0.,.04) + clamp(pressed,0.,1.) * .018;
             float edge = smoothstep(-max(1.,density*.4),0.,d);
             colour = mix(colour,float3(1.),edge*.075);
             return half4(half3(clamp(colour,0.,1.)*coverage),half(coverage));

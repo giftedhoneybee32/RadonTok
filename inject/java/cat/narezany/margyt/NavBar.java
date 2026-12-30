@@ -239,6 +239,7 @@ final class NavBar {
      * it is a drawable, and a drawable keeps the view it is drawn on, so as a
      * value here it kept every bar and its screen alive for good.
      */
+    private static WeakReference<View> active = new WeakReference<>(null);
     private static final java.util.Map<View, Boolean> BARS = new ViewMap<>();
     private static final int CAPSULE = 0x4D41634E;  // "MAcN"
 
@@ -253,17 +254,22 @@ final class NavBar {
     private static final ViewTreeObserver.OnPreDrawListener EVERY_FRAME = () -> {
         try {
             boolean on = isEnabled(), any = false;
+            View root = screen.get();
+            View chosen = active.get();
             for (View bar : BARS.keySet().toArray(new View[0])) {
                 Capsule capsule = capsuleOf(bar);
-                if (capsule == null || !bar.isAttachedToWindow()) continue;
+                if (capsule == null) continue;
+                if (!bar.isAttachedToWindow() || !bar.isShown() || bar != chosen || bar.getRootView() != root) {
+                    capsule.leave((ViewGroup) bar);
+                    continue;
+                }
                 any = true;
                 if (on) { if (!capsule.rests(bar)) capsule.settle((ViewGroup) bar); }
                 else capsule.leave((ViewGroup) bar);
             }
             // TikTok builds the bar again now and then without the screen changing
-            View root = screen.get();
             long now = SystemClock.uptimeMillis();
-            if (on && !any && root != null && now - looked > 2000L) {
+            if (on && !any && root != null && now - looked > 350L) {
                 looked = now;
                 look(root, TRIES);
             }
@@ -282,6 +288,7 @@ final class NavBar {
         }
     }
 
+
     private static void look(final View root, final int attempt) {
         try {
             ViewGroup bar = find(root, root, 0);
@@ -291,6 +298,7 @@ final class NavBar {
                     BARS.put(bar, Boolean.TRUE);
                     Diary.detail("nav bar: " + bar.getChildCount() + " tabs");
                 }
+                active = new WeakReference<>(bar);
                 screen = new WeakReference<View>(root);
                 ViewTreeObserver next = root.getViewTreeObserver(), old = watched.get();
                 if (next != old && next.isAlive()) {
@@ -313,7 +321,7 @@ final class NavBar {
     static ViewGroup bar(View root) { return find(root, root, 0); }
 
     private static Capsule shown(View root) {
-        for (View bar : BARS.keySet().toArray(new View[0])) if (bar != null && bar.isAttachedToWindow() && bar.getRootView() == root) return capsuleOf(bar);
+        for (View bar : BARS.keySet().toArray(new View[0])) if (bar != null && bar == active.get() && bar.isAttachedToWindow() && bar.getRootView() == root) return capsuleOf(bar);
         return null;
     }
 
@@ -762,6 +770,7 @@ final class NavBar {
                 if (away != awayTo) moving = true;
             }
             // whatever TikTok or the theme has painted behind the tabs since the last frame is put away
+            if (BottomChrome.isRail(bar)) BottomChrome.restore();
             Drawable painted = bar.getBackground();
             if (painted != null) {
                 own = painted;

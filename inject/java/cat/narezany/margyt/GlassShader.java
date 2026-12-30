@@ -222,8 +222,8 @@ final class GlassShader {
                 float glowIn = clamp((-d - 1.0) / 2.0, 0.0, 1.0);
                 float glow = glowIn * pow(clamp(1.0 - (-d - 3.0) / bandW, 0.0, 1.0), 1.5) * cov;
                 float hair = clamp(1.0 - abs(d + 1.0) / 2.0, 0.0, 1.0) * cov;
-                float spec = (hair * 0.70 * (lobeF + lobeB) + glow * 0.10 * lobeF)
-                             * specStrength * (1.0 - 0.35 * press);
+                float spec = (hair * 0.46 * (lobeF + lobeB) + glow * 0.07 * lobeF)
+                             * specStrength * (1.0 - 0.35 * clamp(press, 0.0, 1.0));
                 col += float3(spec);
 
                 col = clamp(col, float3(0.0), float3(1.0));

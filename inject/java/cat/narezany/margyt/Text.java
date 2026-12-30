@@ -87,7 +87,7 @@ final class Text {
     static final String HIDDEN_RESTORE_ALL=pick("Вернуть всё","Повернути все","Restore all");
     static final String HIDDEN_NEXT_PAGE=pick("Изменения применятся при следующей загрузке ленты.","Зміни застосуються під час наступного завантаження стрічки.","Changes apply when the feed next loads.");
 
-    static final String ROW = pick("Настройки MargyT", "Налаштування MargyT", "MargyT settings");
+    static final String ROW = pick("Настройки RadonTok", "Налаштування RadonTok", "RadonTok settings");
     static final String UPDATE_UNAVAILABLE = pick(
             "Источник обновлений MargyT ещё не настроен",
             "Джерело оновлень MargyT ще не налаштовано",
@@ -484,6 +484,10 @@ final class Text {
     // ----------------------------------------------- fixes without an apk
 
     static final String MADE_BY = pick(
+            "RadonTok — модификация GiftedHoneyBee33 на базе MargyT 3.1. Автор MargyT её не выпускает.",
+            "RadonTok — модифікація GiftedHoneyBee33 на базі MargyT 3.1. Автор MargyT її не випускає.",
+            "RadonTok is a modified build by GiftedHoneyBee33 based on MargyT 3.1, independent of the original author.")
+            + "\nMargyT · " + pick(
             "Сделал @narezany · GPL-3.0 с доп. условиями",
             "Зробив @narezany · GPL-3.0 з дод. умовами",
             "Made by @narezany · GPL-3.0 with additional terms");
@@ -661,7 +665,7 @@ final class Text {
     static final String FUN_LAG = pick("Лаги", "Лаги", "Lag");
     static final String FUN_SLOP = pick("Материал слоп", "Матеріал слоп", "Material Slop");
     static final String LAG_NOTE = pick("ну лаги че еще", "ну лаги шо ще", "well, lag, what else");
-    static final String LAG_TITLE = pick("Приложение MargyT не отвечает", "Додаток MargyT не відповідає", "MargyT isn't responding");
+    static final String LAG_TITLE = pick("Приложение RadonTok не отвечает", "Додаток RadonTok не відповідає", "RadonTok isn't responding");
     static final String LAG_QUESTION = pick("Закрыть приложение?", "Закрити додаток?", "Close app?");
     static final String LAG_CLOSE = pick("Закрыть", "Закрити", "Close");
     static final String LAG_WAIT = pick("Подождать", "Зачекати", "Wait");
@@ -733,7 +737,7 @@ final class Text {
     static final String SPEED_LOCK = pick("Закрепление скорости", "Закріплення швидкості", "Speed lock");
 
     static final String REMIND_TITLE = pick(
-            "Нравится MargyT?", "Подобається MargyT?", "Enjoying MargyT?");
+            "Нравится RadonTok?", "Подобається RadonTok?", "Enjoying RadonTok?");
 
     static final String REMIND_TEXT = pick(
             "Поддержи разработку: значок рядом с ником, рамка профиля только для поддержавших, "
@@ -1443,7 +1447,7 @@ final class Text {
     static final String TUTORIAL_DONE = pick("Готово", "Готово", "Done");
     static final String TUTORIAL_SKIP = pick("Пропустить", "Пропустити", "Skip");
     static final String[] TUTORIAL_TITLES = {
-            pick("Добро пожаловать в MargyT", "Ласкаво просимо в MargyT", "Welcome to MargyT"),
+            pick("Добро пожаловать в RadonTok", "Ласкаво просимо в RadonTok", "Welcome to RadonTok"),
             pick("Свой стиль", "Свій стиль", "Your own style"),
             pick("Зажми «Поделиться»", "Затисни «Поділитися»", "Hold Share"),
             pick("Приватность", "Приватність", "Privacy"),
@@ -1451,9 +1455,9 @@ final class Text {
             pick("Твой профиль", "Твій профіль", "Your profile"),
             pick("Всё под рукой", "Все під рукою", "Everything at hand")};
     static final String[] TUTORIAL_WORDS = {
-            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → MargyT. Разделы открываются с главной страницы, а поиск сверху находит любую настройку.",
-                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → MargyT. Розділи відкриваються з головної сторінки, а пошук угорі знаходить будь-яке налаштування.",
-                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → MargyT. Sections open from the main page, and the search at the top finds any setting."),
+            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → RadonTok. Разделы открываются с главной страницы, а поиск сверху находит любую настройку.",
+                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → RadonTok. Розділи відкриваються з головної сторінки, а пошук угорі знаходить будь-яке налаштування.",
+                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → RadonTok. Sections open from the main page, and the search at the top finds any setting."),
             pick("В «Оформлении» выбирается стиль: Material 3, Liquid Glass или Fluent, а ещё акцент, тема и шрифт. Экраны TikTok переделываются под выбранный стиль там же.",
                     "В «Оформленні» обирається стиль: Material 3, Liquid Glass або Fluent, а ще акцент, тема й шрифт. Екрани TikTok переробляються під обраний стиль там само.",
                     "Appearance is where you pick the style: Material 3, Liquid Glass or Fluent, plus the accent, theme and font. TikTok's own screens follow the style there too."),

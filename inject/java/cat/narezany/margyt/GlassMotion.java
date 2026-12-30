@@ -46,7 +46,7 @@ final class GlassMotion {
 
     boolean advance(long now,float target,boolean held,boolean animate,float unit){
         float goal=held?1:0;
-        if(Float.isNaN(target)){reset();return false;}
+        if(Float.isNaN(target)||Float.isInfinite(target)||!(unit>0)){reset();return false;}
         if(Float.isNaN(x)||!animate){
             position.snap(target);
             press.snap(goal);
@@ -58,6 +58,7 @@ final class GlassMotion {
             at=now;
             return false;
         }
+        if(now==at)return true;
         float dt=Math.max(.001f,Math.min(.033f,(now-at)*.001f));
         at=now;
         boolean moving=position.update(target,dt,held?2400:560,held?1f:.68f,.18f*unit);
@@ -65,7 +66,7 @@ final class GlassMotion {
         moving|=squash.update(goal,dt,420,.59f,.001f);
         moving|=speed.update(Math.max(-1,Math.min(1,position.velocity/(1200*unit))),dt,1650,.72f,.002f);
         x=position.value;
-        lift=press.value;
+        lift=Math.max(0f,Math.min(1f,press.value));
         rise=squash.value;
         direction=Math.max(-1,Math.min(1,speed.value));
         float deform=Math.min(.2f,Math.abs(direction)*.22f);

@@ -142,7 +142,7 @@ final class GlassRail implements ViewTreeObserver.OnGlobalLayoutListener,View.On
 
     void sync(ViewGroup bar,float unit,int index,long now){
         if(bar.getId()!=TABS&&bar.getId()!=ALTERNATE){restore();return;}
-        if(!bar.isShown()||bar.getAlpha()<=.01f){
+        if(!bar.isShown()||bar.getAlpha()<=.01f||bar.getWidth()<=0||bar.getHeight()<=0){
             restore();
             return;
         }
@@ -167,11 +167,12 @@ final class GlassRail implements ViewTreeObserver.OnGlobalLayoutListener,View.On
                 item.keep();
             }
         }
-        if(selected==index&&(!dirty||now-checked<160))return;
+        bar.getLocationInWindow(pos);
+        boolean moved = left != pos[0] || right != pos[0] + bar.getWidth() || bottom != pos[1] + bar.getHeight();
+        if(!moved && selected==index&&(!dirty||now-checked<160))return;
         dirty=false;
         checked=now;
         selected=index;
-        bar.getLocationInWindow(pos);
         left=pos[0];right=left+bar.getWidth();
         bottom=pos[1]+bar.getHeight();top=bottom-standard;
         View current=bar;

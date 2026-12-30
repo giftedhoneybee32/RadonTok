@@ -32,3 +32,19 @@ AGENTS.md
 .Codex/
 
 keys/
+
+# Local reference tree, Android build state and signing material
+/MargyT_cs/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.dpapi
+*.key
+keystore.properties
+signing.properties
+.env

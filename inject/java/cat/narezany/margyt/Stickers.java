@@ -343,6 +343,7 @@ public static final String KEY = "save_stickers";
         }
         float density = around.getResources().getDisplayMetrics().density;
         final int tall = first.getHeight();
+        if (tall <= 0) return false;
         int gap = Math.max(second.getLeft() - first.getRight(), Math.round(8 * density));
         final android.widget.TextView left = first.getLeft() <= second.getLeft() ? first : second;
         final android.widget.TextView right = left == first ? second : first;
@@ -356,12 +357,37 @@ public static final String KEY = "save_stickers";
         around.addView(mine, new android.view.ViewGroup.LayoutParams(tall, tall));
         final int space = gap;
         around.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            mine.setX(right.getRight() + space);
-            mine.setY(right.getTop());
+            mine.setX(Math.min(right.getRight() + space, v.getWidth() - v.getPaddingRight() - tall));
+            mine.setY(right.getTop() + (right.getHeight() - tall) / 2f);
         });
+        protectStickerRow(around);
         around.setTag(PLACED, Boolean.TRUE);
         around.requestLayout();
         return true;
+    }
+
+    // The host may already fit its sheet. Move the entire row only by the actual overlap.
+    private static void protectStickerRow(android.view.ViewGroup row) {
+        float initial = row.getTranslationY();
+        int[] xy = new int[2];
+        android.view.ViewTreeObserver.OnGlobalLayoutListener fit = () -> {
+            android.view.View root = row.getRootView();
+            android.graphics.Rect safe = SystemBars.safe(root.getRootWindowInsets());
+            row.getLocationInWindow(xy);
+            float natural = xy[1] - row.getTranslationY() + initial;
+            float limit = root.getHeight() - safe.bottom - row.getHeight();
+            row.setTranslationY(initial + Math.max(safe.top, Math.min(natural, limit)) - natural);
+        };
+        row.getViewTreeObserver().addOnGlobalLayoutListener(fit);
+        row.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(android.view.View v) {
+                v.getViewTreeObserver().addOnGlobalLayoutListener(fit);
+            }
+            public void onViewDetachedFromWindow(android.view.View v) {
+                v.getViewTreeObserver().removeOnGlobalLayoutListener(fit);
+                v.setTranslationY(initial);
+            }
+        });
     }
 
     private static android.widget.ImageView round(Context context, android.widget.TextView like, int tall, final android.widget.ImageView image) {
@@ -486,6 +512,7 @@ public static final String KEY = "save_stickers";
         where.gravity = ((android.widget.LinearLayout.LayoutParams)
                 first.getLayoutParams()).gravity;
         row.addView(mine, where);
+        protectStickerRow(row);
         row.setTag(PLACED, Boolean.TRUE);
     }
 

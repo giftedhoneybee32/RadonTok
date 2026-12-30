@@ -12,8 +12,8 @@ import java.util.HashSet;
 import java.util.zip.ZipFile;
 
 /** Reject incompatible downloads before handing them to the system installer. */
-final class UpdatePackage {
-    static void check(Context context,File apk)throws Exception{
+public final class UpdatePackage {
+    public static void check(Context context,File apk)throws Exception{
         if(!apk.isFile() || apk.length()==0)throw new IOException(Local.of("Файл обновления пуст."));
         try(ZipFile zip=new ZipFile(apk)){
             if(zip.getEntry("AndroidManifest.xml")==null || zip.getEntry("classes.dex")==null)

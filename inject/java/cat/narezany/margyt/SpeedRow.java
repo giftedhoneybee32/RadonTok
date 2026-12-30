@@ -11,6 +11,10 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 
 final class SpeedRow {
+    private static final float[] RATES = {0.5f, 1f, 1.5f, 2f, 3f};
+    private static String label(float rate) {
+        return (rate == (int) rate ? Integer.toString((int) rate) : Float.toString(rate)) + "×";
+    }
     private static final int TAG=0x7e0c6511;
     private static WeakReference<TextView> hint=new WeakReference<>(null);
     private static String original, applied;
@@ -39,17 +43,18 @@ final class SpeedRow {
         int pad=(int)(2*dp);
         row.setPadding(pad,pad,pad,pad);
         row.setTag(TAG,true);
-        for(int i=0;i<5;i++){
+        for(int i=0;i<RATES.length;i++){
             TextView t=new TextView(g.getContext());
-            t.setText(Playback.LABELS[i]);
+            t.setText(label(RATES[i]));
             t.setGravity(Gravity.CENTER);
             t.setSingleLine();
             t.setPadding(0,0,0,0);
             t.setTextSize(12);
             if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,2);
-            float rate=Playback.RATES[i];
+            float rate=RATES[i];
             t.setOnClickListener(v->{
-                if(Playback.select(rate))paint(row,normal,dp);
+                PlayerTools.setSpeed(rate);
+                if(PlayerTools.applyHoldRate())paint(row,normal,dp);
                 else Screen.say(Text.PLAYER_NOT_READY);
             });
             row.addView(t,new LinearLayout.LayoutParams(0,-1,1f));
@@ -68,9 +73,9 @@ final class SpeedRow {
     }
     private static void paint(LinearLayout row,int normal,float dp){
         int accent=Accent.colour();
-        for(int i=0;i<5;i++){
+        for(int i=0;i<RATES.length;i++){
             TextView t=(TextView)row.getChildAt(i);
-            boolean on=Playback.RATES[i]==Playback.selected;
+            boolean on=RATES[i]==PlayerTools.speed();
             t.setSelected(on);
             GradientDrawable bg=new GradientDrawable();
             bg.setCornerRadius(7*dp);
@@ -90,7 +95,7 @@ final class SpeedRow {
         if(t==null)return;
         hint=new WeakReference<>(t);
         original=t.getText().toString();
-        applied=original.replaceFirst("2([.,]0)? *[xх×]",Playback.label(rate));
+        applied=original.replaceFirst("2([.,]0)? *[xх×]",label(rate));
         t.setText(applied);
     }
     private static TextView find(View v,int end,int[] budget){

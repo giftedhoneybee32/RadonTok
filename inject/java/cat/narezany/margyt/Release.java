@@ -36,9 +36,9 @@ final class Release {
         input.setSelectAllOnFocus(true);
         Skin skin = Skin.forSettings(a);
         input.setTextColor(skin.text);
-        input.setHintTextColor(0xFFCBD5E1);
+        input.setHintTextColor((skin.text & 0xFFFFFF) | 0xAA000000);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        Panel editor = Panel.with(a, skin, "Адрес update.json").opaque().view(input);
+        Panel editor = Panel.with(a, skin, "Адрес update.json").view(input);
         editor.primaryKeepOpen("Сохранить", () -> {
                 String s=input.getText().toString().trim();
                 if(!s.isEmpty()&&!https(s)){input.setError("Нужна HTTPS-ссылка");return;}

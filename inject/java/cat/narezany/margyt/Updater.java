@@ -35,7 +35,7 @@ public final class Updater {
     private Updater() {}
 
     private static final String SOURCE =
-            "https://git.narez.xyz/narezany/MargyT/raw/branch/main/version.json";
+            "https://raw.githubusercontent.com/giftedhoneybee32/RadonTok/release/1.0/version.json";
 
     public static final String KEY_REMIND = "update_remind";
 

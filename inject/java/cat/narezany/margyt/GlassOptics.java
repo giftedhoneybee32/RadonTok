@@ -25,12 +25,14 @@ final class GlassOptics {
             acrylic=Design.fluent();
             shine=new LinearGradient(0,0,shineWidth*.22f,shineHeight,acrylic
                     ?new int[]{0x30ffffff,0x10ffffff}
-                    :new int[]{0xb0ffffff,0x18ffffff,0x68ffffff},null,Shader.TileMode.CLAMP);
+                    :new int[]{0x70ffffff,0x18ffffff,0x40ffffff},null,Shader.TileMode.CLAMP);
         }
         return shine;
     }
 
     void draw(Canvas canvas, View view, RectF bounds, float top, float bottom, int colour, float press) {
+        if (bounds.isEmpty()) return;
+        press = Math.max(0f, Math.min(1f, press));
         float density = view.getResources().getDisplayMetrics().density;
         if (Color.alpha(colour) < 255) {
             // taken again when TikTok's theme turns: a card colour kept from the other theme
@@ -64,11 +66,15 @@ final class GlassOptics {
         if ((nav||worth)&&available) {
             try {
                 if (live == null) live = new LiveGlass();
-                int tint=Design.fluent()?(colour&0xffffff)|0x99000000:colour;
+                int tint = Design.fluent() ? colour & 0xFFFFFF : colour;
+                if (top != bottom) {
+                    outline(top, bottom);
+                    canvas.clipPath(veilPath);
+                }
                 if (live.draw(canvas, view, bounds.left, bounds.top, local.width(), local.height(), top, bottom,
                         tint, !Design.fluent())) {
-                    rim(canvas, top, density, press);
-                    if(Design.fluent())veil(canvas,view,top,bottom,density,colour);
+                    veil(canvas,view,top,bottom,density,colour);
+                    rim(canvas, top, bottom, density, press);
                     canvas.restoreToCount(save);
                     return;
                 }
@@ -80,13 +86,11 @@ final class GlassOptics {
         }
         // Older devices still get the same controls, readable tint and directional rim.
         paint.setShader(null); paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Design.fluent()?(colour&0xffffff)|0x30000000:GlassTint.fallback(NavBar.bright(colour)<.5f,GlassTint.get()));
-        canvas.drawRoundRect(local,top,top,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,density*.65f));
-        paint.setShader(edge());
-        local.inset(density*.4f,density*.4f);canvas.drawRoundRect(local,top,top,paint);
-        paint.setShader(null);paint.setStyle(Paint.Style.FILL);
-        local.inset(-density*.4f,-density*.4f);veil(canvas,view,top,bottom,density,colour);
+        paint.setColor(GlassTint.fallback(NavBar.bright(colour)<.5f,GlassTint.get()));
+        outline(top, bottom);
+        canvas.drawPath(veilPath, paint);
+        veil(canvas,view,top,bottom,density,colour);
+        rim(canvas, top, bottom, density, press);
         canvas.restoreToCount(save);
     }
 
@@ -96,19 +100,21 @@ final class GlassOptics {
     private int misses;
 
     /** The lit edge of the glass: brighter at the top left, where the light comes from. */
-    private void rim(Canvas canvas, float radius, float density, float press) {
+    private void rim(Canvas canvas, float radius, float bottom, float density, float press) {
+        paint.setColor(Color.WHITE);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1f, density * .8f));
         paint.setShader(edge());
         local.inset(density * .4f, density * .4f);
-        float r = Math.min(radius, local.height() / 2f);
-        canvas.drawRoundRect(local, r, r, paint);
+        outline(radius, bottom);
+        canvas.drawPath(veilPath, paint);
         local.inset(-density * .4f, -density * .4f);
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
         if (press > 0f) {
             paint.setColor(Color.argb(Math.round(press * 28), 255, 255, 255));
-            canvas.drawRoundRect(local, radius, radius, paint);
+            outline(radius, bottom);
+            canvas.drawPath(veilPath, paint);
         }
     }
 
@@ -155,19 +161,23 @@ final class GlassOptics {
     private void veil(Canvas canvas, View view, float top, float bottom, float density, int surface) {
         float w = local.width(), h = local.height();
         boolean big = h >= density * 120 && w >= view.getResources().getDisplayMetrics().widthPixels * .55f;
-        if (!Design.fluent() && !big) return;
+        if (NavBar.wears(view) && !Design.fluent()) return;
         int page = Design.pageColour(view.getContext());
         // the surface's own colour knows which theme it is in; a remembered page may not
         if ((NavBar.bright(page) < .5f) != (NavBar.bright(surface | 0xFF000000) < .5f)) page = surface;
-        float amount = Design.fluent() ? (big ? .76f : .66f) : .5f;
+        float amount = GlassTint.wash(Design.fluent(), big, GlassTint.get());
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor((page & 0xffffff) | (Math.round(amount * 255f) << 24));
+        outline(top, bottom);
+        canvas.drawPath(veilPath, paint);
+    }
+
+    private void outline(float top, float bottom) {
         veilRadii[0] = veilRadii[1] = veilRadii[2] = veilRadii[3] = top;
         veilRadii[4] = veilRadii[5] = veilRadii[6] = veilRadii[7] = bottom;
         veilPath.reset();
         veilPath.addRoundRect(local, veilRadii, Path.Direction.CW);
-        canvas.drawPath(veilPath, paint);
     }
 
     /** Kept in a separate class so Android 6–12 never loads RuntimeShader. */

@@ -44,7 +44,7 @@ final class RadonStyle {
         if (value instanceof Boolean) p.edit().putBoolean(key, (Boolean)value).apply();
         else p.edit().putInt(key, (Integer)value).apply();
         current = new RadonStyle(p);
-        NavBar.refreshStyle();
+        NavBar.feedChanged();
         for (View root : new java.util.ArrayList<>(windows.keySet())) {
             if (root != null) root.requestLayout();
         }

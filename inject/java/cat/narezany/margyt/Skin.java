@@ -105,14 +105,14 @@ final class Skin {
         if (kept.ink) return kept;
         if (Design.glass()) {
             boolean own = Themes.isEnabled() || AppearanceColors.get(AppearanceColors.BACKGROUND) != 0;
-            int page = own ? Design.pageColour(context) : kept.dark() ? 0xFF000000 : 0xFFF2F2F7;
-            int card = own || AppearanceColors.get(AppearanceColors.SURFACE) != 0 ? Design.cardColour(context) : kept.dark() ? 0xFF1C1C1E : 0xFFFFFFFF;
-            return new Skin(page, card, kept.text, kept.margin, kept.radius, false);
+            int page = own ? Design.pageColour(context) : kept.dark() ? 0xFF0F172A : 0xFFF1F5F9;
+            int card = own || AppearanceColors.get(AppearanceColors.SURFACE) != 0 ? Design.cardColour(context) : kept.dark() ? 0xFF1E293B : 0xFFFFFFFF;
+            return new Skin(page, card, Md3.ink(card), kept.margin, kept.radius, false);
         }
-        if (Design.glass()) return kept;
+
         int page = Design.pageColour(context);
         int card = Design.cardColour(context);
-        return new Skin(page, card, kept.text, kept.margin, kept.radius, false);
+        return new Skin(page, card, Md3.ink(card), kept.margin, kept.radius, false);
     }
 
     /** A detail window follows the actual page below its anchor, including TikTok's own theme choice. */

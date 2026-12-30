@@ -10,6 +10,6 @@ final class GlassStrip {
     }
 
     static boolean crossing(float pageTop,float pageBottom,float railTop){
-        return pageTop<railTop-1&&pageBottom>railTop;
+        return pageTop<railTop-1f && pageBottom>railTop+.5f;
     }
 }
