@@ -2,8 +2,8 @@
 
     python3 -m unittest discover tests
 
-Generate tests/data/fixture.apk once with tests/make_fixture.sh before running
-the suite. The fixture is built locally from tests/fixture/. It has
+No toolchain and no network: everything runs against tests/data/fixture.apk, a
+seven-kilobyte apk built by aapt2 from tests/fixture/ and checked in. It has
 what the real one has -- a label from a string resource, an adaptive icon whose
 layers are vectors, the icon at two densities, a launcher entry that is an
 alias -- and nothing else.

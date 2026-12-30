@@ -80,10 +80,9 @@ final class AdWords {
         return c == null ? null : c.getSharedPreferences(Margy.PREFS, 0);
     }
     private static boolean flag(String key, boolean fallback) { SharedPreferences p = prefs(); return p == null ? fallback : p.getBoolean(key, fallback); }
-    // always on: these have no switches of their own any more
     static boolean hides() { return true; }
-    static boolean skips() { return true; }
-    static boolean marks() { return true; }
+    static boolean skips() { return SponsorBlock.wordsSkip(); }
+    static boolean marks() { return SponsorBlock.wordsMark(); }
     /** Skip without saying so: never -- every skip shows its island with "Вернуть" (it had stopped showing at all). */
     static boolean quiet() { return false; }
     private static volatile Boolean quietOn;
@@ -101,7 +100,7 @@ final class AdWords {
         SharedPreferences p = prefs();
         if (p == null) return;
         p.edit().putString(LIST, text.length() > 8000 ? text.substring(0, 8000) : text).putBoolean(DEFAULTS, builtIn).apply();
-        words = null;
+        words = mine = null;
         synchronized (found) { found.clear(); settled.clear(); }
         synchronized (verdicts) { verdicts.clear(); }
     }
@@ -116,6 +115,29 @@ final class AdWords {
         weak = defaults() ? WEAK : new String[0];
         return words = all.toArray(new String[0]);
     }
+    private static final String[] BRANDS = brands();
+
+    private static String[] brands() {
+        java.util.Set<String> other = new java.util.HashSet<>();
+        for (String[] one : new String[][]{AdText.SAID, AdText.TOPIC, AdText.CODE, AdText.CALL}) other.addAll(java.util.Arrays.asList(one));
+        List<String> out = new ArrayList<>();
+        for (String one : STRONG) if (!other.contains(one)) out.add(one);
+        return out.toArray(new String[0]);
+    }
+
+    private static volatile String[] mine;
+
+    private static String[] ownWords() {
+        String[] known = mine;
+        if (known != null) return known;
+        List<String> all = new ArrayList<>();
+        for (String line : own().split("[\\n,;]")) {
+            String one = normal(line).trim();
+            if (one.length() >= 2 && !all.contains(one)) all.add(one);
+        }
+        return mine = all.toArray(new String[0]);
+    }
+
     private static String[] weak() { words(); String[] w = weak; return w == null ? new String[0] : w; }
 
     static String normal(String text) { return AdText.normal(text); }
@@ -228,6 +250,35 @@ final class AdWords {
     private static int allowed = -1;
     private static final Runnable watch = AdWords::check;
 
+    static void switched() {
+        if (!skips()) {
+            main.removeCallbacks(hideNotice);
+            hideNotice.run();
+        }
+        if (!marks()) unmark();
+        if (!skips() && !marks()) {
+            main.removeCallbacks(watch);
+            current = new long[0];
+            playing = "";
+            return;
+        }
+        Object post = latest.get(), player = manager.get();
+        String aid = playing.isEmpty() ? PlayerTools.aid() : playing;
+        if (post == null || player == null || aid == null || aid.isEmpty()) return;
+        playing = "";
+        playing(null, post, aid, player);
+    }
+
+    static void spans(List<SponsorBlock.Span> out) {
+        long duration = markDuration;
+        if (!marks() || duration <= 0) return;
+        long[] now = current;
+        for (int i = 0; i < now.length / 2; i++) {
+            if (now[2 * i + 1] - now[2 * i] > duration * 7 / 10) continue;
+            out.add(new SponsorBlock.Span(now[2 * i] / (float) duration, Math.min(1f, now[2 * i + 1] / (float) duration), 0xFFFF3B3B));
+        }
+    }
+
     /** A video became the one playing (PlayerTools.resumed). */
     static void playing(Object controller, Object post, String aid, Object player) {
         if (aid == null || aid.isEmpty()) return;
@@ -264,7 +315,7 @@ final class AdWords {
         try { stickerCaptions(post, times, texts); } catch (Throwable ignored) { }
         if (caption == null) {
             // what the creator's stickers say counts now; the subtitles may still come
-            if (!times.isEmpty()) { long[] partial = AdText.stretches(sorted(times, texts), texts, words(), weak()); remember(aid, partial, false); start(partial); }
+            if (!times.isEmpty()) { long[] partial = AdText.stretches(sorted(times, texts), texts, ownWords(), BRANDS, defaults()); remember(aid, partial, false); start(partial); }
             // TikTok often fills in the subtitles a moment after the video starts: look again while it plays,
             // and only then take "no subtitles" as the answer
             final WeakReference<Object> later = new WeakReference<>(post);
@@ -299,7 +350,7 @@ final class AdWords {
                 byte[] bytes = Net.bytes(caption);
                 // TikTok's subtitles and the creator's own, read as one: a name either of them caught counts
                 if (bytes != null && bytes.length < 600000) { AdText.cues(new String(bytes, "UTF-8"), times, texts); read = true; }
-                stretches = AdText.stretches(sorted(times, texts), texts, words(), weak());
+                stretches = AdText.stretches(sorted(times, texts), texts, ownWords(), BRANDS, defaults());
             } catch (Throwable error) {
                 Diary.note("ad subtitles: " + error);
             }
@@ -361,7 +412,7 @@ final class AdWords {
         }
     }
 
-    static long[] stretches(String vtt) { return AdText.stretches(vtt, words(), weak()); }
+    static long[] stretches(String vtt) { return AdText.stretches(vtt, ownWords(), BRANDS, defaults()); }
 
     private static long[] current = new long[0];
 
@@ -512,10 +563,10 @@ final class AdWords {
         final View bar;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         long[] stretches = new long[0];
-        Green(View bar) { this.bar = bar; paint.setColor(0xE62ECC71); }
+        Green(View bar) { this.bar = bar; paint.setColor(0xFFFF3B3B); }
         @Override public void draw(Canvas c) {
             long duration = markDuration;
-            if (duration <= 0 || stretches.length == 0 || !marks()) return;
+            if (duration <= 0 || stretches.length == 0 || !marks() || bar instanceof android.widget.SeekBar && WavySeek.draws((android.widget.SeekBar) bar)) return;
             float d = bar.getResources().getDisplayMetrics().density;
             int left = bar.getPaddingLeft(), right = bar.getWidth() - bar.getPaddingRight();
             float top, bottom;

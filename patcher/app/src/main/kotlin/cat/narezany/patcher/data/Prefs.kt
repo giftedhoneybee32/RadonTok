@@ -11,7 +11,7 @@ class Prefs private constructor(private val store: SharedPreferences) {
     data class Now(
         val language: String = SYSTEM,
         val theme: String = SYSTEM,
-        val dynamic: Boolean = false,
+        val dynamic: Boolean = true,
         val notify: Boolean = true,
         val keepOriginal: Boolean = true,
         val beta: Boolean = false,
@@ -26,7 +26,7 @@ class Prefs private constructor(private val store: SharedPreferences) {
     private fun read() = Now(
         language = store.getString("language", SYSTEM) ?: SYSTEM,
         theme = store.getString("theme", SYSTEM) ?: SYSTEM,
-        dynamic = store.getBoolean("dynamic", false),
+        dynamic = store.getBoolean("dynamic", true),
         notify = store.getBoolean("notify", true),
         keepOriginal = store.getBoolean("keep_original", true),
         beta = store.getBoolean("beta", false),

@@ -23,7 +23,7 @@ import java.util.Set;
 
 /**
  * The mailbox at the top of the settings (2.3.1): every letter the mod has had, the ones put away with the cross
- * too. The server delivers letters to everyone or to individual accounts. The
+ * too. The birthday invitation is one; the rest come from the server, to everybody or to some accounts, and the
  * owner writes them from here (admin_mod, ops mail_*).
  *
  * A dot on the button while something is unread. A letter that comes while TikTok is open says so once.
@@ -65,6 +65,8 @@ final class Mailbox {
         } catch (Throwable error) {
             Diary.note("mail: " + error);
         }
+        Party.invitation(out);
+        Season.invitation(out);
         return out;
     }
 
@@ -115,7 +117,7 @@ final class Mailbox {
                     prefs().edit().putLong("told", newest).apply();
                 } else if (newest > told) {
                     prefs().edit().putLong("told", newest).apply();
-                    if (!read().contains(String.valueOf(newest))) MAIN.post(() -> Screen.say(Local.of("Новое письмо в почтовом ящике RadonTok")));
+                    if (!read().contains(String.valueOf(newest))) MAIN.post(() -> Screen.say(Local.of("Новое письмо в почтовом ящике MargyT")));
                 }
                 MAIN.post(Mailbox::dots);
             } catch (Throwable error) {
@@ -138,7 +140,7 @@ final class Mailbox {
     static View button(final Activity a, int ink, int size) {
         Dot dot = new Dot(a);
         ImageView glyph = new ImageView(a);
-        glyph.setImageDrawable(SettingsGlyph.make("mail", ink));
+        glyph.setImageDrawable(Design.margy() ? Ink.glyph(a, "mail", ink) : SettingsGlyph.make("mail", ink));
         int pad = Math.round(size * 0.25f);
         glyph.setPadding(pad, pad, pad, pad);
         dot.addView(glyph, new FrameLayout.LayoutParams(size, size));
@@ -182,13 +184,14 @@ final class Mailbox {
         final Panel panel = Panel.with(a, Skin.remembered(a), Local.of("Почтовый ящик"));
         List<Letter> letters = all();
         Set<String> read = read();
-        if (letters.isEmpty()) panel.text(Local.of("Новых сообщений нет"));
+        if (letters.isEmpty()) panel.text(Local.of("Писем пока нет. Когда Нарезанный что-нибудь напишет, оно придёт сюда."));
         else panel.section(null);
         for (final Letter one : letters) {
             boolean fresh = !read.contains(one.id);
             String title = one.title != null && one.title.length() > 0 ? one.title : firstLine(one.body);
-            String detail = (fresh ? "● " + Local.of("Не прочитано") + " · " : "") + date(one.sent);
-            panel.item(fresh ? "mail" : "drafts", fresh ? "● " + title : title, detail, () -> {
+            boolean inky = Design.margy();
+            String detail = (fresh ? (inky ? "" : "● ") + Local.of("Не прочитано") + (inky ? ", " : " · ") : "") + date(one.sent);
+            panel.item(fresh ? "mail" : "drafts", fresh && !inky ? "● " + title : title, detail, () -> {
                 panel.close();
                 letter(a, one);
             });
@@ -220,6 +223,13 @@ final class Mailbox {
 
     static void letter(Activity a, Letter one) {
         markRead(one.id);
+        if (Party.opened(a, one.id)) return;
+        if (Season.opened(a, one.id)) return;
+        if ("supporter_chat".equals(one.action)) {
+            Paper.show(a, date(one.sent), one.title, one.body, one.from, Text.CLOSE,
+                    Local.of("Вступить в чат"), () -> GiftCode.supporterChat(a));
+            return;
+        }
         Paper.show(a, date(one.sent), one.title, one.body, one.from, Text.CLOSE, null, null);
     }
 
@@ -239,7 +249,7 @@ final class Mailbox {
         body.setGravity(Gravity.TOP | Gravity.START);
         title.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         final android.widget.EditText from = panel.field(Local.of("Подпись"));
-        from.setText(Local.of("Автор исходного проекта"));
+        from.setText(Local.of("Нарезанный"));
         final android.widget.EditText version = panel.field(Local.of("Версия (пусто = все)"));
         final android.widget.EditText days = panel.field(Local.of("Срок в днях (пусто = навсегда)"));
         days.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

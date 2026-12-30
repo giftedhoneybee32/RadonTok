@@ -1,6 +1,7 @@
 package cat.narezany.margyt;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -9,6 +10,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
 import android.text.style.ImageSpan;
+import android.util.Base64;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Gravity;
@@ -41,6 +43,12 @@ public final class Badge {
 
     private Badge() {}
 
+    /** The colour of the mod's own note, when a badge names none. */
+    private static final int MINT = 0xFF8DD1B0;
+
+    private static volatile Drawable note;
+    private static volatile boolean noteTried;
+
     // ------------------------------------------------- where the name lands
 
     public static String getNickname(User user) {
@@ -50,7 +58,6 @@ public final class Badge {
         // one of TikTok's own calls, and anything thrown here is thrown at
         // TikTok rather than at the mod
         try {
-            Badges.observe(user.getUid(), user.getUniqueId());
             return marked(name, user.getUid(), false);
         } catch (Throwable ignored) {
             return name;
@@ -68,7 +75,6 @@ public final class Badge {
         String name = user.nickname;
         if (!Version.LITE) return name;
         try {
-            Badges.observe(user.getUid(), user.getUniqueId());
             return marked(name, user.getUid(), false);
         } catch (Throwable ignored) {
             return name;
@@ -80,7 +86,6 @@ public final class Badge {
         if (user == null) return null;
         String name = user.getNickname();
         try {
-            Badges.observe(user.getUid(), NativeRead.string(NativeRead.get(user, "getUsername")));
             return marked(name, user.getUid(), true);
         } catch (Throwable ignored) {
             return name;
@@ -99,7 +104,7 @@ public final class Badge {
         if (name == null || name.length() == 0) return name;
         // with badges off and no plugin listening, a name is somebody else's
         // text and is handed back exactly as it came
-        if (!Badges.isEnabled() && Gradient.current() == null && NickFonts.of(uid)==null && !Plugins.anyRunning()) return name;
+        if (!Badges.isEnabled() && !Plugins.anyRunning()) return name;
         try {
             // Cleared first, always. Whatever marks are on the way in are
             // either ones the mod put there a moment ago -- in which case
@@ -146,7 +151,6 @@ public final class Badge {
             if (name == null || !(uid instanceof String)) return name;
             String id = (String) uid;
             if (!Ids.uid(id)) return name;
-            Badges.observe(id, NativeRead.string(NativeRead.get(contact, "getUniqueId")));
             String shown = marked(name, id, false);
             // the folders of chats know a row by whose it is, and the row shows this name
             ChatFolders.seen(name, id);
@@ -194,9 +198,7 @@ public final class Badge {
         try {
             // a gradient is reason enough to remember whose profile this is,
             // badges or not
-            lastName=null;
-            lastUid=null;
-            if (Badges.marksFor(uid).length() == 0 && Looks.of(uid) == null && NickFonts.of(uid)==null) {
+            if (Badges.marksFor(uid).length() == 0 && Looks.of(uid) == null) {
                 return;
             }
             lastName = name;
@@ -205,6 +207,35 @@ public final class Badge {
         } catch (Throwable ignored) {
         }
     }
+
+    static int tail(CharSequence text) {
+        int cut = text.length();
+        if (!(text instanceof Spanned)) return cut;
+        for (int at = cut; at > 0; at--) {
+            boolean drawn = false;
+            for (android.text.style.ReplacementSpan one : ((Spanned) text).getSpans(at - 1, at, android.text.style.ReplacementSpan.class)) drawn |= !(one instanceof BadgeSpan);
+            if (drawn) cut = at - 1;
+            else if (!Character.isWhitespace(text.charAt(at - 1))) break;
+        }
+        return cut;
+    }
+
+    static void again(TextView view, String uid) {
+        CharSequence showing = view.getText();
+        if (uid == null || showing == null || showing.length() == 0 || view instanceof android.widget.EditText) return;
+        Object known = view.getTag(AGAIN);
+        if (known instanceof Object[] && ((Object[]) known)[0] == showing && uid.equals(((Object[]) known)[1])) return;
+        view.setTag(AGAIN, new Object[]{showing, uid});
+        if (showing instanceof Spanned && (((Spanned) showing).getSpans(0, showing.length(), BadgeSpan.class).length > 0
+                || ((Spanned) showing).getSpans(0, showing.length(), android.text.style.TypefaceSpan.class).length > 0)) return;
+        int cut = tail(showing);
+        String plain = showing.subSequence(0, cut).toString(), out = marked(plain, uid, false);
+        if (out.equals(plain)) return;
+        setText(view, new SpannableStringBuilder(out).append(showing.subSequence(cut, showing.length())));
+        view.setTag(AGAIN, new Object[]{view.getText(), uid});
+    }
+
+    private static final int AGAIN = 0x7e0c08d4;
 
     /** Put the mark back on the profile name that was read a moment ago. */
     public static void rewrite(View root) {
@@ -247,11 +278,8 @@ public final class Badge {
         if (view instanceof TextView) {
             TextView text = (TextView) view;
             CharSequence showing = text.getText();
-            if (showing != null && name.contentEquals(showing) && ProfileLayout.visible(text.getRootView())) {
-                // Matching display text is insufficient proof of identity for a gradient.
-                String badges=Badges.marksFor(uid);
-                if(badges.isEmpty())return;
-                String out=showing.toString()+" "+badges;
+            if (showing != null && name.contentEquals(showing)) {
+                String out = marked(showing.toString(), uid, false);
                 if (!out.equals(showing.toString())) setText(text, out);
             }
         }
@@ -402,8 +430,7 @@ public final class Badge {
 
     private static CharSequence marked(TextView view, CharSequence text) {
         if (text == null) return text;
-        if(text.length()>=3 && text.length()<=5) SpeedRow.bind(view,text);
-        TabBadges.title(view, text);
+        // the people of the share sheet are named here too: the sheet gets the chat folders
         ShareFolders.named(view);
 
         Looks.clear(view);
@@ -430,13 +457,13 @@ public final class Badge {
             // not yet looked at.
             SpannableStringBuilder out = new SpannableStringBuilder(text);
             boolean drew = false;
-            char gradientMark = 0;
+            int[] gradient = null;
             String fontId = null;
             fold(view, out);
             for (int i = out.length() - 1; i >= 0; i--) {
                 char c = out.charAt(i);
                 if (Looks.isMark(c)) {
-                    if (Looks.colours(c)!=null) gradientMark=c;
+                    if (gradient == null) gradient = Looks.colours(c);
                     if (fontId == null) fontId = Looks.font(c);
                     out.delete(i, i + 1);
                     continue;
@@ -459,26 +486,21 @@ public final class Badge {
                 drew = true;
             }
             boolean typed = false;
-            if (fontId != null) {
+            if (fontId != null && android.os.Build.VERSION.SDK_INT >= 28) {
                 android.graphics.Typeface face = NickFonts.typeface(fontId);
                 if (face != null) {
                     int end = out.length();
                     while (end > 0 && (out.charAt(end - 1) == '\u2009' || out.getSpans(end - 1, end, ImageSpan.class).length > 0)) end--;
                     if (end > 0) {
-                        android.text.style.MetricAffectingSpan span=android.os.Build.VERSION.SDK_INT>=28 ?
-                                new android.text.style.TypefaceSpan(face):new android.text.style.MetricAffectingSpan(){
-                            public void updateDrawState(android.text.TextPaint p){p.setTypeface(face);}
-                            public void updateMeasureState(android.text.TextPaint p){p.setTypeface(face);}
-                        };
-                        out.setSpan(span,0,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        out.setSpan(new android.text.style.TypefaceSpan(face), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         float scale = NickFonts.scale(fontId);
                         if (scale != 1f) out.setSpan(new android.text.style.RelativeSizeSpan(scale), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         typed = true;
                     }
                 }
             }
-            if(gradientMark!=0)Looks.span(view,out,gradientMark);
-            if (!drew && !typed && gradientMark==0) return tidy(out.toString());
+            if (gradient != null) Looks.paint(view, gradient, out);
+            if (!drew && !typed) return tidy(out.toString());
             if (!drew) return out;
             listen(view);
             return out;
@@ -593,7 +615,12 @@ public final class Badge {
                     drawable.setColorFilter(badge.colour, PorterDuff.Mode.SRC_IN);
                 }
             } else {
-                drawable = element(view, badge);
+                Drawable own = note();
+                if (own == null) return null;
+                drawable = own.getConstantState() == null
+                        ? own : own.getConstantState().newDrawable().mutate();
+                drawable.setColorFilter(badge.colour != 0 ? badge.colour : MINT,
+                        PorterDuff.Mode.SRC_IN);
             }
             return drawable;
         } catch (Throwable ignored) {
@@ -621,7 +648,12 @@ public final class Badge {
             drawable = new BitmapDrawable(bitmap);
             if (badge.colour != 0) drawable.setColorFilter(badge.colour, PorterDuff.Mode.SRC_IN);
         } else {
-            drawable = element(view, badge);
+            Drawable own = note();
+            if (own == null) return null;
+            drawable = own.getConstantState() == null
+                    ? own : own.getConstantState().newDrawable().mutate();
+            drawable.setColorFilter(badge.colour != 0 ? badge.colour : MINT,
+                    PorterDuff.Mode.SRC_IN);
         }
 
         int size = Math.round(view.getTextSize());
@@ -638,34 +670,23 @@ public final class Badge {
         return drawable;
     }
 
-    // Cache immutable pixels, not Drawables whose bounds change with each TextView.
-    private static final java.util.Map<String, Bitmap> icons = new java.util.HashMap<>();
-
-    private static synchronized Drawable element(View view, Badges.Badge badge) {
-        Bitmap icon = icons.get(badge.id);
-        if (icon == null) {
-            icon = Bitmap.createBitmap(144, 128, Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas c = new android.graphics.Canvas(icon);
-            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            p.setColor(badge.colour == 0 ? Skin.CYAN : badge.colour);
-            c.drawRoundRect(2, 2, 142, 126, 28, 28, p);
-            p.setColor(0xFF0B1930);
-            p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            p.setTextAlign(android.graphics.Paint.Align.CENTER);
-            if ("base".equals(badge.id)) {
-                p.setTextSize(106);
-                c.drawText("M", 72, 101, p);
-            } else {
-                p.setTextSize(36);
-                c.drawText("86", 37, 38, p);
-                p.setTextSize(82);
-                c.drawText("Rn", 72, 107, p);
-            }
-            icons.put(badge.id, icon);
+    /** The note that ships with the mod, decoded once. */
+    private static Drawable note() {
+        Drawable known = note;
+        if (known != null) return known;
+        if (noteTried) return null;
+        noteTried = true;
+        try {
+            byte[] png = Base64.decode(Emblem.PNG, Base64.DEFAULT);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
+            if (bitmap == null) return null;
+            known = new BitmapDrawable(crop(bitmap));
+            note = known;
+            return known;
+        } catch (Throwable error) {
+            Diary.note("badge: " + error);
+            return null;
         }
-        BitmapDrawable drawable = new BitmapDrawable(view.getResources(), icon);
-        drawable.setFilterBitmap(true);
-        return drawable;
     }
 
     // ------------------------------------------------------------- the tap
@@ -704,7 +725,7 @@ public final class Badge {
             int[] made = new int[Math.max(2, hidden.size())];
             for (int i = 0; i < made.length; i++) {
                 Badges.Badge one = hidden.get(Math.min(i, hidden.size() - 1));
-                made[i] = one.colour != 0 ? one.colour | 0xFF000000 : Skin.CYAN;
+                made[i] = one.colour != 0 ? one.colour | 0xFF000000 : MINT;
             }
             colours = made;
         }
@@ -755,11 +776,12 @@ public final class Badge {
             final float density = context.getResources().getDisplayMetrics().density;
             final LinearLayout box = new LinearLayout(context);
             box.setOrientation(LinearLayout.VERTICAL);
-            final LinearLayout list = m3
+            final boolean drops = m3 && Design.margy();
+            final LinearLayout list = m3 && !drops
                     ? new Expressive.Group(context, Design.m3SurfaceHighest(skin),
                             (Design.m3Primary(skin) & 0xFFFFFF) | 0x22000000)
                     : new LinearLayout(context);
-            if (!m3) list.setOrientation(LinearLayout.VERTICAL);
+            if (!m3 || drops) list.setOrientation(LinearLayout.VERTICAL);
             box.addView(list);
             final int pages = (hidden.size() + PAGE - 1) / PAGE;
             final int[] page = {0};
@@ -806,6 +828,14 @@ public final class Badge {
             arrow.setTextColor(m3 ? Design.m3OnTonalContainer(skin) : skin.text);
             arrow.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, m3 ? 22 : 28);
             arrow.setGravity(Gravity.CENTER);
+            if (m3 && Design.margy()) {
+                float d = context.getResources().getDisplayMetrics().density;
+                arrow.setLayoutParams(new LinearLayout.LayoutParams(Math.round(48 * d), Math.round(42 * d)));
+                arrow.setTextColor(Ink.rim());
+                arrow.setBackground(InkCard.mark(arrow, Ink.hush()));
+                Motion.touch(arrow);
+                return arrow;
+            }
             float density = context.getResources().getDisplayMetrics().density;
             if (m3) {
                 int s = Math.round(36 * density);
@@ -841,6 +871,11 @@ public final class Badge {
             title.setTextColor(m3 ? Design.m3OnSurface(skin) : skin.text);
             title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
             title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            if (m3 && Design.margy()) {
+                Ink.head(title, 20.5f);
+                title.setTextColor(Ink.milk());
+                row.setPadding(Math.round(2 * density), Math.round(9 * density), Math.round(2 * density), Math.round(9 * density));
+            }
             words.addView(title);
             if (badge.text != null && badge.text.length() > 0) {
                 TextView text = new TextView(context);
@@ -887,8 +922,8 @@ public final class Badge {
                 }
             }
             String head = badge.title != null && badge.title.length() > 0
-                    ? badge.title : "RadonTok";
-            Popup.badge(widget.getContext(), head, badge.text, badge.button,
+                    ? badge.title : "MargyT";
+            Popup.show(widget.getContext(), head, badge.text, badge.button,
                     large(widget, badge));
         }
 

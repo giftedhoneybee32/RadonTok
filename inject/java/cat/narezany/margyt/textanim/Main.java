@@ -269,14 +269,13 @@ public final class Main extends TtcuzPlugin {
         }
         if (content != null) {
             attachAll(content);
-            // Bind send buttons only near the focused editor.
+            watchSendAll(content);
         }
     }
 
     @Override
     public void onActivityResumed(Activity activity) {
         if (activity != null) {
-            unwatchFocus(activity);
             watchFocus(activity);
         }
     }
@@ -286,7 +285,6 @@ public final class Main extends TtcuzPlugin {
     public void onView(View view) {
         if (view instanceof EditText) {
             attachOne((EditText) view);
-            return;
         }
         watchSend(view);
     }
@@ -338,18 +336,9 @@ public final class Main extends TtcuzPlugin {
     void attachOne(EditText edit) {
         if (!enabled) return;
         if (edit != null && !(edit.getTransformationMethod() instanceof PasswordTransformationMethod)) {
-            int type = edit.getInputType() & (InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION);
-            if (type == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                    || type == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-                    || type == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
-                    || type == (InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD)) return;
             if (!inputs.containsKey(edit)) {
-                try {
-                    InputTracker tracker = new InputTracker(this, edit);
-                    inputs.put(edit, tracker);
-                } catch (RuntimeException ignored) { }
-            } else if (edit.isFocused() && edit.hasWindowFocus()) {
-                inputs.get(edit).resize(edit);
+                InputTracker tracker = new InputTracker(this, edit);
+                inputs.put(edit, tracker);
             }
         }
     }

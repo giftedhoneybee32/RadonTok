@@ -41,7 +41,7 @@ final class SponsorBlock {
 
     private SponsorBlock() {}
 
-    static final String KEY_SKIP = "sb_skip", KEY_MARKS = "sb_marks", KEY_ON = "sb_on", KEY_MOBILE = "sb_mobile";
+    static final String KEY_SKIP = "sb_skip", KEY_MARKS = "sb_marks", KEY_ON = "sb_on", KEY_MOBILE = "sb_mobile", KEY_WORDS = "sb_words", DEAF = "sb_deaf";
 
     /** The whole of it: on unless switched off. */
     static boolean enabled() {
@@ -52,6 +52,12 @@ final class SponsorBlock {
     static boolean mobileOn() {
         return flag(KEY_MOBILE, false);
     }
+
+    static boolean wordsOn() { return flag(KEY_WORDS, true); }
+
+    static boolean wordsSkip() { return enabled() && skipOn() && wordsOn(); }
+
+    static boolean wordsMark() { return enabled() && marksOn() && wordsOn(); }
 
     private static boolean flag(String key, boolean otherwise) {
         try {
@@ -82,6 +88,78 @@ final class SponsorBlock {
             AccountAppearance.prefs(Margy.context()).edit().putBoolean(key, on).apply();
         } catch (Throwable ignored) {
         }
+        spansAt = 0L;
+        main.post(SponsorBlock::switched);
+    }
+
+    private static void switched() {
+        try {
+            AdWords.switched();
+            Activity activity = Watch.here();
+            if (activity != null && (!enabled() || !skipOn())) {
+                ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+                View old = decor.findViewWithTag(TAG_UNDO);
+                if (old != null) decor.removeView(old);
+            }
+            SeekBar bar = WavySeek.seek();
+            if (bar != null) bar.invalidate();
+            if (enabled()) playing(PlayerTools.aid());
+        } catch (Throwable error) {
+            Diary.note("sponsor switch: " + error);
+        }
+    }
+
+    private static boolean counts(long[] part) {
+        if (part[2] >= 0) return true;
+        return soundOn() && !deaf().contains(String.valueOf(-part[2]));
+    }
+
+    private static Set<String> deaf() {
+        try {
+            return AccountAppearance.prefs(Margy.context()).getStringSet(DEAF, java.util.Collections.<String>emptySet());
+        } catch (Throwable ignored) {
+            return java.util.Collections.emptySet();
+        }
+    }
+
+    private static void deafen(long[] part) {
+        if (part[2] >= 0) return;
+        Set<String> now = new HashSet<String>(deaf());
+        if (now.add(String.valueOf(-part[2]))) AccountAppearance.prefs(Margy.context()).edit().putStringSet(DEAF, now).apply();
+        spansAt = 0L;
+    }
+
+    static final class Span {
+        final float from, to;
+        final int colour;
+
+        Span(float from, float to, int colour) {
+            this.from = from;
+            this.to = to;
+            this.colour = colour;
+        }
+    }
+
+    private static final Span[] NONE = new Span[0];
+    private static Span[] spans = NONE;
+    private static long spansAt;
+
+    static Span[] spans() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (spansAt != 0L && now - spansAt < 400L) return spans;
+        spansAt = now;
+        spans = NONE;
+        if (!enabled() || !marksOn()) return spans;
+        java.util.ArrayList<Span> out = new java.util.ArrayList<Span>();
+        long[][] parts = partsOf(PlayerTools.aid());
+        if (parts != null && parts.length > 0) {
+            long length = PlayerTools.duration(PlayerTools.manager());
+            if (length > 0) for (long[] part : parts)
+                if (counts(part) && part[0] < length) out.add(new Span(part[0] / (float) length, Math.min(1f, part[1] / (float) length), 0xFFFF3B3B));
+        }
+        AdWords.spans(out);
+        spans = out.isEmpty() ? NONE : out.toArray(NONE);
+        return spans;
     }
 
     // ------------------------------------------------------------ the parts of videos
@@ -197,7 +275,7 @@ final class SponsorBlock {
         long position = PlayerTools.position(manager), length = PlayerTools.duration(manager);
         if (position < 0 || length <= 0) return 300L;
         for (long[] part : parts) {
-            if (allowed.contains(part[2])) continue;
+            if (allowed.contains(part[2]) || !counts(part) || part[0] >= length) continue;
             if (position >= part[0] && position < part[1] - 400) {
                 long to = Math.min(length - 1, part[1]);
                 PlayerTools.seekTo(manager, to, length);
@@ -230,6 +308,7 @@ final class SponsorBlock {
         Fonts.apply(pill);
         pill.setOnClickListener(v -> {
             allowed.add(part[2]);
+            deafen(part);
             Object manager = PlayerTools.manager();
             if (manager != null && aid.equals(PlayerTools.aid())) {
                 PlayerTools.seekTo(manager, part[0], PlayerTools.duration(manager));
@@ -297,7 +376,7 @@ final class SponsorBlock {
 
         @Override public void draw(Canvas canvas) {
             SeekBar seek = bar.get();
-            if (seek == null || !enabled() || !marksOn() || !seek.isShown()) return;
+            if (seek == null || !enabled() || !marksOn() || !seek.isShown() || WavySeek.draws(seek)) return;
             Object manager = PlayerTools.manager();
             long[][] parts = partsOf(PlayerTools.aid());
             if (manager == null || parts == null || parts.length == 0) return;
@@ -306,6 +385,7 @@ final class SponsorBlock {
             float left = seek.getPaddingLeft(), right = seek.getWidth() - seek.getPaddingRight();
             float middle = seek.getHeight() / 2f, half = seek.getResources().getDisplayMetrics().density * 1.6f;
             for (long[] part : parts) {
+                if (!counts(part)) continue;
                 float a = left + (right - left) * Math.min(1f, part[0] / (float) length);
                 float b = left + (right - left) * Math.min(1f, part[1] / (float) length);
                 box.set(a, middle - half, Math.max(a + half, b), middle + half);
@@ -496,7 +576,7 @@ final class SponsorBlock {
         final String token = Mine.token();
         if (uid == null || token.length() == 0) {
             Panel.with(context, Skin.remembered(context), Local.of("Нужен подтверждённый аккаунт"))
-                    .text("Отметка рекламы для этого аккаунта недоступна.")
+                    .text(Local.of("Отмечать рекламу могут только подтверждённые аккаунты. Подтвердить можно в настройках мода, в разделе «Значки»."))
                     .primary(Local.of("Понятно"), null).show();
             return;
         }
@@ -515,9 +595,9 @@ final class SponsorBlock {
         long[][] parts = partsOf(aid);
         if (parts != null) {
             for (final long[] part : parts) {
-                if (part[2] < 0) continue;
+                if (!counts(part)) continue;
                 panel.item("block", Local.of("Это не реклама"), Local.of("с") + " " + time(part[0]) + " " + Local.of("до") + " " + time(part[1]),
-                        () -> send(aid, part[0], part[1], length, true, null));
+                        () -> { if (part[2] < 0) deafen(part); else send(aid, part[0], part[1], length, true, null); });
             }
         }
         panel.primary(Local.of("Отправить"), () -> send(aid, marker.range.start, marker.range.stop, length, false, marker.frames.file));
@@ -572,15 +652,15 @@ final class SponsorBlock {
                                 : answer.optBoolean("taken") ? Local.of("Готово, реклама будет пропускаться")
                                 : Local.of("Спасибо! Реклама начнёт пропускаться, когда её отметят ещё несколько человек"));
                     } else if (Mine.asksForProof(said)) {
-                        Screen.say("Отметка рекламы недоступна");
+                        Screen.say(Local.of("Сначала подтверди аккаунт в разделе «Значки»"));
                     } else if (said.code == 429) {
-                        Screen.say(Local.of("Лимит отметок исчерпан. Повторите попытку позже."));
+                        Screen.say(Local.of("Слишком много отметок, попробуй позже"));
                     } else {
-                        Screen.say(Local.of("Отправка не удалась. Повторите попытку позже."));
+                        Screen.say(Local.of("Не получилось отправить, попробуй позже"));
                     }
                 } catch (Throwable error) {
                     Diary.note("sponsor mark: " + error);
-                    Screen.say(Local.of("Отправка не удалась. Повторите попытку позже."));
+                    Screen.say(Local.of("Не получилось отправить, попробуй позже"));
                 }
             }
         });

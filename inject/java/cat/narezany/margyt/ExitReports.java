@@ -74,6 +74,17 @@ final class ExitReports {
             }
         }
 
+        private static String trace(ApplicationExitInfo event) {
+            try {
+                boolean anr = event.getReason() == ApplicationExitInfo.REASON_ANR;
+                if (!anr && event.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) return " (Android exit record, no stack)";
+                String said = ExitTrace.read(event.getTraceInputStream(), anr);
+                return said.isEmpty() ? " (Android exit record, no stack)" : "\n" + said;
+            } catch (Throwable error) {
+                return " (Android exit record, no stack)";
+            }
+        }
+
         static void collect(Context app, String id, int pid, long since, long now) throws Exception {
             ActivityManager manager = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
             if (manager == null) return;
@@ -89,9 +100,9 @@ final class ExitReports {
                 JSONObject meta = new JSONObject().put("crash", crash).put("memory", memory)
                         .put("mod", mod).put("handler", "ApplicationExitInfo").put("importance", event.getImportance());
                 JSONObject body = new JSONObject().put("id", id).put("time", time).put("sdk", Build.VERSION.SDK_INT)
-                        .put("version", Version.MOD).put("meta", meta).put("stack", type + " (Android exit record, no stack)");
+                        .put("version", Version.MOD).put("meta", meta).put("stack", type + trace(event));
                 synchronized (ExitReports.class) {
-                    if (enabled(app) && !CrashReports.recorded(id)) CrashReports.write(id, body.toString().getBytes("UTF-8"), true);
+                    if (enabled(app) && !CrashReports.recorded(id)) CrashReports.keep(id, body, body.getString("stack"));
                 }
                 return;
             }

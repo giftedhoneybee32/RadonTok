@@ -89,46 +89,69 @@ public final class InputTracker implements TextWatcher {
     boolean diffValid;
     static final int SNAPSHOT_LIMIT = 20000;
     String prevText;
-    // SPAN_INTERMEDIATE: не уведомлять TextView, чтобы не пересобирать layout на каждую букву
-    static final int QUIET = 0x80000;
-
     // Собственный цикл кадров: пока есть живые буквы, поле перерисовывается каждый кадр
     // само, не завися от того, дойдёт ли запрос перерисовки из draw() спана
     final ArrayList<AnimatedSpan> active = new ArrayList<AnimatedSpan>();
     boolean ticking;
 
-    // Пустой «толкатель»: EditText кэширует отрисовку текста (display list) и перерисовывает
-    // её только при изменении текста/спанов. invalidate() кэш не сбрасывает, а изменение
-    // CharacterStyle-спана без UpdateLayout сбрасывает кэш нужного диапазона без пересборки layout.
-    final android.text.style.CharacterStyle poke = new PokeSpan();
+    final Glide glide = new Glide();
+    final TextPaint ink = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    int edits;
 
-    void pokeText(EditText view) {
-        Editable text = view.getText();
-        if (text == null) return;
-        int lo = Integer.MAX_VALUE;
-        int hi = -1;
-        for (int i = 0; i < active.size(); i++) {
+    void letGo(EditText view) {
+        Editable text = view == null ? null : view.getText();
+        for (int i = active.size() - 1; i >= 0; i--) {
             AnimatedSpan span = active.get(i);
-            int a = text.getSpanStart(span);
-            int b = text.getSpanEnd(span);
-            if (a >= 0 && b > a) {
-                if (a < lo) lo = a;
-                if (b > hi) hi = b;
-            }
+            span.cancel();
+            if (text != null) AnimatedSpan.detach(text, span);
         }
-        if (hi > lo) {
-            text.setSpan(poke, lo, hi, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        } else if (text.getSpanStart(poke) >= 0) {
-            text.removeSpan(poke);
-        }
+        active.clear();
+        glide.stop(text);
+        if (view != null) view.invalidate();
     }
 
-    void unpoke(EditText view) {
+    boolean letters(EditText view, Canvas canvas, long now) {
         Editable text = view.getText();
-        if (text != null && text.getSpanStart(poke) >= 0) {
-            text.removeSpan(poke);
+        Layout layout = view.getLayout();
+        if (text == null || layout == null || active.isEmpty() && !glide.running()) return false;
+        int shown = layout.getText().length(), top = view.getTotalPaddingTop();
+        int from = glide.start(text), to = glide.end(text), kept = canvas.save(), scrolled = view.getScrollY();
+        canvas.clipRect(view.getScrollX(), scrolled == 0 ? 0 : scrolled + view.getExtendedPaddingTop(), view.getScrollX() + view.getWidth(), scrolled + view.getHeight());
+        float dx = 0f, dy = 0f;
+        if (from >= 0 && from < shown) {
+            dx = glide.shiftX(Glide.left(view, layout, from), now);
+            dy = glide.shiftY(Glide.base(view, layout, layout.getLineForOffset(from)), now);
+            int save = canvas.save();
+            canvas.translate(dx, dy);
+            glide.settled(view, layout, text, canvas, ink);
+            canvas.restoreToCount(save);
         }
-        view.invalidate();
+        for (int i = 0; i < active.size(); i++) {
+            AnimatedSpan span = active.get(i);
+            int a = text.getSpanStart(span), b = text.getSpanEnd(span);
+            if (a < 0 || b <= a || b > shown) continue;
+            if (!Glide.dress(view, text, a, b, ink)) {
+                span.cancel();
+                continue;
+            }
+            if (span.seenLayout != layout || span.seenEdit != edits) {
+                span.seenLayout = layout;
+                span.seenEdit = edits;
+                span.seenLine = layout.getLineForOffset(a);
+                span.seenX = Glide.left(view, layout, a) - (layout.isRtlCharAt(a) ? ink.measureText(text, a, b) : 0f);
+            }
+            boolean rides = a >= from && b <= to;
+            int save = canvas.save();
+            if (rides) canvas.translate(dx, dy);
+            span.draw(canvas, text, a, b, span.seenX, top + layout.getLineTop(span.seenLine), top + layout.getLineBaseline(span.seenLine),
+                    top + layout.getLineBottom(span.seenLine), ink);
+            canvas.restoreToCount(save);
+        }
+        canvas.restoreToCount(kept);
+        if (glide.running() && glide.done(now)) view.post(() -> {
+            if (glide.running() && glide.done(AnimationUtils.currentAnimationTimeMillis())) glide.stop(view.getText());
+        });
+        return true;
     }
 
     final Runnable tick = new Runnable() {
@@ -137,8 +160,7 @@ public final class InputTracker implements TextWatcher {
             ticking = false;
             EditText v = ref.get();
             if (v == null || muted || !v.isAttachedToWindow()) {
-                active.clear();
-                if (v != null) unpoke(v);
+                letGo(v);
                 return;
             }
             long now = AnimationUtils.currentAnimationTimeMillis();
@@ -146,14 +168,12 @@ public final class InputTracker implements TextWatcher {
                 AnimatedSpan span = active.get(i);
                 if (span.finished() || now - span.startTime > span.lifeMs()) {
                     active.remove(i);
+                    span.cancel();
+                    if (v.getText() != null) AnimatedSpan.detach(v.getText(), span);
                 }
             }
-            if (active.isEmpty()) {
-                unpoke(v);
-                return;
-            }
-            pokeText(v);
             v.invalidate();
+            if (active.isEmpty()) return;
             ticking = true;
             v.postOnAnimation(this);
         }
@@ -172,14 +192,6 @@ public final class InputTracker implements TextWatcher {
     final ArrayList<AnimatedSpan> savedSpans = new ArrayList<AnimatedSpan>();
     final ArrayList<int[]> savedBounds = new ArrayList<int[]>();
 
-    private final View.OnLayoutChangeListener sizing = (v, l, t, r, b, ol, ot, or, ob) -> resize((EditText)v);
-
-    void resize(EditText edit) {
-        android.graphics.Rect bounds = caretOverlay.getBounds();
-        if (bounds.width() != edit.getWidth() || bounds.height() != edit.getHeight())
-            caretOverlay.setBounds(0, 0, edit.getWidth(), edit.getHeight());
-    }
-
     public InputTracker(Main main, EditText view) {
         this.main = main;
         this.ref = new WeakReference<EditText>(view);
@@ -188,7 +200,6 @@ public final class InputTracker implements TextWatcher {
         Editable initial = view.getText();
         prevText = initial != null && initial.length() <= SNAPSHOT_LIMIT ? initial.toString() : null;
         view.addTextChangedListener(this);
-        view.addOnLayoutChangeListener(sizing);
         view.getOverlay().add(caretOverlay);
         refresh();
     }
@@ -224,7 +235,6 @@ public final class InputTracker implements TextWatcher {
         EditText view = ref.get();
         if (view != null) {
             view.removeTextChangedListener(this);
-            view.removeOnLayoutChangeListener(sizing);
             view.getOverlay().remove(caretOverlay);
             view.setCursorVisible(originalCursorVisible);
             view.invalidate();
@@ -233,8 +243,7 @@ public final class InputTracker implements TextWatcher {
             view.removeCallbacks(tick);
         }
         ticking = false;
-        active.clear();
-        if (view != null) unpoke(view);
+        letGo(view);
         particles.clear();
         particleLayer.detach();
         ghosts.clear();
@@ -243,14 +252,9 @@ public final class InputTracker implements TextWatcher {
     }
 
     public void drawOverlay(EditText view, Canvas canvas) {
-        if (!view.isFocused() || !view.hasWindowFocus() || !view.isShown()
-                || view.getWindowVisibility() != android.view.View.VISIBLE) {
-            caret.reset();
-            return;
-        }
         Config config = main.configFor(ref.get());
         long now = AnimationUtils.currentAnimationTimeMillis();
-        boolean active = ghosts.draw(view, canvas, config, now);
+        boolean active = letters(view, canvas, now) | ghosts.draw(view, canvas, config, now);
 
         if (config.caret) {
             int color = config.getCaretColor(main.accentColor(), view.getCurrentTextColor());
@@ -286,6 +290,7 @@ public final class InputTracker implements TextWatcher {
         if (muted || view == null) {
             return;
         }
+        glide.before(view, text, start, AnimationUtils.currentAnimationTimeMillis());
         if (count <= 4000) {
             oldRegion = text.subSequence(start, start + count).toString();
             oldStart = start;
@@ -298,9 +303,7 @@ public final class InputTracker implements TextWatcher {
                 }
             }
         }
-        // An IME may replace a composing word with an equal or longer one.
-        // Capture before the edit; vanish() keeps only the changed range.
-        if (count <= 0 || count > 4000) {
+        if (count <= 0 || after >= count) {
             return;
         }
         Config config = main.configFor(ref.get());
@@ -311,6 +314,7 @@ public final class InputTracker implements TextWatcher {
 
     @Override
     public void onTextChanged(CharSequence text, int start, int before, int count) {
+        edits++;
         EditText view = ref.get();
         if (view == null || muted) return;
         long now = AnimationUtils.currentAnimationTimeMillis();
@@ -381,7 +385,7 @@ public final class InputTracker implements TextWatcher {
         String cur = s.length() <= SNAPSHOT_LIMIT ? s.toString() : null;
         if (muted) {
             prevText = cur;
-            active.clear();
+            letGo(ref.get());
             return;
         }
         EditText view = ref.get();
@@ -393,7 +397,7 @@ public final class InputTracker implements TextWatcher {
         // клавиатуры пересоздают первую букву слова (она подчёркнута как composing), и спан терялся
         if (cur == null || prevText == null) {
             prevText = cur;
-            active.clear();
+            letGo(view);
             return;
         }
         isApplyingSpans = true;
@@ -414,6 +418,7 @@ public final class InputTracker implements TextWatcher {
                 AnimatedSpan span = active.get(i);
                 if (span.finished()) {
                     active.remove(i);
+                    AnimatedSpan.detach(s, span);
                     continue;
                 }
                 int at = span.at;
@@ -432,7 +437,7 @@ public final class InputTracker implements TextWatcher {
                 span.at = na;
                 if (na >= 0 && na + len <= cl
                     && (s.getSpanStart(span) != na || s.getSpanEnd(span) != na + len)) {
-                    s.setSpan(span, na, na + len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | QUIET);
+                    s.setSpan(span, na, na + len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
 
@@ -458,13 +463,14 @@ public final class InputTracker implements TextWatcher {
                         order++;
                         AnimatedSpan span = new AnimatedSpan(main, view, cur.substring(i, next), config, now, i, delay);
                         span.at = i;
-                        s.setSpan(span, i, next, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | QUIET);
+                        s.setSpan(span, i, next, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         active.add(span);
                     }
                     i = next;
                 }
             }
             prevText = cur;
+            if (glide.after(view, s, now)) view.invalidate();
         } finally {
             isApplyingSpans = false;
         }

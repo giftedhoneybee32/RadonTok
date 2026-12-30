@@ -17,16 +17,38 @@ final class SheetDialog extends Dialog {
     private boolean closing;
     private Runnable entrance;
     private boolean dragAllowed=true;
-    boolean plain, downloadSpacing;
     private final SheetDrag drag=new SheetDrag();
-    private float dragOrigin;
+    private float dragOrigin,grabY;
 
     SheetDialog(Context context) { this(context, false); }
     SheetDialog(Context context, boolean centered) {
         super(context); owner = context; this.centered = centered;
     }
 
+    private InkSheet ink;
+    private InkWell well;
+    private boolean perch;
+    SheetDialog perch() { perch = true; return this; }
+
     @Override public void setContentView(View view) {
+        if (view != null && Design.margy() && centered) {
+            well = new InkWell(owner, view, perch);
+            well.setOnClickListener(v -> { if (dragAllowed) cancel(); });
+            sheetCard = null;
+            sheetRoot = well;
+            super.setContentView(well, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            return;
+        }
+        if (view != null && Design.margy()) {
+            ink = new InkSheet(view, centered);
+            if (centered) {
+                sheetCard = null;
+                sheetRoot = null;
+                super.setContentView(InkSheet.wrap(view, perch, ink));
+                return;
+            }
+        }
         if (centered || Design.frosted() || view == null) {
             sheetCard = null;
             sheetRoot = null;
@@ -65,7 +87,7 @@ final class SheetDialog extends Dialog {
                     view.setLayoutParams(cur);
                 }
             } else {
-                int wantPad = baseBottom + nav + (downloadSpacing ? Math.round(54*view.getResources().getDisplayMetrics().density) : 0);
+                int wantPad = baseBottom + nav;
                 if (view.getPaddingBottom() != wantPad) {
                     view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), wantPad);
                 }
@@ -77,55 +99,23 @@ final class SheetDialog extends Dialog {
             return insets;
         });
         sheetRoot = root;
+        if (ink != null) ink.rain(root);
+        root.setClipChildren(false);
         super.setContentView(root, new android.view.ViewGroup.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-    }
-
-    private View glassCard;
-
-    void glassSurface(View card, android.graphics.drawable.GradientDrawable surface, int colour) {
-        glassCard = card;
-        surface.setColor((colour & 0x00FFFFFF) | 0xA6000000);
-        surface.setStroke(Math.max(1, dp(1)), 0x40FFFFFF);
-        card.setBackground(surface);
-    }
-
-    private void prepareGlassWindow() {
-        android.view.Window window = getWindow();
-        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        View decor = window.getDecorView();
-        // Clear only the wrappers outside our card. Its own fill and stroke stay intact.
-        for (android.view.ViewParent p = glassCard.getParent(); p instanceof View; p = p.getParent()) {
-            View parent = (View)p;
-            if (parent == decor) break;
-            parent.setBackground(null);
-        }
-        decor.setBackgroundColor(0);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            WindowManager wm = owner.getSystemService(WindowManager.class);
-            if (wm != null && wm.isCrossWindowBlurEnabled()) {
-                WindowManager.LayoutParams params = window.getAttributes();
-                params.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-                params.setBlurBehindRadius(dp(20));
-                window.setAttributes(params);
-            }
-        }
-        window.setDimAmount(.32f);
     }
 
     @Override protected void onStart() {
         super.onStart();
         closing = false;
         if (getWindow() == null) return;
-        if (!plain) Design.dialog(this, Skin.remembered(owner).card);
-        else if (glassCard != null) prepareGlassWindow();
+        Design.dialog(this, Skin.remembered(owner).card);
         getWindow().setWindowAnimations(0);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         boolean m3 = !Design.frosted();
         if (m3) {
             getWindow().getDecorView().setPadding(0, 0, 0, 0);
-            if (!centered && sheetCard != null) {
+            if (well != null || !centered && sheetCard != null) {
                 getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT);
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
@@ -139,6 +129,7 @@ final class SheetDialog extends Dialog {
                 boolean dark = Skin.remembered(owner).dark();
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     getWindow().setDecorFitsSystemWindows(false);
+                    Ink.deep(getWindow());
                     android.view.WindowInsetsController ctrl = getWindow().getInsetsController();
                     if (ctrl != null) {
                         int lightNav = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -158,11 +149,15 @@ final class SheetDialog extends Dialog {
         }
         dim = getWindow().getAttributes().dimAmount;
         if (Motion.enabled(getContext())) shade(0f, dim, m3 && centered ? 220L : 280L);
-        surface = sheetCard != null ? sheetCard : getWindow().getDecorView().findViewById(android.R.id.content);
+        surface = well != null ? well : sheetCard != null ? sheetCard : getWindow().getDecorView().findViewById(android.R.id.content);
         if (surface != null) {
             Fonts.applyTree(surface);
             if (Design.fluent()) installCaption();
-            if (centered) {
+            if (well != null) well.enter();
+            else if (ink != null) {
+                if (!centered) installGrip();
+                ink.enter();
+            } else if (centered) {
                 surface.setTranslationY(0f);
                 if (m3 && Motion.enabled(getContext())) {
                     surface.setAlpha(0f);
@@ -179,6 +174,20 @@ final class SheetDialog extends Dialog {
                 installGrip();
             }
         }
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        return InkVolume.hear(owner, event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (ink != null && !closing) {
+            if (ink.blind()) return true;
+            int action = event.getActionMasked();
+            ink.touch(event.getRawX(), event.getRawY(), action == android.view.MotionEvent.ACTION_DOWN,
+                    action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL);
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     @Override public void dismiss() { leave(false); }
@@ -207,7 +216,7 @@ final class SheetDialog extends Dialog {
             pill.setCornerRadius(dp(2));
             pill.setColor((Design.m3OnSurfaceVariant(Skin.remembered(owner)) & 0xFFFFFF) | 0x66000000);
             handle.setBackground(pill);
-            grip.addView(handle,new android.widget.FrameLayout.LayoutParams(dp(32),dp(4),android.view.Gravity.CENTER));
+            if(ink==null)grip.addView(handle,new android.widget.FrameLayout.LayoutParams(dp(32),dp(4),android.view.Gravity.CENTER));
         }
         card.addView(grip,0,new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,dp(m3?36:16)));
         grip.setContentDescription(Local.of("Потяните вниз, чтобы закрыть"));grip.setClickable(true);grip.setFocusable(true);grip.setOnClickListener(v->{if(dragAllowed)cancel();});
@@ -217,9 +226,11 @@ final class SheetDialog extends Dialog {
                 case android.view.MotionEvent.ACTION_DOWN:
                     if(entrance!=null)surface.removeCallbacks(entrance);entrance=null;
                     if(backdrop!=null)backdrop.cancel();dragOrigin=Math.max(0,surface.getTranslationY());surface.animate().withEndAction(null).cancel();surface.setAlpha(1f);
-                    drag.start(event.getRawY(),event.getEventTime());return true;
+                    grabY=event.getRawY();drag.start(event.getRawY(),event.getEventTime());return true;
                 case android.view.MotionEvent.ACTION_MOVE:
-                    float distance=dragOrigin+drag.move(event.getRawY(),event.getEventTime());surface.setTranslationY(Math.min(distance,surface.getHeight()));
+                    float distance=dragOrigin+drag.move(event.getRawY(),event.getEventTime());
+                    if(ink!=null)ink.pull(event.getRawX(),distance>0?Math.min(distance,surface.getHeight()):event.getRawY()-grabY);
+                    else surface.setTranslationY(Math.min(distance,surface.getHeight()));
                     if(getWindow()!=null)getWindow().setDimAmount(dim*(1f-0.6f*Math.min(1f,distance/Math.max(1,surface.getHeight()))));return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if(drag.release(surface.getHeight(),owner.getResources().getDisplayMetrics().density,event.getEventTime())){cancel();return true;}
@@ -285,7 +296,7 @@ final class SheetDialog extends Dialog {
 
     private String caption(android.view.View view){
         String found=firstText(view,0);
-        return found==null||found.trim().isEmpty()?"RadonTok":found.trim();
+        return found==null||found.trim().isEmpty()?"MargyT":found.trim();
     }
 
     private String firstText(android.view.View view,int depth){
@@ -357,9 +368,25 @@ final class SheetDialog extends Dialog {
     private int dp(int n){return Math.round(n*owner.getResources().getDisplayMetrics().density);}
     private void settle(){
         if(surface==null)return;
+        if(ink!=null){ink.back();shade(getWindow()==null?dim:getWindow().getAttributes().dimAmount,dim,220L);return;}
         if(!Motion.enabled(owner)){surface.setTranslationY(0);if(getWindow()!=null)getWindow().setDimAmount(dim);return;}
         surface.animate().translationY(0).setDuration(220L).setInterpolator(new android.view.animation.PathInterpolator(0.2f,0f,0f,1f)).start();
         shade(getWindow()==null?dim:getWindow().getAttributes().dimAmount,dim,220L);
+    }
+
+    boolean become() {
+        android.app.Activity screen = Ink.activity(owner);
+        if (screen == null) screen = Screen.now();
+        if (ink == null || centered || closing || !isShowing() || surface == null || screen == null) return false;
+        float goal = InkIsland.expect(screen);
+        if (goal <= 0f || !ink.soar(goal, () -> { finishLeave(false); InkIsland.landed(); })) {
+            InkIsland.landed();
+            return false;
+        }
+        closing = true;
+        if (getWindow() != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        shade(getWindow() == null ? dim : getWindow().getAttributes().dimAmount, 0f, 260L);
+        return true;
     }
 
     private void leave(final boolean cancelled) {
@@ -378,7 +405,11 @@ final class SheetDialog extends Dialog {
         boolean m3Dialog = centered && !Design.frosted();
         shade(getWindow() == null ? dim : getWindow().getAttributes().dimAmount, 0f, m3Dialog ? 150L : 180L);
         surface.animate().withEndAction(null).cancel();
-        if (m3Dialog) {
+        if (well != null) {
+            well.leave(() -> finishLeave(cancelled));
+        } else if (ink != null) {
+            ink.leave(() -> finishLeave(cancelled));
+        } else if (m3Dialog) {
             surface.animate().scaleX(0.94f).scaleY(0.94f).alpha(0f)
                     .setDuration(150L)
                     .setInterpolator(Motion.IN)
@@ -422,6 +453,7 @@ final class SheetDialog extends Dialog {
 
     @Override protected void onStop() {
         if (backdrop != null) { backdrop.cancel(); backdrop = null; }
+        if (ink != null) ink.stop();
         if (getWindow() != null) getWindow().setDimAmount(dim);
         if (surface != null) {
             if (entrance != null) surface.removeCallbacks(entrance);

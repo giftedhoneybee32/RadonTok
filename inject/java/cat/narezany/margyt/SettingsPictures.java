@@ -385,7 +385,7 @@ final class SettingsPictures {
         Layout(Context context, Skin skin, boolean newOne) {
             super(context, skin, 200);
             want = newOne ? 1f : 0f;
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
         }
 
         void set(boolean newOne) {
@@ -424,8 +424,8 @@ final class SettingsPictures {
             float nameY = (cy + r + 22 * d) * (1 - t) + (cy + 6 * d) * t;
             Paint.Align align = t < 0.5f ? Paint.Align.CENTER : Paint.Align.LEFT;
             int fade = Math.round(255 * Math.abs(t - 0.5f) * 2);
-            words(canvas, "RadonTok", nameX, nameY, 16, faint(skin.text, fade / 255f), true, align);
-            words(canvas, "@giftedhoneybee33", nameX, nameY + 17 * d, 12, faint(skin.muted(), fade / 255f), false, align);
+            words(canvas, "narezany", nameX, nameY, 16, faint(skin.text, fade / 255f), true, align);
+            words(canvas, "@narezany", nameX, nameY + 17 * d, 12, faint(skin.muted(), fade / 255f), false, align);
             float statsY = Math.max(nameY + 46 * d, cy + r + 34 * d);
             String[] stats = {"17 " + Local.of("подписки"), "4,2K " + Local.of("подписчики"), "52K " + Local.of("лайки")};
             if (t < 0.5f) {
@@ -508,11 +508,17 @@ final class SettingsPictures {
         Badged(Context context, Skin skin, boolean enabled) {
             super(context, skin, 96);
             want = enabled ? 1f : 0f;
-            Badges.Badge creator = Badges.byId("creator");
-            worn = creator == null ? new Badges.Badge[0] : new Badges.Badge[]{creator};
+            Badges.Badge[] mine = Badges.of(Account.id());
+            if (mine == null || mine.length == 0) {
+                Badges.Badge[] all = Badges.all();
+                mine = new Badges.Badge[Math.min(3, all.length)];
+                System.arraycopy(all, 0, mine, 0, mine.length);
+            }
+            worn = mine;
             pictures = new Bitmap[worn.length];
             for (int i = 0; i < worn.length; i++) {
-                pictures[i] = Badges.note();
+                if (worn[i] != null && worn[i].image != null && worn[i].image.length() > 0)
+                    pictures[i] = Badges.picture(context, worn[i].image);
             }
         }
 
@@ -531,7 +537,7 @@ final class SettingsPictures {
         @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), cy = getHeight() / 2f;
-            String name = "RadonTok";
+            String name = "narezany";
             text.setTextSize(22 * d);
             text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             float nameWidth = text.measureText(name), size = 24 * d, gap = 6 * d;
@@ -547,14 +553,14 @@ final class SettingsPictures {
                         ? s * pictures[i].getWidth() / pictures[i].getHeight() : s;
                 box.set(x, cy - s / 2f, x + wide, cy + s / 2f);
                 if (pictures[i] != null) {
-                    paint.setColorFilter(new android.graphics.PorterDuffColorFilter(worn[i].colour == 0 ? Skin.CYAN : worn[i].colour,
+                    paint.setColorFilter(new android.graphics.PorterDuffColorFilter(worn[i].colour == 0 ? 0xFF8DD1B0 : worn[i].colour,
                             android.graphics.PorterDuff.Mode.SRC_IN));
                     paint.setAlpha(Math.round(255 * on.value));
                     canvas.drawBitmap(pictures[i], null, box, paint);
                     paint.setColorFilter(null);
                     paint.setAlpha(255);
                 } else {
-                    paint.setColor(faint(worn[i].colour == 0 ? Skin.CYAN : worn[i].colour, on.value));
+                    paint.setColor(faint(worn[i].colour == 0 ? 0xFF8DD1B0 : worn[i].colour, on.value));
                     canvas.drawCircle(box.centerX(), box.centerY(), s / 2.6f, paint);
                 }
                 x += (box.width() + gap * on.value);
@@ -572,7 +578,7 @@ final class SettingsPictures {
         Copying(Context context, Skin skin, boolean on) {
             super(context, skin, 156);
             this.on = on;
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
         }
 
         void set(boolean on) {
@@ -584,7 +590,7 @@ final class SettingsPictures {
         protected void onDraw(Canvas canvas) {
             float left = 22 * d, top = 18 * d;
             round(canvas, avatar, left + 16 * d, top + 16 * d, 16 * d, 255);
-            words(canvas, "RadonTok", left + 42 * d, top + 10 * d, 12, skin.muted(), true, Paint.Align.LEFT);
+            words(canvas, "narezany", left + 42 * d, top + 10 * d, 12, skin.muted(), true, Paint.Align.LEFT);
             String first = Local.of("это "), picked = Local.of("лучший мод"), rest = Local.of(" на тикток 🔥");
             text.setTextSize(15 * d);
             text.setTypeface(Typeface.DEFAULT);
@@ -656,7 +662,7 @@ final class SettingsPictures {
         @Override
         protected void onDraw(Canvas canvas) {
             String[][] said = {
-                    {"RadonTok", Local.of("прислал(а) тебе видео")},
+                    {"narezany", Local.of("прислал(а) тебе видео")},
                     {"TikTok Shop", Local.of("скидки до 90% только сегодня")},
                     {"TikTok", Local.of("новое видео от тех, на кого ты подписан")}};
             float left = 20 * d, right = getWidth() - 20 * d, top = 14 * d;
@@ -678,6 +684,80 @@ final class SettingsPictures {
                     paint.setStyle(Paint.Style.FILL);
                 }
             }
+        }
+    }
+
+    // ============================================================ toys
+
+    /** The fake "emergency update" window, small, its cross counting down. */
+    static final class Emergency extends Art {
+        Emergency(Context context, Skin skin) { super(context, skin, 176); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), left = 40 * d, right = w - 40 * d, top = 16 * d, bottom = getHeight() - 16 * d;
+            box.set(left, top, right, bottom);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawRoundRect(box, 18 * d, 18 * d, paint);
+            words(canvas, "⚠️", w / 2f, top + 40 * d, 26, 0xFF000000, false, Paint.Align.CENTER);
+            words(canvas, Local.of("СРОЧНОЕ ОБНОВЛЕНИЕ"), w / 2f, top + 66 * d, 14, 0xFFD32F2F, true, Paint.Align.CENTER);
+            words(canvas, Local.of("ваша версия устарела"), w / 2f, top + 84 * d, 11, 0xFF555555, false, Paint.Align.CENTER);
+            box.set(left + 18 * d, bottom - 50 * d, right - 18 * d, bottom - 16 * d);
+            paint.setColor(0xFFD32F2F);
+            canvas.drawRoundRect(box, 17 * d, 17 * d, paint);
+            words(canvas, Local.of("ОБНОВИТЬ В ТЕЛЕГРАМЕ"), w / 2f, bottom - 28 * d, 12, 0xFFFFFFFF, true, Paint.Align.CENTER);
+            int left5 = 5 - (int) ((clock() % 6f));
+            String cross = left5 > 0 ? String.valueOf(left5) : "✕";
+            words(canvas, cross, right - 16 * d, top + 22 * d, 13, 0xFF888888, true, Paint.Align.CENTER);
+            again();
+        }
+    }
+
+    /** TikTok's buttons tumbling down and piling up, over and over. */
+    static final class Fall extends Art {
+        Fall(Context context, Skin skin) { super(context, skin, 170); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), floor = getHeight() - 16 * d;
+            float t = (clock() % 4f) / 4f;
+            String[] pieces = {"♥", "💬", "★", "➦", "+", "@", "♫", "🔍"};
+            for (int i = 0; i < pieces.length; i++) {
+                float start = i * 0.06f, local = Math.max(0f, Math.min(1f, (t - start) / 0.45f));
+                float fall = local * local;
+                float x = w * (0.15f + 0.1f * i) + (float) Math.sin(i * 1.7f) * 10 * d;
+                float y = 20 * d + (floor - 20 * d - (i % 3) * 18 * d) * Math.min(1f, fall);
+                if (local >= 1f) y += (float) Math.abs(Math.sin((t - start - 0.45f) * 18)) * -6 * d * Math.max(0f, 1f - (t - start - 0.45f) * 4);
+                canvas.save();
+                canvas.rotate(local * (i % 2 == 0 ? 160 : -120), x, y);
+                words(canvas, pieces[i], x, y, 22, skin.text, true, Paint.Align.CENTER);
+                canvas.restore();
+            }
+            paint.setColor(surface(0.15f));
+            canvas.drawRect(20 * d, floor + 2 * d, w - 20 * d, floor + 4 * d, paint);
+            again();
+        }
+    }
+
+    /** The screamer, rehearsed: the fat cat swelling to fill the frame, now and then. */
+    static final class Scream extends Art {
+        private final Bitmap face;
+
+        Scream(Context context, Skin skin) {
+            super(context, skin, 170);
+            face = Launcher.preview("tilcayo");
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float t = (clock() % 3f) / 3f;
+            float pop = t < 0.7f ? 0f : (float) Math.sin((t - 0.7f) / 0.3f * Math.PI);
+            float r = (26 + 54 * pop) * d;
+            float shake = pop > 0.2f ? (float) Math.sin(clock() * 90) * 4 * d * pop : 0f;
+            round(canvas, face, getWidth() / 2f + shake, getHeight() / 2f, r, 255);
+            if (pop > 0.3f) words(canvas, "AAAAA!", getWidth() / 2f, getHeight() / 2f + r + 4 * d, 14 + 6 * pop,
+                    0xFFE5484D, true, Paint.Align.CENTER);
+            again();
         }
     }
 
@@ -787,7 +867,7 @@ final class SettingsPictures {
                 float x = low ? left + w - 10 * d : left + 10 * d, y = low ? top + h - 28 * d : top + 22 * d;
                 Paint.Align align = low ? Paint.Align.RIGHT : Paint.Align.LEFT;
                 words(canvas, "\u266A TikTok", x, y, 13, faint(0xFFFFFFFF, 0.9f * mark), true, align);
-                words(canvas, "@giftedhoneybee33", x, y + 15 * d, 10, faint(0xFFFFFFFF, 0.8f * mark), false, align);
+                words(canvas, "@narezany", x, y + 15 * d, 10, faint(0xFFFFFFFF, 0.8f * mark), false, align);
                 again();
             }
             if (clean.value > 0.01f) words(canvas, "\u2713", left + w / 2f, top + h / 2f + 10 * d, 28,

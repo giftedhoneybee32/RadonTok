@@ -192,6 +192,31 @@ public final class Net {
      * wrong for proving an account: "the code is not in your bio yet" and
      * "tiktok did not answer" need different things said to the person.
      */
+    static Said ask(String url) {
+        java.net.HttpURLConnection link = null;
+        try {
+            if (!secure(url)) return new Said(0, "");
+            link = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            link.setInstanceFollowRedirects(false);
+            link.setConnectTimeout(15000);
+            link.setReadTimeout(20000);
+            link.setRequestProperty("User-Agent", "MargyT");
+            int code = link.getResponseCode();
+            java.io.InputStream in = code >= 400 ? link.getErrorStream() : link.getInputStream();
+            java.io.ByteArrayOutputStream read = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int got;
+            while (in != null && (got = in.read(buffer)) > 0 && read.size() < LIMIT) read.write(buffer, 0, got);
+            if (in != null) in.close();
+            return new Said(code, new String(read.toByteArray(), "UTF-8"));
+        } catch (Throwable error) {
+            Diary.note("ask: " + error);
+            return new Said(0, "");
+        } finally {
+            if (link != null) link.disconnect();
+        }
+    }
+
     public static Said talk(String url, String json) {
         java.net.HttpURLConnection link = null;
         try {

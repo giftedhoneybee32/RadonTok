@@ -68,7 +68,8 @@ final class DateOverlay {
     static void update(){
         if(!Dates.isEnabled()){TextView old=label.get();if(old!=null)restore(old);if(fallback.get()!=null){removeFallback();label=new WeakReference<>(null);}return;}
         chooseVisible();View cell=source.get();if(cell==null || date==null)return;
-        TextView row=label.get();if(row!=null && (!row.isAttachedToWindow() || row.getRootView()!=cell.getRootView())){restore(row);label=new WeakReference<>(null);row=null;searched=0;}if(row==null){long now=android.os.SystemClock.uptimeMillis();if(now-searched<250)return;searched=now;row=find(cell);if(row==null)row=fallback(cell);if(row==null)return;
+        if(!cell.isAttachedToWindow()){TextView old=label.get();if(old!=null){restore(old);label=new WeakReference<>(null);}return;}
+        TextView row=label.get();if(row!=null && (!row.isAttachedToWindow() || row.getRootView()!=cell.getRootView())){restore(row);label=new WeakReference<>(null);row=null;searched=android.os.SystemClock.uptimeMillis();}if(row==null){long now=android.os.SystemClock.uptimeMillis();if(now-searched<250)return;searched=now;row=find(cell);if(row==null)row=fallback(cell);if(row==null)return;
             label=new WeakReference<>(row);original=row.getText();alpha=row.getAlpha();visibility=row.getVisibility();wasClickable=row.isClickable();Fonts.apply(row);}
         Object parent=row.getParent();View anchor=parent instanceof View?(View)parent:cell;
         boolean enabled=Dates.isEnabled();boolean show=enabled && anchor.isShown() && anchor.isAttachedToWindow() && !panelOpen(cell.getRootView());

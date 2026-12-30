@@ -283,6 +283,16 @@ final class ChatFolders {
 
     // ------------------------------------------------------------ attaching
 
+    static void destroyed(Activity activity) {
+        if (inboxOwner.get() != activity) return;
+        inboxOwner.clear();
+        inbox.clear();
+        Narrowed.shown.clear();
+        Narrowed.differRef.clear();
+        Narrowed.whole = null;
+        Narrowed.ours = null;
+    }
+
     static void attach(final Activity activity) {
         if (Version.LITE) return;
         try {
@@ -322,6 +332,7 @@ final class ChatFolders {
     // ------------------------------------------------------------ every frame
 
     private static long lastPass, menuFrom, menuUntil;
+    private static WeakReference<Activity> inboxOwner = new WeakReference<>(null);
     private static WeakReference<ViewGroup> inbox = new WeakReference<ViewGroup>(null);
     private static String pressedKey = "", pressedLabel = "";
 
@@ -411,13 +422,14 @@ final class ChatFolders {
     /** The inbox is the list whose rows carry a name and which has the strip of chips in it. */
     private static void look(Activity activity, View decor) {
         int id = nameId(activity);
-        View any = id == 0 ? null : decor.findViewById(id);
-        if (any == null) return;
-        ViewGroup list = recyclerAbove(any);
+        if (id == 0) return;
+        ViewGroup list = inbox();
+        if (list == null || !list.isShown() || list.getRootView() != decor || stripOf(list) == null) list = listIn(decor, id, 0);
         if (list == null) return;
         View strip = stripOf(list);
         if (strip == null) return;
         if (inbox.get() != list) {
+            inboxOwner = new WeakReference<>(activity);
             inbox = new WeakReference<ViewGroup>(list);
             Diag.adapter(list);
             // back to an inbox that was left in a folder: its new list is narrowed too
@@ -426,7 +438,7 @@ final class ChatFolders {
                 final ViewGroup shownList = list;
                 list.post(new Runnable() {
                     @Override public void run() {
-                        if (chosen.equals(active)) Narrowed.narrow(shownList, chosen);
+                        if (chosen.equals(active) && inbox() == shownList) Narrowed.narrow(shownList, chosen);
                     }
                 });
             }
@@ -442,6 +454,19 @@ final class ChatFolders {
     }
 
     /** The strip of chips: a horizontal scroller with a row of buttons in it, somewhere in the list's first rows. */
+    private static ViewGroup listIn(View view, int id, int depth) {
+        if (view.getVisibility() != View.VISIBLE || depth > 60) return null;
+        if (view.getId() == id) {
+            ViewGroup list = recyclerAbove(view);
+            return list != null && stripOf(list) != null ? list : null;
+        }
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            ViewGroup found = listIn(((ViewGroup) view).getChildAt(i), id, depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static View stripOf(ViewGroup list) {
         for (int i = 0; i < list.getChildCount(); i++) {
             View row = list.getChildAt(i);
@@ -738,7 +763,7 @@ final class ChatFolders {
         /** In the differ's work, the list it is going to: TikTok's whole list becomes the folder's part of it. */
         private static void intercept(Runnable work, String id) throws Exception {
             Object owner = differ();
-            if (owner == null) { work.run(); return; }
+            if (owner == null) return;
             Object current = backing.get(owner);
             for (Class<?> c = work.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
                 for (java.lang.reflect.Field one : c.getDeclaredFields()) {
@@ -758,14 +783,15 @@ final class ChatFolders {
         /** The differ took a list: if it was not the folder's, it is TikTok's newest whole list. */
         private static void committed() {
             try {
-                Object now = backing.get(differ());
+                Object owner = differ();
+                if (owner == null || ours == null || active == null) return;
+                Object now = backing.get(owner);
                 if (now == null || now == ours) return;
                 whole = (List<?>) now;
-                if (ours == null || active == null) return;
                 ViewGroup list = shown.get();
                 if (list != null) list.post(new Runnable() {
                     @Override public void run() {
-                        if (active != null && ours != null) give(active);
+                        if (active != null && ours != null && list == shown.get()) give(active);
                     }
                 });
             } catch (Throwable error) {
@@ -890,6 +916,7 @@ final class ChatFolders {
             } catch (Throwable error) {
                 Diag.say("folders narrow: " + android.util.Log.getStackTraceString(error));
                 ours = null;
+                whole = null;
                 return false;
             }
         }
@@ -899,6 +926,7 @@ final class ChatFolders {
             List<?> back = whole;
             boolean was = ours != null;
             ours = null;
+            whole = null;
             if (!was || back == null || differ() == null) return;
             try {
                 submit.invoke(differ(), back, null);
@@ -1028,6 +1056,24 @@ final class ChatFolders {
                 chip.setBackground(fallback);
                 ink(chip, Accent.colour() | 0xFF000000);
             }
+        }
+        if (Design.margy() && !Version.LITE) {
+            LinearLayout chosen = null;
+            for (LinearLayout chip : theirs) if (active == null && selectedLook != null && inkOf(chip) == selectedLook.ink) chosen = chip;
+            for (LinearLayout chip : mine) if (chip.getTag(TAG_CHIP).equals(active)) chosen = chip;
+            if (chosen != null) InkTab.folders(holder, chosen);
+            strip.setHorizontalFadingEdgeEnabled(true);
+            strip.setFadingEdgeLength(Math.round(28f * strip.getResources().getDisplayMetrics().density));
+            if (strip.getParent() instanceof ViewGroup) {
+                ViewGroup line = (ViewGroup) strip.getParent();
+                for (int i = 0; i < line.getChildCount(); i++) {
+                    View shade = line.getChildAt(i);
+                    if (shade == strip || shade.getLeft() < line.getWidth() * .7f || !(shade instanceof View)) continue;
+                    if (shade instanceof ViewGroup && ((ViewGroup) shade).getChildCount() > 0) { if (shade.getBackground() != null) shade.setBackground(null); }
+                    else if (!(shade instanceof android.widget.ImageView) && shade.getAlpha() != 0f) shade.setAlpha(0f);
+                }
+            }
+            return;
         }
         for (LinearLayout chip : theirs)
             InboxMd3.folder(chip, active == null && selectedLook != null && inkOf(chip) == selectedLook.ink);

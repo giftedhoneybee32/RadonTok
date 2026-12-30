@@ -21,7 +21,6 @@ minutes and one that takes hours.
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 import struct
@@ -40,8 +39,6 @@ def port_fail(message: str) -> None:
 
 TELEPHONY = "Landroid/telephony/TelephonyManager;"
 REGION = "Lcat/narezany/margyt/Region;"
-COMMON_PARAMS = "LX/03Xn;"
-REGION_PARAMS = REGION + "->commonParams(Ljava/util/Map;)V"
 ACCENT = "Lcat/narezany/margyt/Accent;"
 DOWNLOAD = "Lcat/narezany/margyt/Download;"
 FEED = "Lcat/narezany/margyt/Feed;"
@@ -1469,34 +1466,6 @@ def _parameters(descriptor: str) -> List[str]:
     return out
 
 
-def class_names(dex: bytes) -> set:
-    """Raw MUTF-8 descriptors, preserving case and non-ASCII names."""
-    strings, _, types = struct.unpack_from("<3I", dex, 60)
-    count, start = struct.unpack_from("<2I", dex, 96)
-    def word(offset):
-        return struct.unpack_from("<I", dex, offset)[0]
-    names = set()
-    for pos in range(start, start + count * 32, 32):
-        offset = word(strings + 4 * word(types + 4 * word(pos)))
-        _, at = _uleb(dex, offset)
-        names.add(dex[at:dex.index(b"\0", at)])
-    if len(names) != count:
-        raise ValueError("Duplicate class definitions")
-    return names
-
-
-def check_classes(name: str, original: bytes, patched: bytes) -> None:
-    before, after = class_names(original), class_names(patched)
-    if before != after:
-        raise RuntimeError(f"{name}: {len(before - after)} missing, {len(after - before)} unexpected classes")
-
-
-def _smali_path(root: str, descriptor: str) -> str:
-    if os.path.isfile(os.path.join(root, ".hashed")):
-        return os.path.join(root, hashlib.sha256(descriptor.encode()).hexdigest() + ".smali")
-    return os.path.join(root, *descriptor[1:-1].split("/")) + ".smali"
-
-
 def defines(dex: bytes, descriptor: str) -> bool:
     """Whether a dex is where a class lives, rather than one of the many that name it."""
     wanted = descriptor.encode()
@@ -1532,10 +1501,9 @@ def rewrite_flag_reader(root: str, dex: Optional[bytes] = None) -> Dict[str, int
     counts: Dict[str, int] = {}
     if dex is not None and not defines(dex, FLAG_READER):
         return counts
-    wanted = os.path.basename(_smali_path(root, FLAG_READER))
     for directory, _, files in os.walk(root):
         for name in files:
-            if name != wanted and not re.fullmatch(re.escape(FLAG_READER[1:-1].rsplit("/", 1)[-1]) + r"(?:\.\d+)?\.smali", name):
+            if not re.fullmatch(re.escape(FLAG_READER[1:-1].rsplit("/", 1)[-1]) + r"(?:\.\d+)?\.smali", name):
                 continue
             path = os.path.join(directory, name)
             with open(path, encoding="utf-8") as handle:
@@ -1637,7 +1605,7 @@ def rewrite_hdr_switch(root: str, dex: Optional[bytes] = None) -> Dict[str, int]
     counts: Dict[str, int] = {}
     if dex is not None and not defines(dex, PLAYER_CONFIG):
         return counts
-    path = _smali_path(root, PLAYER_CONFIG)
+    path = os.path.join(root, *PLAYER_CONFIG[1:-1].split("/")) + ".smali"
     if not os.path.exists(path):
         return counts
     with open(path, encoding="utf-8") as handle:
@@ -1668,7 +1636,7 @@ def rewrite_device_score(root: str, dex: Optional[bytes] = None) -> Dict[str, in
     counts: Dict[str, int] = {}
     if dex is not None and not defines(dex, DEVICE_SCORE):
         return counts
-    path = _smali_path(root, DEVICE_SCORE)
+    path = os.path.join(root, *DEVICE_SCORE[1:-1].split("/")) + ".smali"
     if not os.path.exists(path):
         return counts
     with open(path, encoding="utf-8") as handle:
@@ -1737,7 +1705,7 @@ def rewrite_starts(root: str, dex: Optional[bytes] = None) -> Dict[str, int]:
     counts: Dict[str, int] = {}
     if dex is not None and not defines(dex, STARTER):
         return counts
-    path = _smali_path(root, STARTER)
+    path = os.path.join(root, *STARTER[1:-1].split("/")) + ".smali"
     if not os.path.exists(path):
         return counts
     with open(path, encoding="utf-8") as handle:
@@ -1932,7 +1900,7 @@ SETTINGS_FIRST_ROW = ("    invoke-static/range {v9 .. v14}, LX/1Ccb;->LIZIZ(ZZLc
 
 
 def _class_file(root: str, descriptor: str) -> Optional[str]:
-    path = _smali_path(root, descriptor)
+    path = os.path.join(root, *descriptor[1:-1].split("/")) + ".smali"
     return path if os.path.exists(path) else None
 
 
@@ -2037,6 +2005,7 @@ def carries_an_anchor(dex: bytes) -> bool:
             or PLAYER_CONTROLLER.encode() in dex
             or any(owner.encode() in dex for owner in (REPOST_CLASS,AVATAR_CLASS,PROFILE_CONTAINER,PROFILE_HEADER,PUSH_GUIDE)+MESSAGE_CLASSES)
             or SPEED_TOUCH_CLASS.encode() in dex or SPEED_EDGE_CLASS.encode() in dex
+            or any(defines(dex, birth[0]) for birth in BIRTHS)
             or PLAYER_SETTINGS.encode() in dex
             or defines(dex, PLAYER_VIEW_CONFIG))
 
@@ -2161,7 +2130,7 @@ def rewrite_cards(root: str) -> Dict[str, int]:
     is one file, and each of its constructors gets a call before it returns.
     """
     counts: Dict[str, int] = {}
-    path = _smali_path(root, "L" + CARD_CELL + ";")
+    path = os.path.join(root, *CARD_CELL.split("/")) + ".smali"
     if not os.path.isfile(path):
         return counts
     with open(path, encoding="utf-8") as handle:
@@ -2252,6 +2221,179 @@ def rewrite_avatar_layer(root: str, dex: Optional[bytes] = None) -> Dict[str, in
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(changed)
     return {AVATAR_LAYER_LABEL: hits} if hits else {}
+
+
+INK_ROW = "Lcat/narezany/margyt/InkRow;"
+INK_FRONT = "Lcat/narezany/margyt/InkFront;"
+COMMENT_CELLS = "Lcom/ss/android/ugc/aweme/commentv2/commentlist/powercell/"
+COMMENT_LIKE = "LX/0HPS;"
+PROFILE_ROOT = "Lcom/ss/android/ugc/profile/platform/base/assemble/ProfileRootComponent;"
+PROFILE_FRONT = "Lcom/ss/android/ugc/profile/platform/business/header/business/info/business/basicinfo/container/ProfileHeaderUserBasicInfoComponentV2;"
+PROFILE_WORDS = "Lcom/ss/android/ugc/profile/platform/business/header/business/info/business/userinfo/container/ProfileHeaderAccountInfoComponentV2;"
+PROFILE_BIO = "Lcom/ss/android/ugc/profile/platform/business/header/business/bio/container/ProfileHeaderBioBaseComponent;"
+PROFILE_TOOLS = "Lcom/ss/android/ugc/profile/platform/business/header/business/advancedfeature/assemble/ProfileHeaderAdvancedFeatureBaseComponent;"
+FACTORY = "screen factory"
+HANDED = (r"(?m)^([ \t]*)return-object ([vp]\d+)",
+          r"\1invoke-static/range {\2 .. \2}, Lcat/narezany/margyt/Births;->handed(Landroid/view/View;)V\n\n\g<0>")
+FACTORIES = (
+    ("LX/00oX;", "LJLJLLL|LJLL|ve|we"),
+    ("LX/01JM;", "LIZIZ"),
+    ("LX/01JZ;", "LJII"),
+    ("LX/01S2;", "LIZIZ|LIZJ"),
+    ("LX/01S5;", "LIZLLL|LJFF"),
+    ("LX/03UO;", "LIZ"),
+    ("LX/03tY;", "LIZ|LIZIZ"),
+    ("LX/04Rl;", "LIZ"),
+    ("LX/07OA;", "LIZ"),
+    ("LX/08yo;", "LIZ"),
+    ("LX/0E5e;", "LIZLLL"),
+    ("LX/0GiN;", "getView"),
+    ("LX/0Gin;", "LIZIZ"),
+    ("LX/0LKT;", "LIZ"),
+    ("LX/0ORm;", "LIZIZ|LIZJ"),
+    ("LX/0WUd;", "inflate"),
+    ("LX/0Yn2;", "inflate"),
+    ("LX/0ZmE;", "LIZJ"),
+    ("LX/0aAJ;", "inflate"),
+    ("LX/0aFJ;", "LIZ"),
+    ("LX/0aO7;", "LIZ"),
+    ("LX/0afD;", "LIZ"),
+    ("LX/0f1k;", "getView"),
+    ("LX/0fdt;", "LIZ"),
+    ("LX/0koB;", "LIZ"),
+    ("LX/0l3a;", "LIZIZ"),
+    ("LX/0tqa;", "LIZIZ"),
+    ("LX/0tqc;", "LIZ"),
+    ("LX/13Sl;", "LIZ"),
+    ("LX/184i;", "LIZ"),
+    ("LX/19wD;", "LIZIZ"),
+    ("LX/1DCl;", "LIZ"),
+    ("LX/1HaV;", "inflate"),
+    ("LX/1JLr;", "LIZLLL"),
+    ("LX/1Snt;", "LLLFZ"),
+    ("LX/1Sz9;", "LJIJI"),
+    ("Lcom/bytedance/android/livesdkapi/host/dummy/LiveHostPerformanceOptDummy;", "AP0|Q23"),
+    ("Lcom/ss/android/ugc/aweme/live/livehostimpl/LiveHostPerformanceOpt;", "AP0|Q23"),
+    ("Lcom/ss/android/ugc/aweme/localservice/inflater/LSAsyncInflater;", "LIZ"),
+    ("Lcom/ss/android/ugc/aweme/nowdummyspi/DummyNowFeedPreLoadService;", "LIZ"),
+    ("Lcom/ss/android/ugc/aweme/services/LayoutPreloadServiceImp;", "loadLayoutFiles"),
+    ("Lcom/ss/android/ugc/aweme/shortvideo/ui/LayoutPreloadForPublishPageServiceImp;", "loadMainLayoutFiles|loadOtherLayoutFiles"),
+    ("Lcom/ss/android/ugc/aweme/social/creation/edit/serviceimpl/SocialEditLayoutPreloadService;", "LIZ"),
+    ("Lcom/ss/android/ugc/aweme/vibefeed/serviceimpl/VibeFeedServiceImpl;", "LIZLLL"),
+    ("Lcom/ss/android/ugc/gamora/editor/LayoutPreloadForEditPageServiceImp;", "loadLayoutFiles|loadLayoutToolbarFiles"),
+)
+NX_TEXTS = "LX/07q0;"
+NX_HEAD = r"(?m)^[ \t]*\.(?:registers|locals) \d+\n"
+
+
+def nx_hook(call: str, tail: str) -> str:
+    return (r"\g<0>\n    iget-object v0, p0, " + NX_TEXTS + "->LIZIZ:Ljava/util/Locale;\n\n"
+            "    invoke-static {v0, " + call + "}, Lcat/narezany/margyt/Tongue;->" + tail + ")Ljava/lang/CharSequence;\n\n"
+            "    move-result-object v0\n\n    if-eqz v0, :margyt_tongue\n\n    return-object v0\n\n    :margyt_tongue\n")
+
+
+BUBBLES = "LX/0BjE;"
+BUBBLE_FACE = "Lcom/ss/android/ugc/aweme/utils/IChatCustomize%s;"
+BUBBLE_API = "Lcom/ss/android/ugc/aweme/im/contacts/api/model/IMUserSettings;"
+
+
+def bubble_hook(method: str, kind: str, call: str):
+    face = BUBBLE_FACE % kind
+    return (BUBBLES, r"public final " + method + r"\(\)" + face, "margy bubbles", r"(?m)^([ \t]*)return-object (v\d+)[ \t]*$",
+            r"\1invoke-static {\2}, Lcat/narezany/margyt/Speech;->" + call + r"(Ljava/lang/Object;)Ljava/lang/Object;\n\n\1move-result-object \2\n\n"
+            r"\1check-cast \2, " + face + r"\n\n\g<0>")
+
+
+BIRTHS = (
+    bubble_hook("LJ", "ResourceHelper", "shelf"),
+    bubble_hook("LIZIZ", "ImageLoadHelper", "pictures"),
+    bubble_hook("LIZJ", "Helper", "helper"),
+    ("LX/1U4X;", r"public final LJJIIJ\(\)Ljava/lang/String;", "wide camera", r"(?m)^([ \t]*)return-object (v\d+)[ \t]*$",
+     r"\1invoke-static {p0, \2}, Lcat/narezany/margyt/Shot;->camera(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;\n\n\1move-result-object \2\n\n\g<0>"),
+    ("LX/1TSc;", r"public static LIZ\(\)Z", "sharp camera", r"(?m)^([ \t]*)return (v\d+)[ \t]*$",
+     r"\1invoke-static {\2}, Lcat/narezany/margyt/Shot;->sharp(Z)Z\n\n\1move-result \2\n\n\g<0>"),
+    ("LX/03j4;", r"public final LJIJI\(" + BUBBLE_API + r"LX/02wj;\)Ljava/lang/Object;", "margy bubbles",
+     r"(?m)^([ \t]*)sget-object v0, Lcom/ss/android/ugc/aweme/im/contacts/impl/data/api/IMContactNetworkApi;->LIZ:",
+     r"\1invoke-static/range {p1 .. p1}, Lcat/narezany/margyt/Speech;->sending(Ljava/lang/Object;)V\n\n\g<0>"),
+    (NX_TEXTS, r"public final getText\(I\)Ljava/lang/CharSequence;", "own language text", NX_HEAD, nx_hook("p1", "text(Ljava/util/Locale;I")),
+    (NX_TEXTS, r"public final getText\(ILjava/lang/CharSequence;\)Ljava/lang/CharSequence;", "own language text", NX_HEAD, nx_hook("p1", "text(Ljava/util/Locale;I")),
+    (NX_TEXTS, r"public final getQuantityText\(II\)Ljava/lang/CharSequence;", "own language text", NX_HEAD, nx_hook("p1, p2", "plural(Ljava/util/Locale;II")),
+    (COMMENT_CELLS + "BaseCommentCell;", r"public onItemViewCreated\(\)V", "comment row created",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, " + INK_ROW + r"->created(Ljava/lang/Object;)V\n\n\g<0>"),
+    (COMMENT_CELLS + "PollCell;", r"public final onItemViewCreated\(\)V", "comment row created",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, " + INK_ROW + r"->created(Ljava/lang/Object;)V\n\n\g<0>"),
+    (COMMENT_CELLS + "CommentMoreItemCell;", r"public onItemViewCreated\(\)V", "comment row created",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, " + INK_ROW + r"->created(Ljava/lang/Object;)V\n\n\g<0>"),
+) + tuple(
+    (COMMENT_CELLS + name, r"public (?:final )?(?:bridge synthetic )?onBindItemView\(LX/06Nm;(?:Ljava/util/List;)?\)V", "comment row bound",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, " + INK_ROW + r"->bound(Ljava/lang/Object;)V\n\n\g<0>")
+    for name in ("CommentItemCell;", "CommentSecondaryItemCell;", "CommentMoreItemCell;", "NoPermissionVideoCommentItemCell;", "PollCell;")
+) + (
+    (COMMENT_LIKE, r"public final LJIIJJI\(Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;ZZ\)V", "comment like drawn",
+     r"(?m)^[ \t]*\.(?:registers|locals) \d+\n", r"\g<0>\n    invoke-static/range {p0 .. p1}, " + INK_ROW + r"->liked(Ljava/lang/Object;Ljava/lang/Boolean;)V\n"),
+    *((owner, r"public final draw\(Landroid/graphics/Canvas;\)V", "message bubble drawn",
+       r"(?m)^[ \t]*\.(?:registers|locals) \d+\n",
+       r"\g<0>\n    invoke-static/range {p0 .. p1}, Lcat/narezany/margyt/InkSay;->hides(Landroid/graphics/drawable/Drawable;Landroid/graphics/Canvas;)Z\n\n    move-result v0\n\n    if-eqz v0, :margyt_bubble\n\n    return-void\n\n    :margyt_bubble\n")
+      for owner in ("LX/0NLD;", "LX/0gSb;", "LX/0gSc;", "LX/0gSd;")),
+    ("LX/1Inh;", r"public constructor <init>\(Landroid/content/Context;\)V", "native notice born",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, Lcat/narezany/margyt/InkHeed;->born(Landroid/view/View;)V\n\n\g<0>"),
+    (PROFILE_FRONT, r"public final cr\([^)]*\)V", "profile header row",
+     r"invoke-direct \{(v\d+), (v\d+)\}, Landroid/widget/LinearLayout;-><init>\(Landroid/content/Context;\)V",
+     r"invoke-static {\2}, " + INK_FRONT + r"->row(Landroid/content/Context;)Landroid/widget/LinearLayout;\n\n    move-result-object \1"),
+    (PROFILE_WORDS, r"public final cr\([^)]*\)V", "profile header words",
+     r"invoke-direct \{(v\d+), (v\d+)\}, Landroid/widget/LinearLayout;-><init>\(Landroid/content/Context;\)V",
+     r"invoke-static {\2}, " + INK_FRONT + r"->words(Landroid/content/Context;)Landroid/widget/LinearLayout;\n\n    move-result-object \1"),
+    (PROFILE_BIO, r"public final cr\([^)]*\)V", "profile bio block",
+     r"invoke-direct \{(v\d+), (v\d+)\}, Landroid/widget/LinearLayout;-><init>\(Landroid/content/Context;\)V",
+     r"invoke-static {\2}, " + INK_FRONT + r"->words(Landroid/content/Context;)Landroid/widget/LinearLayout;\n\n    move-result-object \1"),
+    (PROFILE_TOOLS, r"public final onCreate\(\)V", "profile chips shelf",
+     r"invoke-direct \{(v\d+), (v\d+)\}, Landroid/widget/LinearLayout;-><init>\(Landroid/content/Context;\)V",
+     r"invoke-static {\2}, " + INK_FRONT + r"->shelf(Landroid/content/Context;)Landroid/widget/LinearLayout;\n\n    move-result-object \1"),
+    (PROFILE_ROOT, r"public final fr\(\)Landroid/widget/LinearLayout;", "profile header column",
+     r"(?m)^([ \t]*)return-object (v\d+)", r"\1invoke-static {\2}, " + INK_FRONT + r"->column(Landroid/widget/LinearLayout;)V\n\n\g<0>"),
+    (PROFILE_ROOT, r"public final Dq\(\)V", "profile banner",
+     r"(?s)const v\d+, 0x7f0a0a72\b.{0,400}?move-result-object (v\d+)", r"\g<0>\n\n    invoke-static/range {\1 .. \1}, " + INK_FRONT + r"->cover(Landroid/view/View;)V"),
+    ("LX/01SA;", r"public static LIZ\(LX/01S9;Landroid/content/Context;Landroid/view/ViewGroup;Z\)Landroid/view/View;", FACTORY, *HANDED),
+    ("LX/01SD;", r"public final LIZIZ\(Z\)Landroid/view/View;", FACTORY, *HANDED),
+    ("LX/1IlN;", r"public static LIZIZ\(Landroid/view/View;\)V", "notification dot made",
+     r"(?m)^([ \t]*)return-void", r"\1invoke-static/range {p0 .. p0}, Lcat/narezany/margyt/Births;->again(Landroid/view/View;)V\n\n\g<0>"),
+    ("LX/03rs;", r"public static (?:final )?LIZIZ\([^)]*\)\S+", "prepared layout taken",
+     r"check-cast (v\d+), Landroid/view/View;", r"\g<0>\n\n    invoke-static {\1}, Lcat/narezany/margyt/Births;->ready(Landroid/view/View;)V"),
+) + tuple(
+    (owner, r"[\w -]*\b(?:%s)\([^)]*Landroid/view/ViewGroup;[^)]*\)Landroid/view/View;" % names, FACTORY, *HANDED)
+    for owner, names in FACTORIES
+)
+
+
+def rewrite_births(root: str, dex: Optional[bytes] = None) -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    for owner, method, label, find, put in BIRTHS:
+        if dex is not None and not defines(dex, owner):
+            continue
+        path = _class_file(root, owner)
+        if not path or not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        done = 0
+
+        def patch(match):
+            nonlocal done
+            body = match.group(0)
+            if INK_ROW in body or INK_FRONT in body or "margyt/InkSay;" in body or "margyt/InkHeed;" in body or "margyt/Births;" in body or "margyt/Tongue;" in body:
+                return body
+            changed, hits = re.subn(find, put, body, count=0 if "return" in find else 1)
+            done += 1 if hits else 0
+            return changed
+
+        text = re.sub(r"(?ms)^\.method " + method + r".*?^\.end method", patch, text)
+        if not done:
+            port_fail("TikTok's %s has changed in %s" % (label, owner))
+            continue
+        counts[label] = counts.get(label, 0) + done
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    return counts
 
 
 def rewrite_frames(root: str, dex: Optional[bytes] = None) -> Dict[str, int]:
@@ -2407,7 +2549,7 @@ def force_false(root: str) -> Dict[str, int]:
     """Rewrite the methods in FORCED_FALSE to `return false`, body and all."""
     counts: Dict[str, int] = {}
     for class_name, signature in FORCED_FALSE:
-        path = _smali_path(root, "L" + class_name + ";")
+        path = os.path.join(root, *class_name.split("/")) + ".smali"
         if not os.path.exists(path):
             continue
         with open(path, encoding="utf-8") as handle:
@@ -2457,7 +2599,7 @@ def stub_out(root: str) -> Dict[str, int]:
     if os.environ.get("MARGYT_KEEP_HEAP_TUNING") == "1":
         return counts
     for class_name, signature, answer in STUBBED:
-        path = _smali_path(root, "L" + class_name + ";")
+        path = os.path.join(root, *class_name.split("/")) + ".smali"
         if not os.path.exists(path):
             continue
         with open(path, encoding="utf-8") as handle:
@@ -2525,8 +2667,6 @@ def interesting(dex: bytes, literals: Optional[Dict[str, str]] = None) -> bool:
         return True
     if b"ClipboardManager" in dex and b"setPrimaryClip" in dex:
         return True
-    if SUBSCRIPTIONS.encode() in dex or defines(dex, COMMON_PARAMS):
-        return True
     if TELEPHONY.encode() not in dex:
         return False
     return any(name.encode() in dex for name, _o, _r in TARGETS)
@@ -2562,34 +2702,10 @@ def rewrite_literals(root: str, literals: Dict[str, str]) -> Dict[str, int]:
     return counts
 
 
-def rewrite_region_params(root: str) -> Dict[str, int]:
-    """47.9.3 common parameter builder. Keep the early null-map return untouched."""
-    path = _class_file(root, COMMON_PARAMS)
-    if not path:
-        return {}
-    with open(path, encoding="utf-8") as handle:
-        text = handle.read()
-    signature = ".method public final LIZIZ(Landroid/content/Context;ZLjava/util/Map;LX/03KR;)V"
-    start = text.find(signature)
-    if start < 0 or not text.splitlines()[0].endswith(" " + COMMON_PARAMS):
-        return {}
-    end = text.index(".end method", start)
-    body = text[start:end]
-    if REGION_PARAMS not in body:
-        if ('"device_platform"' not in body or '"_rticket"' not in body
-                or not body.rstrip().endswith("return-void")):
-            raise RuntimeError("Unexpected common parameters method in " + COMMON_PARAMS)
-        at = start + body.rindex("    return-void")
-        hook = "    invoke-static/range {p3 .. p3}, " + REGION_PARAMS + "\n\n"
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(text[:at] + hook + text[at:])
-    return {"region common parameters": 1}
-
-
 def rewrite_smali(root: str) -> Dict[str, int]:
     """Rewrite every call site under `root`, counting them by signature."""
-    counts = rewrite_region_params(root)
-    prepared = rules() + [rule for rule in model_rules() if REGION in rule[2]]
+    counts: Dict[str, int] = {}
+    prepared = rules()
     for dirpath, _dirs, files in os.walk(root):
         for name in files:
             if not name.endswith(".smali"):
@@ -2597,7 +2713,7 @@ def rewrite_smali(root: str) -> Dict[str, int]:
             path = os.path.join(dirpath, name)
             with open(path, encoding="utf-8") as handle:
                 text = handle.read()
-            if TELEPHONY not in text and SUBSCRIPTIONS not in text:
+            if TELEPHONY not in text:
                 continue
             before = text
             for label, pattern, target in prepared:
@@ -2627,16 +2743,7 @@ class Smali:
                 "%s failed:\n%s\n%s" % (main.split(".")[-2], result.stdout, result.stderr)
             )
 
-    def classes(self, mode: str, *paths: str) -> None:
-        source = os.path.join(os.path.dirname(__file__), "java", "SmaliClasses.java")
-        self._run(source, [mode, str(self.api), *paths])
-
-    def disassemble(self, dex_path: str, out_dir: str, owners=()) -> None:
-        if os.name == "nt" or owners:
-            self.classes("extract", dex_path, out_dir, *owners)
-            with open(os.path.join(out_dir, ".hashed"), "w"):
-                pass
-            return
+    def disassemble(self, dex_path: str, out_dir: str) -> None:
         self._run(
             "com.android.tools.smali.baksmali.Main",
             ["d", "-a", str(self.api), "-j", str(self.jobs), "-o", out_dir, dex_path],
@@ -2855,7 +2962,7 @@ def rewrite_ported(root: str) -> Dict[str, int]:
 
 def rewrite_targets() -> List[str]:
     """Every static the rewrites point at, as `Lowner;->name(descriptor)`."""
-    out = ["%s->accent()I" % ACCENT, REGION_PARAMS]
+    out = ["%s->accent()I" % ACCENT]
     out.extend(port_targets())
     out.append(RECALL_TARGET)
     out.append(AVATAR_LAYER_TARGET)
@@ -3091,6 +3198,7 @@ def rewrite_everything(root: str, literals: Optional[Dict[str, str]] = None,
     counts.update(rewrite_recall(root, dex))
     counts.update(rewrite_frames(root, dex))
     counts.update(rewrite_avatar_layer(root, dex))
+    counts.update(rewrite_births(root, dex))
     if dex is None or b"setPrimaryClip" in dex:
         counts.update(rewrite_clipboard(root))
     return counts

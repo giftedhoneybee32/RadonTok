@@ -415,6 +415,10 @@ public final class Streaks {
     private static final java.util.concurrent.ExecutorService thumbnailWorkers=java.util.concurrent.Executors.newFixedThreadPool(2,r->{
         Thread thread=new Thread(r,"margyt-sticker-thumbnail");thread.setDaemon(true);thread.setPriority(Thread.MIN_PRIORITY);return thread;
     });
+    static void trimMemory() {
+        synchronized (thumbnails) { thumbnails.clear(); }
+    }
+
     private static final Map<String,android.graphics.Bitmap> thumbnails=new LinkedHashMap<String,android.graphics.Bitmap>();
     private static final java.util.Set<String> loading=new java.util.HashSet<String>();
     private static final Map<String,Long> failures=new LinkedHashMap<String,Long>();
@@ -1022,9 +1026,5 @@ public final class Streaks {
         } catch (Throwable ignored) {
         }
         return null;
-    }
-
-    static void trimMemory() {
-        synchronized (thumbnails) { thumbnails.clear(); }
     }
 }

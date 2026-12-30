@@ -36,7 +36,7 @@ public final class Recalled {
 
     private static volatile Boolean on;
     private static Map<String, Long> kept;
-    private static final Map<View, String> rows = new WeakHashMap<>();
+    private static final Map<View, String> rows = new ViewMap<>();
     private static Method recall;
 
     static boolean enabled() {

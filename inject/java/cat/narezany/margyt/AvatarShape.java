@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.View;
 import android.view.animation.AnimationUtils;
@@ -48,38 +49,6 @@ public final class AvatarShape {
     private static final Path[] UNIT = new Path[ALL.length];
     private static final Matrix PLACE = new Matrix();
 
-    static int rounding(Context c){
-        if(index()==0)return 100;
-        if(index()==2)return 0;
-        return c.getSharedPreferences(Margy.PREFS,0).getInt("rt_radius",44);
-    }
-
-    static void rounding(Context c,int value){
-        c.getSharedPreferences(Margy.PREFS,0).edit().putInt("rt_radius",value).apply();
-        UNIT[1]=null;
-        choose(c,value==100?"circle":value==0?"square":"rounded");
-    }
-
-    private static boolean circular(Object who){
-        for(int i=0;i<16 && who!=null;i++){
-            if(InboxMd3.storyRing(who))return true;
-            String name=who.getClass().getName().toLowerCase(java.util.Locale.ROOT);
-            if(name.contains("live")||name.contains("inbox")||name.contains("groupavatar")
-                ||name.contains("story")||name.contains(".im.")||name.contains("chatroom")
-                ||name.contains("multiavatar")||name.contains("compositeavatar"))return true;
-            if(who instanceof android.graphics.drawable.Drawable){
-                who=((android.graphics.drawable.Drawable)who).getCallback();
-            }else if(who instanceof View){
-                View v=(View)who;
-                if(v.getId()>0)try{
-                    if("e4l".equals(v.getResources().getResourceEntryName(v.getId())))return true;
-                }catch(Exception ignored){}
-                who=v.getParent();
-            }else break;
-        }
-        return false;
-    }
-
     static String chosen() {
         return ALL[index()];
     }
@@ -97,7 +66,7 @@ public final class AvatarShape {
         spin = -1;
     }
 
-    private static int index() {
+    static int index() {
         int known = chosen;
         if (known >= 0) return known;
         Context context = Margy.context();
@@ -115,16 +84,24 @@ public final class AvatarShape {
     /** What the image loader calls where it used to add a circle to its path. */
     public static void addCircle(Path path, float x, float y, float radius, Path.Direction direction) {
         int shape = index();
-        if ((shape > 0) && radius > 0) {
+        boolean slop = MaterialSlop.on();
+        if ((shape > 0 || slop) && radius > 0) {
             try {
-                Path unit = unit(shape);
+                Path unit = slop ? MaterialSlop.avatar() : unit(shape);
                 synchronized (PLACE) {
                     PLACE.setScale(radius, radius);
                     PLACE.postTranslate(x, y);
                     path.addPath(unit, PLACE);
+                    if (slop) {
+                        Path original = new Path();
+                        original.addPath(unit, PLACE);
+                        synchronized (SHAPED) { SLOPPED.put(path, original); }
+                    }
                 }
                 synchronized (SHAPED) {
-                    SHAPED.put(path, new float[]{x, y, radius,shape});
+                    SHAPED.put(path, new float[]{x, y, radius});
+                    CUT.remove(path);
+                    KEPT.remove(path);
                 }
                 return;
             } catch (Throwable error) {
@@ -138,6 +115,7 @@ public final class AvatarShape {
 
     private static final Path RING = new Path();
     private static final Path PART = new Path();
+    private static final Paint FILLED = new Paint();
     private static final Matrix RING_PLACE = new Matrix();
     private static final RectF INBOX_RING = new RectF();
 
@@ -154,30 +132,50 @@ public final class AvatarShape {
     public static void drawArc(Canvas canvas, RectF oval, float start, float sweep,
                                boolean useCentre, Paint paint) {
         Object who = takeOwner();
-        if(circular(who)){canvas.drawArc(oval,start,sweep,useCentre,paint);return;}
+        if (oval != null && !useCentre && InboxMd3.storyRing(who)) {
+            synchronized (RING) {
+                float nativeStroke = paint.getStrokeWidth();
+                float stroke = 2f * ((View) who).getResources().getDisplayMetrics().density;
+                INBOX_RING.set(oval);
+                float inset = (stroke - nativeStroke) / 2f;
+                INBOX_RING.inset(inset, inset);
+                paint.setStrokeWidth(stroke);
+                try { storyArc(canvas, INBOX_RING, start, sweep, false, paint, who); }
+                finally { paint.setStrokeWidth(nativeStroke); }
+            }
+            return;
+        }
         storyArc(canvas, oval, start, sweep, useCentre, paint, who);
     }
 
     private static void storyArc(Canvas canvas, RectF oval, float start, float sweep,
                                  boolean useCentre, Paint paint, Object who) {
         int shape = index();
-        if ((shape > 0) && !useCentre && oval != null && sweep != 0) {
+        boolean slop = MaterialSlop.on();
+        if ((shape > 0 || slop) && !useCentre && oval != null && sweep != 0) {
             try {
                 synchronized (RING) {
                     RING.rewind();
                     RING_PLACE.setScale(oval.width() / 2f, oval.height() / 2f);
                     RING_PLACE.postTranslate(oval.centerX(), oval.centerY());
-                    RING.addPath(unit(shape), RING_PLACE);
+                    RING.addPath(slop ? MaterialSlop.avatar() : unit(shape), RING_PLACE);
                     // the ring turns with the avatar, so the two stay one shape
                     float turn = 0;
-                    if (spins()) {
+                    if (spins() || slop) {
                         turn = angle();
                         RING_PLACE.setRotate(turn, oval.centerX(), oval.centerY());
                         RING.transform(RING_PLACE);
                         again(who);
                     }
                     if (Math.abs(sweep) >= 359.5f) {
-                        canvas.drawPath(RING, paint);
+                        Path around = slop ? null : outline(shape, oval.width() / 2f, oval.height() / 2f, paint);
+                        if (around == null) { canvas.drawPath(RING, paint); return; }
+                        RING_PLACE.setTranslate(oval.centerX(), oval.centerY());
+                        if (turn != 0f) RING_PLACE.preRotate(turn);
+                        around.transform(RING_PLACE, RING);
+                        FILLED.set(paint);
+                        FILLED.setStyle(Paint.Style.FILL);
+                        canvas.drawPath(RING, FILLED);
                         return;
                     }
                     // a piece of it: as far round the outline as the arc was round the circle.
@@ -221,6 +219,34 @@ public final class AvatarShape {
      * that is not a shape any more is forgotten.
      */
     private static final WeakHashMap<Path, float[]> SHAPED = new WeakHashMap<>();
+    private static final WeakHashMap<Path, Path> SLOPPED = new WeakHashMap<>();
+    private static final WeakHashMap<Path, Path> CUT = new WeakHashMap<>();
+    private static final WeakHashMap<Path, Kept> KEPT = new WeakHashMap<>();
+
+    private static final class Kept {
+        float at = Float.NaN;
+        int shape;
+        final Path path = new Path();
+    }
+
+    private static Path kept(Path path) {
+        if (MaterialSlop.on() || !turning()) return turned(path);
+        float at = angle();
+        int shape = index();
+        Kept had;
+        synchronized (SHAPED) { had = KEPT.get(path); }
+        if (had != null && had.at == at && had.shape == shape) return had.path;
+        Path made = turned(path);
+        if (made == path) return path;
+        if (had == null) {
+            had = new Kept();
+            synchronized (SHAPED) { KEPT.put(path, had); }
+        }
+        had.path.set(made);
+        had.at = at;
+        had.shape = shape;
+        return had.path;
+    }
 
     static boolean spins() {
         int known = spin;
@@ -245,19 +271,57 @@ public final class AvatarShape {
     }
 
     /** How far round the shape is now, in degrees. Every avatar on the screen is at the same place. */
+    private static float turn;
+    private static long ticked, scrolled, held;
+
+    static void moving() {
+        long now = SystemClock.uptimeMillis();
+        if (now - scrolled > STILL) held = now;
+        scrolled = now;
+    }
+
+    private static final long STILL = 140L, LONGEST = 2500L;
+
+    static boolean rests(long now, long scrolled, long held) { return now - scrolled < STILL && now - held < LONGEST; }
+
+    private static void advance(long now) {
+        turn = (turn + Math.min(60L, Math.max(0L, now - ticked)) * 360f / TURN) % 360f;
+        ticked = now;
+    }
+
+    private static final java.util.LinkedHashMap<Long, Path> OUTLINES = new java.util.LinkedHashMap<>();
+
+    static synchronized Path outline(int shape, float across, float down, Paint paint) {
+        long key = ((long) shape << 56) ^ ((long) Math.round(across * 4f) << 36) ^ ((long) Math.round(down * 4f) << 16) ^ Math.round(paint.getStrokeWidth() * 16f);
+        Path known = OUTLINES.get(key);
+        if (known != null) return known;
+        Matrix size = new Matrix();
+        size.setScale(across, down);
+        Path line = new Path(), made = new Path();
+        unit(shape).transform(size, line);
+        if (paint.getStrokeWidth() <= 0f || !paint.getFillPath(line, made)) return null;
+        if (OUTLINES.size() > 40) OUTLINES.clear();
+        OUTLINES.put(key, made);
+        return made;
+    }
+
     static float angle() {
-        return (AnimationUtils.currentAnimationTimeMillis() % TURN) * 360f / TURN;
+        if (!posted) advance(SystemClock.uptimeMillis());
+        return turn;
     }
 
     /** Whether there is anything to turn: a circle turned is the same circle. */
     static boolean turning() {
-        return (index() > 0 && spins());
+        return MaterialSlop.on() || (index() > 0 && spins());
     }
 
     /** What the image loader calls where it used to empty a path. */
     public static void reset(Path path) {
         synchronized (SHAPED) {
             SHAPED.remove(path);
+            SLOPPED.remove(path);
+            CUT.remove(path);
+            KEPT.remove(path);
         }
         path.reset();
     }
@@ -292,39 +356,72 @@ public final class AvatarShape {
      * picture is the paint's, laid on the canvas, so it stays still and the
      * shape moves over it.
      */
-    private static Path turned(Path path,Object who) {
+    private static Path turned(Path path) {
+        if (!turning()) return path;
         float[] at;
+        Path slopped;
         synchronized (SHAPED) {
             at = SHAPED.get(path);
+            slopped = SLOPPED.get(path);
         }
         if (at == null) return path;
-        boolean circle=circular(who);
-        if(!circle&&!turning())return path;
+        if (MaterialSlop.on()) {
+            if (slopped == null) return path;
+            TURN_PLACE.setScale(at[2], at[2]);
+            TURN_PLACE.postTranslate(at[0], at[1]);
+            PLACED.rewind();
+            PLACED.addPath(MaterialSlop.avatar(), TURN_PLACE);
+            TURN_PLACE.setRotate(angle(), at[0], at[1]);
+            PLACED.transform(TURN_PLACE);
+            path.computeBounds(WHOLE, true);
+            slopped.computeBounds(SHAPE, true);
+            if (Math.abs(WHOLE.left - SHAPE.left) < 1 && Math.abs(WHOLE.top - SHAPE.top) < 1
+                    && Math.abs(WHOLE.right - SHAPE.right) < 1 && Math.abs(WHOLE.bottom - SHAPE.bottom) < 1) {
+                TURNED.set(PLACED);
+            } else {
+                around(path, slopped);
+            }
+            return TURNED;
+        }
         TURN_PLACE.setScale(at[2], at[2]);
         TURN_PLACE.postTranslate(at[0], at[1]);
         PLACED.rewind();
-        PLACED.addPath(at.length>3&&at[3]>=0?unit((int)at[3]):unit(index()), TURN_PLACE);
+        PLACED.addPath(unit(index()), TURN_PLACE);
         TURN_PLACE.setRotate(angle(), at[0], at[1]);
         path.computeBounds(WHOLE, true);
         PLACED.computeBounds(SHAPE, true);
-        TURNED.set(path);
         if (Math.abs(WHOLE.left - SHAPE.left) < 1 && Math.abs(WHOLE.top - SHAPE.top) < 1
                 && Math.abs(WHOLE.right - SHAPE.right) < 1 && Math.abs(WHOLE.bottom - SHAPE.bottom) < 1) {
-            if(circle){
-                TURNED.rewind();
-                TURNED.addCircle(at[0],at[1],at[2],Path.Direction.CW);
-            }else TURNED.transform(TURN_PLACE);
+            TURNED.set(path);
+            TURNED.transform(TURN_PLACE);
         } else {
-            // the shape cut out of something larger, for a colour laid round
-            // it: take the shape out where it was and put it back turned
-            TURNED.op(PLACED, Path.Op.XOR);
-            if(circle){
-                PLACED.rewind();
-                PLACED.addCircle(at[0],at[1],at[2],Path.Direction.CW);
-            }else PLACED.transform(TURN_PLACE);
-            TURNED.op(PLACED, Path.Op.XOR);
+            Path rest;
+            synchronized (SHAPED) { rest = CUT.get(path); }
+            if (rest == null) rest = cut(path, PLACED);
+            PLACED.transform(TURN_PLACE);
+            join(rest);
         }
         return TURNED;
+    }
+
+    private static void around(Path path, Path standing) {
+        Path rest;
+        synchronized (SHAPED) { rest = CUT.get(path); }
+        join(rest == null ? cut(path, standing) : rest);
+    }
+
+    private static Path cut(Path path, Path standing) {
+        Path rest = new Path(path);
+        rest.op(standing, Path.Op.XOR);
+        synchronized (SHAPED) { CUT.put(path, rest); }
+        return rest;
+    }
+
+    private static void join(Path rest) {
+        TURNED.rewind();
+        TURNED.addPath(rest);
+        TURNED.addPath(PLACED);
+        TURNED.setFillType(Path.FillType.EVEN_ODD);
     }
 
     /** What the image loader calls where it used to fill or stroke its path. */
@@ -333,12 +430,12 @@ public final class AvatarShape {
         synchronized (TURNED) {
             Path drawn = path;
             try {
-                drawn = turned(path,who);
+                drawn = kept(path);
             } catch (Throwable error) {
                 // a shape that cannot turn is drawn standing
             }
             canvas.drawPath(drawn, paint);
-            if (drawn != path && turning() && !circular(who)) again(who);
+            if (drawn != path) again(who);
         }
     }
 
@@ -348,12 +445,12 @@ public final class AvatarShape {
         synchronized (TURNED) {
             Path drawn = path;
             try {
-                drawn = turned(path,who);
+                drawn = kept(path);
             } catch (Throwable error) {
                 // a shape that cannot turn is drawn standing
             }
             boolean left = canvas.clipPath(drawn);
-            if (drawn != path && turning() && !circular(who)) again(who);
+            if (drawn != path) again(who);
             return left;
         }
     }
@@ -378,6 +475,13 @@ public final class AvatarShape {
 
     private static final Choreographer.FrameCallback TICK = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
+            long now = SystemClock.uptimeMillis();
+            if (rests(now, scrolled, held)) {
+                ticked = now;
+                Choreographer.getInstance().postFrameCallbackDelayed(TICK, 50L);
+                return;
+            }
+            advance(now);
             posted = false;
             if (!turning()) {
                 WAITING.clear();
@@ -406,9 +510,7 @@ public final class AvatarShape {
         Path made = new Path();
         switch (ALL[shape]) {
             case "rounded":
-                Context context=Margy.context();
-                float radius=context==null?.44f:context.getSharedPreferences(Margy.PREFS,0).getInt("rt_radius",44)/100f;
-                made.addRoundRect(new RectF(-1,-1,1,1),radius,radius,Path.Direction.CW);
+                made.addRoundRect(new RectF(-1, -1, 1, 1), 0.44f, 0.44f, Path.Direction.CW);
                 break;
             case "square":
                 made.addRect(-1, -1, 1, 1, Path.Direction.CW);

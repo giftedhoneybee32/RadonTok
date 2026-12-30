@@ -108,7 +108,14 @@ public final class Themes {
     }
 
     /** The chosen colour as it will actually be used. */
+    static int ground() { return current().ground; }
+
+    static boolean paints() { return current().on; }
+
+    static boolean materialOn() { Settled now = current(); return now.on && now.material; }
+
     public static int backgroundInUse() {
+        if (current().on && current().material && InkTok.wanted()) return InkTok.page() & 0xFFFFFF | 0xFF000000;
         return current().ground;
     }
 
@@ -201,7 +208,7 @@ public final class Themes {
         // before Android 12 there is none, and a theme that is on by default
         // and paints nothing but its own fallback is worse than no theme.
         boolean on = flag(KEY_ON, available());
-        boolean material = flag(KEY_MATERIAL, false);
+        boolean material = flag(KEY_MATERIAL, true);
         int chosenText = 0;
         int chosenBackground = 0;
         if (material) {
@@ -259,7 +266,7 @@ public final class Themes {
     /** Which ready theme is on now, -1 for none. Kept as picked, and dropped by any change made by hand. */
     public static int currentPreset() {
         SharedPreferences p = prefs();
-        if (p == null || !p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, false)) return -1;
+        if (p == null || !p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, true)) return -1;
         return p.getInt(KEY_PRESET, -1);
     }
 
@@ -349,6 +356,7 @@ public final class Themes {
         if (!(fromTheme ? Nightly.owns(colour) : Nightly.unmistakable(colour))) {
             return colour;
         }
+        if (now.material && InkTok.wanted()) return InkTok.shade(colour, brightness(colour), now.dark, now.amoled);
 
         // how far this colour is from its own theme's background: in the dark
         // theme the background is the black end, in the light theme the white
@@ -846,8 +854,7 @@ public final class Themes {
     private static final int UNDER = 0x4D617271;
 
     private static void walk(View view, int depth) {
-        if (view == null || depth > DEEP || ++seen > BUDGET) return;
-        if (view instanceof android.widget.EditText) TextAnim.field(view);
+        if (view == null || depth > DEEP || SystemBars.is(view) || ++seen > BUDGET) return;
         if (Version.TEST) ShareProbe.look(view);
         if (view instanceof android.widget.TextView) ShareFolders.named((android.widget.TextView) view);
 
@@ -1015,6 +1022,7 @@ public final class Themes {
             }
             return;
         }
+        if (view instanceof android.widget.ImageView && InkShare.own((android.widget.ImageView) view)) return;
         if (view instanceof android.widget.ImageView && circledGlyph((android.widget.ImageView) view)) {
             android.widget.ImageView image = (android.widget.ImageView) view;
             android.graphics.ColorFilter filter = image.getColorFilter();
@@ -1072,6 +1080,7 @@ public final class Themes {
             View child = cell.getChildAt(i);
             if (child instanceof android.widget.ImageView) {
                 android.widget.ImageView image = (android.widget.ImageView) child;
+                if (InkShare.own(image)) continue;
                 android.graphics.ColorFilter filter = image.getColorFilter();
                 if (filter instanceof android.graphics.PorterDuffColorFilter) {
                     Integer colour = filterColour(filter);
@@ -1194,10 +1203,10 @@ public final class Themes {
                             // nothing else would notice the theme change
                             isDark();
                             long probe = Probe.start();
+                            updated = android.os.SystemClock.uptimeMillis();
                             int next=shape(root, 0);
                             Probe.stop(Probe.DIM_PRINT, probe);
                             if(next==shape)return;shape=next;
-                            updated = android.os.SystemClock.uptimeMillis();
                             // the whole screen, not the first part of it: what
                             // has not changed is passed over, so the whole of
                             // it costs less than the part used to
@@ -1324,6 +1333,10 @@ public final class Themes {
         isDark();
     }
 
+    static boolean decides(String screen) {
+        return screen.endsWith(".MainActivity") || screen.contains(".aweme.setting.");
+    }
+
     public static boolean isDark() {
         long now = android.os.SystemClock.uptimeMillis();
         if (mode != 0 && now - asked < 1000) return mode == 1;
@@ -1346,12 +1359,22 @@ public final class Themes {
     }
 
     /** What the screen on top is painted with, if it says plainly. */
+    private static final int TIKTOK_PAGE = 0x7f06001c;
+
     private static Boolean painted() {
         try {
             android.app.Activity here = Watch.here();
             if (here == null) return null;
             // the mod's own screens are painted its own way, which says nothing about TikTok's
             if (here.getClass().getName().startsWith("cat.narezany.margyt.")) return null;
+            if (mode != 0 && !decides(here.getClass().getName())) return null;
+            android.util.TypedValue own = new android.util.TypedValue();
+            if (here.getTheme().resolveAttribute(TIKTOK_PAGE, own, true)
+                    && own.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT && own.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT
+                    && android.graphics.Color.alpha(own.data) == 255) {
+                float bright = brightness(own.data);
+                if (bright < .2f || bright > .8f) return Boolean.valueOf(bright < .5f);
+            }
             android.view.View decor = here.getWindow() == null
                     ? null : here.getWindow().getDecorView();
             android.graphics.drawable.Drawable ground =

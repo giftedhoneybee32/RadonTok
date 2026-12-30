@@ -11,6 +11,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 final class InkAsk {
@@ -25,6 +26,15 @@ final class InkAsk {
         View area = hidden.get(), well = over.get();
         if (area == null || well == null || !well.isAttachedToWindow()) return;
         if (area.getVisibility() == View.VISIBLE) area.setVisibility(View.INVISIBLE);
+    }
+
+    private static WeakReference<View> newcomer = new WeakReference<>(null);
+
+    static void came(View view) { newcomer = new WeakReference<>(view); }
+
+    static boolean near(View root) {
+        View view = newcomer.get();
+        return view != null && view.isAttachedToWindow() && view.getRootView() == root;
     }
 
     static void look(View root) {

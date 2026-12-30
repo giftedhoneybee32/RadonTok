@@ -37,23 +37,178 @@ final class MusicDetail {
         }
         ViewGroup column = (ViewGroup) save.getParent();
         Skin skin = Skin.onPage(activity, Md3.behind(save));
-        final Controls controls = new Controls(activity, skin);
+        final boolean drops = Design.margy();
+        final android.widget.ImageView art = drops ? InkTrack.page(activity) : null;
+        final ViewGroup controls = drops ? new Drops(activity, id, save) : new Controls(activity, skin);
         controls.setTag(TAG);
+        if (drops) save.setVisibility(View.GONE);
         ViewGroup.MarginLayoutParams where = column instanceof LinearLayout
                 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int side = TuneParts.dp(activity, 14);
+        int side = TuneParts.dp(activity, drops ? 12 : 14);
         where.setMargins(side, TuneParts.dp(activity, 6), side, TuneParts.dp(activity, 2));
         column.addView(controls, column.indexOfChild(save) + 1, where);
         Net.away("music detail", () -> {
             try {
                 final Tune tune = TikMusic.detail(id);
-                activity.runOnUiThread(() -> controls.tune(tune));
+                activity.runOnUiThread(() -> {
+                    if (controls instanceof Drops) {
+                        ((Drops) controls).tune(tune);
+                        if (art != null && tune.cover != null) Covers.into(art, tune.cover);
+                    } else ((Controls) controls).tune(tune);
+                });
             } catch (Throwable error) {
                 Diary.note("music detail " + id + ": " + error);
-                activity.runOnUiThread(controls::failed);
+                activity.runOnUiThread(() -> {
+                    if (controls instanceof Drops) ((Drops) controls).failed();
+                    else ((Controls) controls).failed();
+                });
             }
         });
+    }
+
+    private static final class Drops extends LinearLayout implements TunePlayer.Listener, Tunes.Watcher {
+        private final InkTrack.Bars bars;
+        private final InkTrack.Play play;
+        private final TuneParts.Button back10, ahead10;
+        private final LinearLayout trio, like, profile;
+        private int natives = -1;
+        private final View save;
+        private Tune tune;
+        private boolean broken;
+
+        Drops(Activity activity, String id, View save) {
+            super(activity);
+            this.save = save;
+            setOrientation(VERTICAL);
+            int d = TuneParts.dp(activity, 1);
+            bars = new InkTrack.Bars(activity, id, part -> {
+                if (tune == null) return;
+                if (!TunePlayer.isCurrent(tune)) {
+                    TunePlayer.play(tune);
+                    return;
+                }
+                long end = TunePlayer.duration();
+                if (end > 0) TunePlayer.seek((long) (end * part));
+            });
+            LayoutParams barsAt = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            barsAt.topMargin = 10 * d;
+            addView(bars, barsAt);
+            LinearLayout row = new LinearLayout(activity);
+            row.setGravity(Gravity.CENTER);
+            back10 = new TuneParts.Button(activity, 30);
+            back10.colours(0, Ink.milk());
+            back10.glyph("replay_10");
+            back10.setOnClickListener(v -> { if (tune != null && TunePlayer.isCurrent(tune)) TunePlayer.skip(-10000); });
+            play = new InkTrack.Play(activity);
+            play.setOnClickListener(v -> { if (tune != null) TunePlayer.toggle(tune); });
+            ahead10 = new TuneParts.Button(activity, 30);
+            ahead10.colours(0, Ink.milk());
+            ahead10.glyph("forward_10");
+            ahead10.setOnClickListener(v -> { if (tune != null && TunePlayer.isCurrent(tune)) TunePlayer.skip(10000); });
+            row.addView(back10, new LayoutParams(56 * d, 56 * d));
+            LayoutParams playAt = new LayoutParams(88 * d, 88 * d);
+            playAt.setMargins(30 * d, 0, 30 * d, 0);
+            row.addView(play, playAt);
+            row.addView(ahead10, new LayoutParams(56 * d, 56 * d));
+            addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            trio = new LinearLayout(activity);
+            like = InkTrack.choice(activity, "favorite", Local.of("В мою музыку"), v -> { if (tune != null) Tunes.toggle(tune); });
+            profile = InkTrack.choice(activity, "account_circle", Local.of("В профиль"), v -> { if (tune != null) ProfileTrack.add(activity, tune); });
+            trio.addView(like, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.1f));
+            trio.addView(profile, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            LayoutParams trioAt = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            trioAt.topMargin = 6 * d;
+            addView(trio, trioAt);
+            fill();
+        }
+
+        private void theirs() {
+            ViewGroup row = save instanceof ViewGroup ? (ViewGroup) save : null;
+            java.util.ArrayList<View> found = new java.util.ArrayList<>();
+            if (row != null) for (int i = 0; i < row.getChildCount(); i++) if (words(row.getChildAt(i), 0) != null && row.getChildAt(i).getVisibility() == View.VISIBLE) found.add(row.getChildAt(i));
+            if (found.isEmpty() && words(save, 0) != null) found.add(save);
+            int many = Math.min(2, found.size());
+            if (many != natives) {
+                while (trio.getChildCount() > 2) trio.removeViewAt(0);
+                natives = many;
+                for (int i = 0; i < many; i++) {
+                    final View one = found.get(i);
+                    String said = words(one, 0);
+                    boolean spot = said.toLowerCase(java.util.Locale.ROOT).contains("spotify") || said.toLowerCase(java.util.Locale.ROOT).contains("music");
+                    trio.addView(InkTrack.choice(getContext(), spot ? "library_music" : "bookmark", said, v -> {
+                        View tap = pressable(one, 0);
+                        if (tap != null) tap.performClick();
+                        postDelayed(this::fill, 450L);
+                    }), i, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+                }
+            }
+            for (int i = 0; i < many; i++) InkTrack.say((LinearLayout) trio.getChildAt(i), words(found.get(i), 0));
+        }
+
+        private static View pressable(View view, int depth) {
+            if (view.hasOnClickListeners()) return view;
+            if (!(view instanceof ViewGroup) || depth > 6) return null;
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                View found = pressable(((ViewGroup) view).getChildAt(i), depth + 1);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static String words(View view, int depth) {
+            if (view instanceof TextView && ((TextView) view).length() > 0) return ((TextView) view).getText().toString().trim();
+            if (!(view instanceof ViewGroup) || depth > 6) return null;
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                String found = words(((ViewGroup) view).getChildAt(i), depth + 1);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        void tune(Tune tune) {
+            this.tune = tune;
+            broken = false;
+            fill();
+        }
+
+        void failed() {
+            broken = true;
+            fill();
+        }
+
+        private void fill() {
+            boolean ready = tune != null, mine = ready && TunePlayer.isCurrent(tune);
+            boolean waiting = !ready && !broken || mine && TunePlayer.loading(), playing = mine && TunePlayer.playing();
+            long length = mine ? TunePlayer.duration() : ready ? tune.duration : 0, pos = mine ? TunePlayer.position() : 0;
+            float part = length > 0 ? pos / (float) length : 0f;
+            play.state(playing, waiting, part);
+            play.setAlpha(broken ? .4f : 1f);
+            back10.setAlpha(mine ? 1f : .4f);
+            ahead10.setAlpha(mine ? 1f : .4f);
+            bars.duration(length);
+            if (!bars.dragging()) bars.progress(part);
+            bars.playing(playing);
+            theirs();
+            InkTrack.say(like, ready && Tunes.isLiked(tune) ? Local.of("В моей музыке") : Local.of("В мою музыку"));
+            like.setAlpha(ready ? 1f : .5f);
+            profile.setAlpha(ready ? 1f : .5f);
+        }
+
+        @Override public void changed() { fill(); }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            TunePlayer.listen(this);
+            Tunes.watch(this);
+            fill();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            TunePlayer.unlisten(this);
+            Tunes.forget(this);
+            super.onDetachedFromWindow();
+        }
     }
 
     private static final class Controls extends LinearLayout implements TunePlayer.Listener, Tunes.Watcher {

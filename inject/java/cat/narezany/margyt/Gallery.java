@@ -24,7 +24,7 @@ public final class Gallery {
 
     private Gallery() {}
 
-    public static final String FOLDER = "RadonTok";
+    public static final String FOLDER = "MargyT";
 
     /** Returns where it landed, or null. Never throws. */
     public static String save(Context context, byte[] data, String name, String mime) {
@@ -37,12 +37,6 @@ public final class Gallery {
             Diary.note("gallery: " + error);
             return null;
         }
-    }
-
-    static void toast(Context context) {
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                android.widget.Toast.makeText(context.getApplicationContext(), "Сохранено в Pictures/RadonTok",
-                        android.widget.Toast.LENGTH_SHORT).show());
     }
 
     private static String modern(Context context, byte[] data, String name, String mime)

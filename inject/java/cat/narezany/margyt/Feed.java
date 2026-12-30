@@ -139,6 +139,8 @@ public final class Feed {
     public static List withoutAds(List items){
         boolean ads=isEnabled(),words=AdWords.hides();
         if(items==null || !(ads||words))return items;
+        Clean known=clean;
+        if(known!=null&&known.holds(items))return items;
         ArrayList kept=null;
         for(int i=0;i<items.size();i++){
             Object item=items.get(i);
@@ -148,7 +150,20 @@ public final class Feed {
             if((ads&&(advert(post) || card)) || (words&&!(post instanceof Aweme&&mine((Aweme)post))&&AdWords.hidesPost(post))){if(kept==null){kept=new ArrayList(items.size());kept.addAll(items.subList(0,i));}}
             else if(kept!=null)kept.add(item);
         }
+        if(kept==null)clean=new Clean(items);
         return kept==null?items:kept;
+    }
+    private static volatile Clean clean;
+    static final class Clean{
+        private final java.lang.ref.WeakReference<List> list;
+        private final java.lang.ref.WeakReference<Object> last;
+        private final int size;
+        private final long at=android.os.SystemClock.uptimeMillis();
+        Clean(List items){list=new java.lang.ref.WeakReference<>(items);size=items.size();last=new java.lang.ref.WeakReference<>(size==0?null:items.get(size-1));}
+        boolean holds(List items){
+            if(list.get()!=items||items.size()!=size||size==0||android.os.SystemClock.uptimeMillis()-at>150L)return false;
+            return items.get(size-1)==last.get();
+        }
     }
     public static List searchItems(com.ss.android.ugc.aweme.search.pages.result.topsearch.core.model.SearchMixFeedList page){
         if(page==null)return null;

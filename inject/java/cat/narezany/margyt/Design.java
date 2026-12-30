@@ -37,7 +37,7 @@ final class Design {
     }
 
     private static UiStyle builtIn(String key) {
-        return "glass".equals(key)?UiStyle.LIQUID:"fluent".equals(key)?UiStyle.ACRYLIC:UiStyle.MATERIAL;
+        return "margy".equals(key)?UiStyle.INK:"glass".equals(key)?UiStyle.LIQUID:"fluent".equals(key)?UiStyle.ACRYLIC:"tiktok".equals(key)?UiStyle.PLAIN:UiStyle.MATERIAL;
     }
 
     /** What is chosen: "md3", "glass", "fluent", or "custom:" and an installed style's id. */
@@ -45,9 +45,9 @@ final class Design {
         String known=chosen;
         if(known!=null)return known;
         Context context=Margy.context();
-        if(context==null)return "glass";
-        String saved=context.getSharedPreferences(Margy.PREFS,0).getString(KEY,"glass");
-        chosen=valid(saved)?saved:"glass";
+        if(context==null)return "margy";
+        String saved=context.getSharedPreferences(Margy.PREFS,0).getString(KEY,"margy");
+        chosen=valid(saved)?saved:"margy";
         return chosen;
     }
 
@@ -58,10 +58,12 @@ final class Design {
     }
 
     static boolean valid(String key) {
-        return "md3".equals(key) || "glass".equals(key) || "fluent".equals(key);
+        return "margy".equals(key) || "md3".equals(key) || "glass".equals(key) || "fluent".equals(key) || "tiktok".equals(key);
     }
     static boolean glass() { return style().base==UiStyle.GLASS; }
     static boolean fluent() { return style().base==UiStyle.FLUENT; }
+    static boolean margy() { return style().base==UiStyle.MARGY; }
+    static boolean plain() { return style()==UiStyle.PLAIN; }
     static boolean frosted() { return glass() || fluent(); }
     /** Switches, sliders, badges and loading, which a style may take from another one. */
     static boolean controlsGlass() { return style().controls==UiStyle.GLASS; }
@@ -75,11 +77,13 @@ final class Design {
         OPTICS.clear();GlassBackdrop.changed();
     }
 
-    static void reload() { chosen=null;style=null;OPTICS.clear();GlassBackdrop.changed(); }
+    static void reload() { chosen=null;style=null;GlassTint.reload();OPTICS.clear();GlassBackdrop.changed(); }
     static String name() { return style().name; }
     static String caption(String value) { return value.replace("Material 3",name()); }
 
     static int pageColour(Context context){
+        if(margy())return Ink.page();
+        if(black())return 0xFF000000;
         int custom=AppearanceColors.get(AppearanceColors.BACKGROUND);
         if(custom!=0)return custom;
         if(Themes.isEnabled())return Themes.backgroundInUse();
@@ -87,6 +91,7 @@ final class Design {
         return style().neutral?(NavBar.bright(original)<.5f?0xff1c1c1c:0xfff3f3f3):original;
     }
     static int cardColour(Context context){
+        if(margy())return Ink.body();
         int custom=AppearanceColors.get(AppearanceColors.SURFACE);
         if(custom!=0)return custom;
         int page=pageColour(context);
@@ -125,10 +130,11 @@ final class Design {
 
     /** Visit only an owned window, on layout changes; never scan TikTok every frame. */
     static void own(View root) {
+        if (margy()) Ink.dress(root);
         if (root.getTag(OWNED) != null) { decorate(root); return; }
         root.setTag(OWNED, Boolean.TRUE);
         decorate(root);
-        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> { if (frosted()) decorate(root); });
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> { if (frosted()) decorate(root); else if (margy()) Ink.dress(root); });
     }
 
     private static void decorate(View view) {
@@ -164,7 +170,8 @@ final class Design {
     static void page(Activity activity, View root, int colour) {
         colour=pageColour(activity);
         // the Vice City theme: the mod's own pages wear the same sunset as TikTok's
-        root.setBackground(frosted() ? GlassBackdrop.page(colour)
+        if (margy()) root.setBackground(new ColorDrawable(colour));
+        else root.setBackground(frosted() ? GlassBackdrop.page(colour)
                 : ViceGradient.wanted(colour) ? new ViceGradient(root, colour, null) : new ColorDrawable(colour));
         window(activity.getWindow(), colour);
         own(root);
@@ -196,24 +203,32 @@ final class Design {
         return Accent.colour();
     }
 
+    private static boolean black() {
+        try {
+            return Themes.isAmoled();
+        } catch (RuntimeException early) {
+            return false;
+        }
+    }
+
     static int m3Surface(boolean dark) {
-        return dark ? MaterialSeeds.tone(m3Seed(), 6, 0, 6) : MaterialSeeds.tone(m3Seed(), 4, 0, 98);
+        return dark ? (black() ? 0xFF000000 : MaterialSeeds.tone(m3Seed(), 6, 0, 6)) : MaterialSeeds.tone(m3Seed(), 4, 0, 98);
     }
 
     static int m3SurfaceLow(boolean dark) {
-        return dark ? MaterialSeeds.tone(m3Seed(), 6, 0, 12) : MaterialSeeds.tone(m3Seed(), 5, 0, 96);
+        return dark ? MaterialSeeds.tone(m3Seed(), 6, 0, black() ? 3 : 12) : MaterialSeeds.tone(m3Seed(), 5, 0, 96);
     }
 
     static int m3SurfaceContainer(boolean dark) {
-        return dark ? MaterialSeeds.tone(m3Seed(), 7, 0, 14) : MaterialSeeds.tone(m3Seed(), 5, 0, 94);
+        return dark ? MaterialSeeds.tone(m3Seed(), 7, 0, black() ? 6 : 14) : MaterialSeeds.tone(m3Seed(), 5, 0, 94);
     }
 
     static int m3SurfaceHigh(boolean dark) {
-        return dark ? MaterialSeeds.tone(m3Seed(), 8, 0, 19) : MaterialSeeds.tone(m3Seed(), 6, 0, 91);
+        return dark ? MaterialSeeds.tone(m3Seed(), 8, 0, black() ? 10 : 19) : MaterialSeeds.tone(m3Seed(), 6, 0, 91);
     }
 
     static int m3SurfaceHighest(boolean dark) {
-        return dark ? MaterialSeeds.tone(m3Seed(), 9, 0, 24) : MaterialSeeds.tone(m3Seed(), 7, 0, 87);
+        return dark ? MaterialSeeds.tone(m3Seed(), 9, 0, black() ? 14 : 24) : MaterialSeeds.tone(m3Seed(), 7, 0, 87);
     }
 
     static int m3Primary(boolean dark) {
@@ -269,55 +284,55 @@ final class Design {
     }
 
     static int m3SurfaceLow(Skin skin) {
-        return m3SurfaceLow(skin.dark());
+        return skin.ink ? Ink.body() : m3SurfaceLow(skin.dark());
     }
 
     static int m3SurfaceHigh(Skin skin) {
-        return m3SurfaceHigh(skin.dark());
+        return skin.ink ? Ink.body() : m3SurfaceHigh(skin.dark());
     }
 
     static int m3SurfaceHighest(Skin skin) {
-        return m3SurfaceHighest(skin.dark());
+        return skin.ink ? Ink.hush() : m3SurfaceHighest(skin.dark());
     }
 
     static int m3Primary(Skin skin) {
-        return m3Primary(skin.dark());
+        return skin.ink ? Ink.rim() : m3Primary(skin.dark());
     }
 
     static int m3OnPrimary(Skin skin) {
-        return m3OnPrimary(skin.dark());
+        return skin.ink ? Ink.onRim() : m3OnPrimary(skin.dark());
     }
 
     static int m3TonalContainer(Skin skin) {
-        return m3TonalContainer(skin.dark());
+        return skin.ink ? Ink.hush() : m3TonalContainer(skin.dark());
     }
 
     static int m3OnTonalContainer(Skin skin) {
-        return m3OnTonalContainer(skin.dark());
+        return skin.ink ? Ink.milk() : m3OnTonalContainer(skin.dark());
     }
 
     static int m3OnSurface(Skin skin) {
-        return m3OnSurface(skin.dark());
+        return skin.ink ? Ink.milk() : m3OnSurface(skin.dark());
     }
 
     static int m3OnSurfaceVariant(Skin skin) {
-        return m3OnSurfaceVariant(skin.dark());
+        return skin.ink ? Ink.dim() : m3OnSurfaceVariant(skin.dark());
     }
 
     static int m3Outline(Skin skin) {
-        return m3Outline(skin.dark());
+        return skin.ink ? Ink.ring() : m3Outline(skin.dark());
     }
 
     static int m3Error(Skin skin) {
-        return m3Error(skin.dark());
+        return skin.ink ? Ink.HOT : m3Error(skin.dark());
     }
 
     static int m3ErrorContainer(Skin skin) {
-        return skin.dark() ? 0xFF531D20 : 0xFFFFDAD6;
+        return skin.ink ? 0xFF3A1712 : skin.dark() ? 0xFF531D20 : 0xFFFFDAD6;
     }
 
     static int m3OnErrorContainer(Skin skin) {
-        return skin.dark() ? 0xFFFFDAD6 : 0xFF410002;
+        return skin.ink ? Ink.HOT : skin.dark() ? 0xFFFFDAD6 : 0xFF410002;
     }
 
     static void dialog(Dialog dialog, int colour) {

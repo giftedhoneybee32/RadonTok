@@ -19,7 +19,7 @@ public final class InkRow extends InkTok.Shape {
     static final int COUNT_INK = 0x7e0c08e1;
     private static final int LIKED = 0x7e0c08e2, AIRED = 0x7e0c08e4, SHAPE = 0x7e0c08e5;
 
-    private static final ArrayList<WeakReference<InkRow>> ALL = new ArrayList<>();
+    private static final Herd<InkRow> ALL = new Herd<>();
     private static final Ink.Spring sway = new Ink.Spring(0f, 88f, 5.6f), thin = new Ink.Spring(1f, 170f, 15f);
     private static float side = 1f, axis, was;
     private static boolean told;
@@ -31,11 +31,15 @@ public final class InkRow extends InkTok.Shape {
             boolean seen = false;
             for (InkRow one : shown()) {
                 seen = true;
-                if (one.kind != ROOT || one.below) one.invalidateSelf();
+                if ((one.kind != ROOT || one.below) && (one.keys[6] != lean(one.d) || one.keys[7] != slim())) one.invalidateSelf();
             }
             return seen && !(sway.still(.04f) && thin.still(.004f));
         }
     };
+
+    private static float lean(float d) { return Math.round(Ink.clamp(sway.x, -6f, 6f) * d * 2f) / 2f; }
+
+    private static float slim() { return Math.round(thin.x * 40f) / 40f; }
 
     private static final InkWeather.Cloud AIR = new InkWeather.Cloud() {
         @Override public boolean seen() { return !shown().isEmpty(); }
@@ -49,7 +53,10 @@ public final class InkRow extends InkTok.Shape {
 
     private final int kind;
     private final Paint thread = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path cut = new Path(), line = new Path();
+    private final Path[] cuts = {new Path(), new Path(), new Path()};
+    private final Path line = new Path(), pill = new Path();
+    private int many;
+    private boolean strung;
     private final RectF oval = new RectF();
     private final Rect box = new Rect();
     private final float[] radii = new float[8], keys = new float[9], next = new float[9];
@@ -72,7 +79,7 @@ public final class InkRow extends InkTok.Shape {
         this.kind = kind;
         thread.setStyle(Paint.Style.STROKE);
         below = kind == REPLY;
-        ALL.add(new WeakReference<>(this));
+        ALL.add(this, host);
     }
 
     public static void created(Object cell) {
@@ -95,7 +102,7 @@ public final class InkRow extends InkTok.Shape {
             wear(row, kind);
             if (!told) {
                 told = true;
-                InkWeather.add(AIR);
+                InkWeather.add(AIR, null);
             }
         } catch (Throwable error) {
             Diary.note("ink row: " + error);
@@ -116,6 +123,8 @@ public final class InkRow extends InkTok.Shape {
             if (InkPress.real((View) found) != shape) ((View) found).setBackground(shape);
             shape.answers = shape.kind == ROOT && cell.getClass().getName().endsWith("CommentItemCell") && replies(cell);
             shape.fresh = true;
+            Object type = NativeRead.get(cell, "getItemViewType");
+            if (type instanceof Number) learn(TYPES, ((Number) type).intValue(), shape.kind);
             wear((ViewGroup) found, shape.kind);
             shape.invalidateSelf();
         } catch (Throwable error) {
@@ -225,21 +234,34 @@ public final class InkRow extends InkTok.Shape {
 
     private static ArrayList<InkRow> shown() {
         ArrayList<InkRow> out = new ArrayList<>();
-        for (int i = ALL.size() - 1; i >= 0; i--) {
-            InkRow one = ALL.get(i).get();
+        java.util.ArrayList<InkRow> here = ALL.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            InkRow one = here.get(i);
             View view = one == null ? null : one.host.get();
-            if (view == null) { ALL.remove(i); continue; }
+            if (view == null) continue;
             if (view.getParent() instanceof ViewGroup && view.isAttachedToWindow() && view.isShown()) out.add(one);
         }
         return out;
     }
+
+    private static int print;
+    private static long printed;
 
     static void frame() {
         if (ALL.isEmpty()) return;
         ArrayList<InkRow> rows = shown();
         if (rows.isEmpty()) return;
         float moved = 0f;
+        int mark = rows.size();
         for (InkRow one : rows) {
+            View view = one.host.get();
+            mark = ((mark * 31 + System.identityHashCode(one)) * 31 + view.getTop()) * 31 + view.getHeight();
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean late = now - printed >= 130L, same = mark == print && !late;
+        if (!same) print = mark;
+        if (late) printed = now;
+        if (!same) for (InkRow one : rows) {
             View view = one.host.get();
             if (InkPress.real(view) != one && !(view.getBackground() instanceof InkPress)) view.setBackground(one);
             int top = view.getTop();
@@ -249,7 +271,7 @@ public final class InkRow extends InkTok.Shape {
             }
             one.seenAt = top;
             one.meet(rows, view);
-            one.tidy();
+            if (late || one.fresh) one.tidy();
         }
         View any = rows.get(0).host.get();
         if (!Motion.enabled(any.getContext()) || Calm.on()) return;
@@ -263,6 +285,48 @@ public final class InkRow extends InkTok.Shape {
             thin.to = 1f;
             LOOP.wake();
         }
+    }
+
+    private static final int UNSURE = -1;
+    private static final java.util.HashMap<Integer, Integer> TYPES = new java.util.HashMap<>();
+    private static java.lang.reflect.Method where, source, typeAt, size;
+    private static boolean blind;
+    private int coming = UNSURE;
+    private long asked;
+
+    static void learn(java.util.Map<Integer, Integer> types, int type, int kind) {
+        Integer had = types.get(type);
+        types.put(type, had == null || had == kind ? kind : UNSURE);
+    }
+
+    static int guess(java.util.Map<Integer, Integer> types, int type) {
+        Integer known = types.get(type);
+        if (known != null) return known;
+        return types.containsValue(ROOT) && types.containsValue(REPLY) && types.containsValue(MORE) ? ROOT : UNSURE;
+    }
+
+    private int ahead(View list, View view) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (blind || !fresh && asked != 0L && now - asked < 130L) return coming;
+        asked = now;
+        coming = UNSURE;
+        try {
+            if (where == null) {
+                where = list.getClass().getMethod("getChildAdapterPosition", View.class);
+                source = list.getClass().getMethod("getAdapter");
+                Class<?> owner = source.getReturnType();
+                size = owner.getMethod("getItemCount");
+                typeAt = owner.getMethod("getItemViewType", int.class);
+            }
+            Object adapter = source.invoke(list);
+            int at = ((Number) where.invoke(list, view)).intValue();
+            if (adapter == null || at < 0) return coming;
+            coming = at + 1 >= ((Number) size.invoke(adapter)).intValue() ? ROOT : guess(TYPES, ((Number) typeAt.invoke(adapter, at + 1)).intValue());
+        } catch (Throwable error) {
+            blind = true;
+            Diary.note("ink row ahead: " + error);
+        }
+        return coming;
     }
 
     private void meet(ArrayList<InkRow> rows, View view) {
@@ -280,7 +344,10 @@ public final class InkRow extends InkTok.Shape {
         boolean now;
         View list = (View) view.getParent();
         if (found != null) now = found.kind != ROOT && after.getTop() - view.getBottom() <= 3f * d;
-        else now = view.getBottom() >= list.getHeight() - list.getPaddingBottom() - 2 && (kind == REPLY || answers);
+        else {
+            int next = ahead(list, view);
+            now = next == UNSURE ? view.getBottom() >= list.getHeight() - list.getPaddingBottom() - 2 && (kind == REPLY || answers) : next == REPLY || next == MORE;
+        }
         if (now == below) return;
         below = now;
         invalidateSelf();
@@ -398,8 +465,8 @@ public final class InkRow extends InkTok.Shape {
         next[3] = cy;
         next[4] = r;
         next[5] = below ? 1f : 0f;
-        next[6] = Math.round(Ink.clamp(sway.x, -6f, 6f) * d * 2f) / 2f;
-        next[7] = Math.round(thin.x * 40f) / 40f;
+        next[6] = lean(d);
+        next[7] = slim();
         next[8] = axis;
         if (!java.util.Arrays.equals(keys, next)) {
             System.arraycopy(next, 0, keys, 0, keys.length);
@@ -407,6 +474,14 @@ public final class InkRow extends InkTok.Shape {
         }
         paint.setColor(Ink.hush());
         canvas.drawPath(path, paint);
+        int behind = InkTok.surface();
+        paint.setColor(behind);
+        for (int i = 0; i < many; i++) canvas.drawPath(cuts[i], paint);
+        if (strung) {
+            thread.setColor(behind);
+            thread.setStrokeWidth(6f * d * next[7]);
+            canvas.drawPath(line, thread);
+        }
         if (kind == MORE) chevron(canvas, row, cx, cy);
         else buttons(canvas, row);
     }
@@ -417,35 +492,41 @@ public final class InkRow extends InkTok.Shape {
         float small = kind == ROOT ? 22f * d : 0f, big = last ? Math.min(34f * d, (h - top) * .5f) : 0f;
         radii[0] = radii[1] = radii[2] = radii[3] = small;
         radii[4] = radii[5] = radii[6] = radii[7] = big;
+        many = 0;
+        strung = false;
         path.reset();
         path.addRoundRect(left, top, right, h, radii, Path.Direction.CW);
         if (kind == ROOT) {
             bite(left, top, cx, cy, r);
             if (below) stem(cx, cy + r, h, line0, n);
         } else if (kind == REPLY) {
-            if (below) band(line0, h, n);
             hook(line0, cx, cy, r, n);
+            if (below) {
+                line.moveTo(line0, -1f);
+                line.lineTo(line0, h + 1f);
+            }
         } else {
-            cut.reset();
+            Path cut = cut();
             cut.moveTo(line0 - n, -1f);
             cut.cubicTo(line0 - n, cy - r - 4f * d, cx - 6f * d, cy - r, cx - 9f * d, cy - r * .5f);
             cut.lineTo(cx + 9f * d, cy - r * .5f);
             cut.cubicTo(cx + 6f * d, cy - r, line0 + n, cy - r - 4f * d, line0 + n, -1f);
             cut.close();
-            path.op(cut, Path.Op.DIFFERENCE);
             ball(cx, cy, r);
         }
     }
 
-    private void ball(float cx, float cy, float r) {
+    private Path cut() {
+        Path cut = cuts[many++];
         cut.reset();
-        cut.addCircle(cx, cy, r, Path.Direction.CW);
-        path.op(cut, Path.Op.DIFFERENCE);
+        return cut;
     }
+
+    private void ball(float cx, float cy, float r) { cut().addCircle(cx, cy, r, Path.Direction.CW); }
 
     private void bite(float left, float top, float cx, float cy, float r) {
         float out = left - 2f * d;
-        cut.reset();
+        Path cut = cut();
         cut.moveTo(out, top - 2f * d);
         cut.lineTo(out, cy + 27f * d);
         cut.lineTo(left, cy + 27f * d);
@@ -455,12 +536,11 @@ public final class InkRow extends InkTok.Shape {
         cut.cubicTo(cx + r + 1f * d, top + 6f * d, cx + r + 7f * d, top, cx + r + 21f * d, top);
         cut.lineTo(cx + r + 21f * d, top - 2f * d);
         cut.close();
-        path.op(cut, Path.Op.DIFFERENCE);
     }
 
     private void stem(float cx, float from, float h, float to, float n) {
         float neck = Math.min(from + 18f * d, h), end = h + 1f, a = Ink.mix(neck, end, .4f), c = Ink.mix(neck, end, .7f);
-        cut.reset();
+        Path cut = cut();
         cut.moveTo(cx - 13f * d, from - 4f * d);
         cut.cubicTo(cx - 5f * d, from + 3f * d, cx - n, from + 8f * d, cx - n, neck);
         cut.cubicTo(cx - n, a, to - n, c, to - n, end);
@@ -468,13 +548,6 @@ public final class InkRow extends InkTok.Shape {
         cut.cubicTo(to + n, c, cx + n, a, cx + n, neck);
         cut.cubicTo(cx + n, from + 8f * d, cx + 5f * d, from + 3f * d, cx + 13f * d, from - 4f * d);
         cut.close();
-        path.op(cut, Path.Op.DIFFERENCE);
-    }
-
-    private void band(float x, float h, float n) {
-        cut.reset();
-        cut.addRect(x - n, -1f, x + n, h + 1f, Path.Direction.CW);
-        path.op(cut, Path.Op.DIFFERENCE);
     }
 
     private void hook(float x, float cx, float cy, float r, float n) {
@@ -482,18 +555,14 @@ public final class InkRow extends InkTok.Shape {
         line.moveTo(x, -1f);
         line.lineTo(x, Math.max(0f, cy - 16f * d));
         line.cubicTo(x, cy - 3f * d, x + 8f * d, cy, cx - r + 3f * d, cy);
-        thread.setStrokeWidth(n * 2f);
-        cut.reset();
-        thread.getFillPath(line, cut);
-        path.op(cut, Path.Op.DIFFERENCE);
+        strung = true;
         float root = cx - r;
-        cut.reset();
+        Path cut = cut();
         cut.moveTo(root - 9f * d, cy - n);
         cut.cubicTo(root - 3f * d, cy - n, root + 1f * d, cy - 7f * d, root + 5f * d, cy - 12f * d);
         cut.lineTo(root + 5f * d, cy + 12f * d);
         cut.cubicTo(root + 1f * d, cy + 7f * d, root - 3f * d, cy + n, root - 9f * d, cy + n);
         cut.close();
-        path.op(cut, Path.Op.DIFFERENCE);
         ball(cx, cy, r);
     }
 
@@ -532,9 +601,9 @@ public final class InkRow extends InkTok.Shape {
             return;
         }
         int kept = canvas.save();
-        cut.reset();
-        cut.addRoundRect(from, y - half, to, y + half, half, half, Path.Direction.CW);
-        canvas.clipPath(cut);
+        pill.reset();
+        pill.addRoundRect(from, y - half, to, y + half, half, half, Path.Direction.CW);
+        canvas.clipPath(pill);
         canvas.drawCircle(x + (mark.getLeft() + mark.getRight()) / 2f, y, (to - from) * fill.x, paint);
         canvas.restoreToCount(kept);
     }

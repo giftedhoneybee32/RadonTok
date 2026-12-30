@@ -4,19 +4,76 @@ import android.graphics.LinearGradient;
 import android.graphics.Shader;
 import android.widget.TextView;
 
-/** One shared colour mark plus separate slots for users with custom fonts. */
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * The gradient on a supporter's name.
+ *
+ * It comes from the server with the badges, and is only ever shown for an
+ * account that still holds the supporter badge: the server drops it from the
+ * list the moment the badge goes.
+ *
+ * A name carries its gradient the same way it carries a badge, as one
+ * invisible character. The view that draws a name never sees whose it is, so
+ * the character is the answer: it stands for a place in this run's table.
+ * Names are stripped of private-use characters before the mod adds its own,
+ * so pasting somebody else's into your name does nothing.
+ */
 public final class Looks {
 
-    static final int MOST = 65;
+    /** As many gradients as can be on screen at once, by a wide margin. */
+    static final int MOST = 64;
 
     private Looks() {}
 
+    private static volatile Map<String, int[]> gradients = new HashMap<String, int[]>();
+
     /** index in this run's table -> uid */
     private static final String[] slots = new String[MOST];
-    private static volatile int taken = 1;
+    private static int taken;
+
+    // ------------------------------------------------------------- the data
+
+    static void learn(JSONObject root) {
+        try {
+            Map<String, int[]> painted = new HashMap<String, int[]>();
+            JSONObject said = root.optJSONObject("gradients");
+            if (said != null) {
+                java.util.Iterator<String> keys = said.keys();
+                while (keys.hasNext()) {
+                    String uid = keys.next();
+                    JSONArray list = said.optJSONArray(uid);
+                    if (list == null || list.length() < 2) continue;
+                    int[] colours = new int[list.length()];
+                    boolean fine = true;
+                    for (int i = 0; i < colours.length; i++) {
+                        colours[i] = colour(list.optString(i, ""));
+                        if (colours[i] == 0) fine = false;
+                    }
+                    if (fine) painted.put(uid, colours);
+                }
+            }
+            gradients = painted;
+        } catch (Throwable error) {
+            Diary.note("looks: " + error);
+        }
+    }
+
+    private static int colour(String hex) {
+        try {
+            if (hex == null || hex.length() != 6) return 0;
+            return 0xFF000000 | Integer.parseInt(hex, 16);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
 
     public static int[] of(String uid) {
-        return Account.self(uid) ? Gradient.current() : null;
+        return uid == null ? null : gradients.get(uid);
     }
 
     // ------------------------------------------------------ the mark a name carries
@@ -27,9 +84,8 @@ public final class Looks {
 
     /** The character that stands for this account's gradient, if it has one. */
     public static synchronized String mark(String uid) {
-        if (!Account.self(uid)) return "";
-        if (Gradient.current() == null && NickFonts.mineWorn().isEmpty()) return "";
-        for (int i = 1; i < taken; i++) {
+        if (uid == null || (!gradients.containsKey(uid) && NickFonts.of(uid) == null)) return "";
+        for (int i = 0; i < taken; i++) {
             if (uid.equals(slots[i])) return String.valueOf((char) (first() + i));
         }
         if (taken == MOST) return "";
@@ -43,35 +99,23 @@ public final class Looks {
 
     public static String font(char c) {
         int at = c - first();
-        if (at <= 0 || at >= taken) return null;
+        if (at < 0 || at >= taken) return null;
         return NickFonts.of(slots[at]);
     }
 
     public static int[] colours(char c) {
         int at = c - first();
-        return at > 0 && at < taken && Account.self(slots[at]) ? Gradient.current() : null;
+        if (at < 0 || at >= taken) return null;
+        int[] found = gradients.get(slots[at]);
+        return found != null && found.length >= 2 ? found : null;
     }
 
     // ------------------------------------------------------------ the drawing
 
     /** A tag of its own, so nothing here is mistaken for another part's. */
-    // A character span is discarded with the old text when an inbox cell is recycled.
-    static void span(TextView view,android.text.SpannableStringBuilder text,char mark){
-        int end=text.length();
-        while(end>0 && (text.charAt(end-1)==' '||Badges.isMark(text.charAt(end-1))))end--;
-        final int[] palette=colours(mark);
-        if(end==0||palette==null||palette.length<2)return;
-        float width=view.getPaint().measureText(text.subSequence(0,end).toString());
-        if(width<=0)return;
-        final Shader shader=new LinearGradient(0,0,width,0,palette,null,Shader.TileMode.CLAMP);
-        text.setSpan(new android.text.style.CharacterStyle(){
-            @Override public void updateDrawState(android.text.TextPaint paint){
-                if(colours(mark)==palette)paint.setShader(shader);
-            }
-        },0,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
     private static final int PAINTED = 0x4D61726C;
+
+    static boolean painted(TextView view) { return view != null && view.getTag(PAINTED) != null; }
 
     public static void paint(TextView view, int[] colours) {
         paint(view, colours, view == null ? null : view.getText());
@@ -87,6 +131,7 @@ public final class Looks {
             view.getPaint().setShader(new LinearGradient(
                     0, 0, width, 0, colours, null, Shader.TileMode.CLAMP));
             view.setTag(PAINTED, Boolean.TRUE);
+            view.invalidate();
         } catch (Throwable ignored) {
         }
     }

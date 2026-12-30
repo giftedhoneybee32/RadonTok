@@ -13,7 +13,7 @@ import java.io.OutputStream;
 
 /**
  * A test build's look at its own memory: once the Java heap passes a mark, a
- * snapshot of it goes to Downloads/RadonTok, to be read on a computer. Also the
+ * snapshot of it goes to Downloads/MargyT, to be read on a computer. Also the
  * main thread's profile, written there now and then. Never in a release build.
  */
 final class HeapShot {
@@ -33,8 +33,8 @@ final class HeapShot {
             checked = at;
             String profile = profiler.get();
             if (profile != null && profile.length() > 0) {
-                for (String line : profile.split("\n")) android.util.Log.e("RadonTok", "profile: " + line);
-                // this phone may keep an app's log to itself: the same goes to Downloads/RadonTok as a file
+                for (String line : profile.split("\n")) android.util.Log.e("MargyT", "profile: " + line);
+                // this phone may keep an app's log to itself: the same goes to Downloads/MargyT as a file
                 try {
                     String text = "uptime " + (at / 1000) + " s\n" + profile + "\n--- probes ---\n" + Probe.recent();
                     File temp = new File(Margy.context().getCacheDir(), "margyt-profile.txt");
@@ -85,7 +85,7 @@ final class HeapShot {
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/RadonTok");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/MargyT");
         Uri item = resolver.insert(collection, values);
         if (item == null) return;
         try (InputStream in = new FileInputStream(file); OutputStream out = resolver.openOutputStream(item)) {

@@ -76,6 +76,13 @@ final class ProfileVerdict {
     }
 
     /** Whether a view is the plate, so nothing else rearranges it. */
+    static String uidOf(View view) {
+        WeakReference<Object> held;
+        synchronized (owners) { held = owners.get(view); }
+        Object component = held == null ? null : held.get();
+        return component == null ? null : uid(component);
+    }
+
     static boolean plate(View view) { return view != null && (view.getTag(PLATE) != null || Frames.isPlate(view)); }
 
     static void apply(View view) {
@@ -235,7 +242,10 @@ final class ProfileVerdict {
         plate.setBackground(back);
 
         TextView title = new TextView(c);
-        title.setText(verdict.good ? Text.VERDICT_GOOD : Text.VERDICT_BAD);
+        boolean drops = Design.margy() && !Version.LITE;
+        String said = verdict.good ? Text.VERDICT_GOOD : Text.VERDICT_BAD;
+        if (drops) for (int at = 0; at < said.length(); at++) if (Character.isLetter(said.charAt(at))) { said = said.substring(at); break; }
+        title.setText(said);
         title.setTextColor(ink());
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -253,7 +263,25 @@ final class ProfileVerdict {
         under.topMargin = dp(c, 3);
         plate.addView(body, under);
         plate.setContentDescription(title.getText() + ". " + body.getText());
+        if (!reason.isEmpty()) body.setTag(InkSlab.BRIEF, "«" + reason + "»");
         Fonts.applyTree(plate);
+        if (drops) {
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            plate.removeAllViews();
+            words.addView(title);
+            words.addView(body, under);
+            plate.setOrientation(LinearLayout.HORIZONTAL);
+            plate.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            plate.setPadding(dp(c, 10), dp(c, 11), dp(c, 14), dp(c, 8));
+            android.widget.ImageView icon = new android.widget.ImageView(c);
+            icon.setImageDrawable(Ink.glyph(c, verdict.good ? "verified" : "flag", verdict.good ? Ink.rim() : Ink.HOT));
+            icon.setPadding(dp(c, 5), dp(c, 5), dp(c, 5), dp(c, 5));
+            plate.addView(icon, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
+            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            beside.leftMargin = dp(c, 10);
+            plate.addView(words, beside);
+        }
         return plate;
     }
 

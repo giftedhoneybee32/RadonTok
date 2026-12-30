@@ -110,6 +110,11 @@ final class InkSlab extends LinearLayout {
         return view;
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Births.again(this);
+    }
+
     @Override protected void onMeasure(int width, int height) {
         if (live() && MeasureSpec.getSize(width) > 0) {
             try {

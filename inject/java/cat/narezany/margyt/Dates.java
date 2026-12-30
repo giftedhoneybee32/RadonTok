@@ -60,7 +60,6 @@ public final class Dates {
         VideoActions.selected(holder,post);
         try {
             final android.view.View view=(android.view.View)holder.getClass().getMethod("getContentView").invoke(holder);
-            Playback.overlay(view);
             long time=post==null?0:((Number)post.getClass().getMethod("getCreateTime").invoke(post)).longValue();
             final String date=flagged(post,label(time,System.currentTimeMillis()/1000L));
             String name=null;try{Object user=post.getClass().getMethod("getAuthor").invoke(post);if(user!=null)name=(String)user.getClass().getMethod("getNickname").invoke(user);}catch(Throwable ignored){}

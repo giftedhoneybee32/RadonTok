@@ -54,7 +54,7 @@ final class ProfileMd3 {
                 ProfileHead.restore(column);
             }
         } catch (Throwable error) {
-            android.util.Log.e("RadonTok-md3", "column", error);
+            android.util.Log.e("MargyT-md3", "column", error);
             Diary.detail("profile md3: " + error);
         }
     }
@@ -156,6 +156,32 @@ final class ProfileMd3 {
         if (palette.tools == null || palette.tools.get() != tools) palette.tools = new java.lang.ref.WeakReference<>(tools);
         if (palette.actions == null || palette.actions.get() != actions) palette.actions = new java.lang.ref.WeakReference<>(actions);
         recolour(column, bio, tools, chips, actions);
+        if (theirs != null) theirButtons(theirs, 0);
+    }
+
+    private static final int NATIVE = 0x4D4E6174;
+
+    private static void theirButtons(View view, int depth) {
+        if (view == null || depth > 3) return;
+        android.graphics.drawable.Drawable now = view.getBackground();
+        Object kept = view.getTag(NATIVE);
+        if (!Design.frosted()) {
+            if (now instanceof Face && kept instanceof android.graphics.drawable.Drawable) view.setBackground((android.graphics.drawable.Drawable) kept);
+        } else if (view.isClickable() && depth > 0) {
+            if (!(now instanceof Face)) {
+                int colour = Bubbles.solid(now);
+                if (colour != 0 && (colour >>> 24) >= 0x40) {
+                    float d = view.getResources().getDisplayMetrics().density;
+                    view.setTag(NATIVE, now);
+                    view.setBackground(Face.control(colour, 8f * d));
+                }
+            }
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) theirButtons(group.getChildAt(i), depth + 1);
+        }
     }
 
     /** Remember late native arrivals as well, without keeping removed blocks alive on restoration. */
@@ -183,7 +209,7 @@ final class ProfileMd3 {
         java.lang.ref.WeakReference<HorizontalScrollView> chips;
     }
 
-    private static final java.util.WeakHashMap<ViewGroup, Palette> palettes = new java.util.WeakHashMap<>();
+    private static final java.util.Map<ViewGroup, Palette> palettes = new ViewMap<>();
 
     static void refresh() {
         for (java.util.Map.Entry<ViewGroup, Palette> entry : palettes.entrySet()) {
@@ -313,16 +339,12 @@ final class ProfileMd3 {
         else view.setPadding(view.getPaddingLeft(), padTop, view.getPaddingRight(), padBottom);
     }
 
-    private static final class Surface extends GradientDrawable {
-        final float top, bottom;
+    private static final class Surface extends Face {
         int fill;
 
         Surface(int fill, float top, float bottom) {
+            super(Face.SURFACE, fill, top, bottom);
             this.fill = fill;
-            this.top = top;
-            this.bottom = bottom;
-            setColor(fill);
-            setCornerRadii(new float[] {top, top, top, top, bottom, bottom, bottom, bottom});
         }
     }
 
@@ -335,15 +357,18 @@ final class ProfileMd3 {
     }
 
     private static int surface(View anchor) {
-        return Design.m3SurfaceContainer(NavBar.bright(Md3.behind(anchor)) < .5f);
+        int accent = Accent.colour() | 0xFF000000;
+        int page = Md3.behind(anchor);
+        return NavBar.mix(NavBar.mix(page, Md3.ink(page), .05f), accent, .06f);
     }
 
     private static int tonal(View anchor) {
-        return Design.m3TonalContainer(NavBar.bright(Md3.behind(anchor)) < .5f);
+        return NavBar.mix(surface(anchor), Accent.colour() | 0xFF000000, .24f);
     }
 
     private static int primary(View anchor) {
-        return Design.m3Primary(NavBar.bright(Md3.behind(anchor)) < .5f);
+        int accent = Accent.colour() | 0xFF000000;
+        return NavBar.bright(Md3.behind(anchor)) < .5f ? accent : NavBar.mix(surface(anchor), accent, .6f);
     }
 
     /** Update existing controls too: TikTok can switch its theme without recreating this profile. */
@@ -449,12 +474,8 @@ final class ProfileMd3 {
         chip.setOrientation(LinearLayout.HORIZONTAL);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         chip.setPadding(Math.round(8 * d), 0, Math.round(16 * d), 0);
-        boolean dark = NavBar.bright(Md3.behind(plate)) < .5f;
-        int fill = Design.m3TonalContainer(dark);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(8 * d);
-        chip.setBackground(shape);
+        int fill = tonal(plate);
+        chip.setBackground(Face.control(fill, 8 * d));
         Drawable picture = picture(plate);
         if (picture != null) {
             ImageView icon = new ImageView(c);
@@ -468,8 +489,8 @@ final class ProfileMd3 {
         }
         TextView words = new TextView(c);
         TextView title = firstText(plate);
-        words.setText(title == null ? "RadonTok" : title.getText());
-        words.setTextColor(Design.m3OnTonalContainer(dark));
+        words.setText(title == null ? "MargyT" : title.getText());
+        words.setTextColor(Md3.ink(fill));
         M3Type.labelLarge(words);
         words.setSingleLine(true);
         Fonts.apply(words);
@@ -489,7 +510,7 @@ final class ProfileMd3 {
     private static void showPlate(Context context, View plate) {
         List<String> lines = new ArrayList<>();
         plateText(plate, lines);
-        String title = lines.isEmpty() ? "RadonTok" : lines.remove(0);
+        String title = lines.isEmpty() ? "MargyT" : lines.remove(0);
         StringBuilder body = new StringBuilder();
         for (String line : lines) {
             if (body.length() > 0) body.append('\n');
@@ -575,10 +596,7 @@ final class ProfileMd3 {
         LinearLayout button = new LinearLayout(c);
         button.setGravity(Gravity.CENTER);
         button.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(20 * d);
-        button.setBackground(shape);
+        button.setBackground(Face.control(fill, 20 * d));
         int ink = Md3.ink(fill);
         ImageView icon = new ImageView(c);
         icon.setImageDrawable(SettingsGlyph.make(glyph, ink));

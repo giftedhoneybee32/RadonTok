@@ -79,7 +79,7 @@ final class Paper {
         sheet.addView(body);
 
         TextView sign = new TextView(a);
-        sign.setText(signed == null || signed.length() == 0 ? Local.of("Автор исходного проекта") : signed);
+        sign.setText(signed == null || signed.length() == 0 ? Local.of("Нарезанный") : signed);
         sign.setTypeface(hand, Typeface.BOLD);
         sign.setTextSize(23);
         sign.setTextColor(0xFF2B4FA0);

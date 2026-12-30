@@ -234,6 +234,7 @@ public final class Dim {
             // An implausibly high top is a mis-measured view, not a comments sheet.
             if(top<viewportHeight*0.2f)return;
             if(top<commentZone)commentZone=top;
+            Coins.commentsSeen();
         }catch(Throwable ignored){}
     }
     private static boolean inCommentZone(View view){
@@ -285,7 +286,7 @@ public final class Dim {
         inspection.put(view,flags);return flags;
     }
     private static java.util.Set<View> wanted;
-    private static final java.util.Map<View,Boolean> panels=new java.util.WeakHashMap<View,Boolean>();
+    private static final java.util.Map<View,Boolean> panels=new ViewMap<>();
     static boolean panelOpen(View root){Boolean value=panels.get(root);return value!=null?value:commentsPanel(root,0);}
     /** Keep existing alpha between passes; restore only controls leaving the scope. */
     private static void finishPass() {
@@ -349,7 +350,7 @@ public final class Dim {
         return false;
     }
     private static boolean actualCommentPanel(View view){
-        if(Boolean.TRUE.equals(view.getTag(0x5454434D)))return true;
+        if(Boolean.TRUE.equals(Safely.getTag(view,0x5454434D)))return true;
         String name=typeName(view);return name.equals("x.0h10") || name.contains("commentlist") || name.contains("commentpanel") || name.contains("commentsheet");
     }
     private static boolean commentsPanel(View view,int depth){
@@ -437,7 +438,7 @@ public final class Dim {
         // can display a newly recycled post at its original brightness.
         final boolean[] dirty = {false};
         final int[] shape={layoutFingerprint(root,0)};
-        final long[] printed={0L};
+        final Pace pace = new Pace(64L, 50);
         final int[] misses={0};
         root.getViewTreeObserver().addOnGlobalLayoutListener(
                 new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
@@ -454,11 +455,11 @@ public final class Dim {
                 // the whole screen over each time was a millisecond or two of
                 // every one of them. Twenty times a second is still sooner
                 // than the eye catches a new video's buttons at full strength.
-                long at=android.os.SystemClock.uptimeMillis();
-                if (dirty[0] && at-printed[0]>=48L && root.hasWindowFocus()) {
-                    Activity current = held.get();printed[0]=at;
+                if (dirty[0] && pace.ready() && root.hasWindowFocus()) {
+                    Activity current = held.get();long begun=pace.start();
                     dirty[0]=false;long probe=Probe.start();int next=layoutFingerprint(root,0);Probe.stop(Probe.DIM_PRINT,probe);
                     if(current!=null && root.isAttachedToWindow() && next!=shape[0]){shape[0]=next;applyNow(current);}
+                    pace.done(begun);
                 }
                 long probe=Probe.start();
                 reconcile();
@@ -517,7 +518,7 @@ public final class Dim {
         hash=31*hash+(int)view.getTranslationX();hash=31*hash+(int)view.getTranslationY();
         hash=31*hash+(view.getAlpha()<=0.01f?1:0);
         if(lookForExclusions?excludedTree(view):Boolean.TRUE.equals(view.getTag(0x5454434D)))return hash;
-        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;hash=31*hash+group.getChildCount();
+        if(view.getVisibility()==View.VISIBLE&&view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;hash=31*hash+group.getChildCount();
             for(int i=0;i<group.getChildCount();i++)hash=31*hash+layoutFingerprint(group.getChildAt(i),depth+1);}
         return hash;
     }
@@ -576,6 +577,7 @@ public final class Dim {
     }
 
     private static void gather(View view, java.util.List<View> out, int depth, int[] budget) {
+        if (SystemBars.is(view)) return;
         if (view == null || !view.isShown() || depth > 40 || budget[0]-- <= 0 || excludedTree(view)) return;
         if (view instanceof SurfaceView || view instanceof TextureView) {
             out.add(view);
@@ -955,7 +957,7 @@ public final class Dim {
     }
 
     /** Views already told to be drawn flat, so each is told once. */
-    private static final java.util.Map<View,Boolean> flattened=new java.util.WeakHashMap<>();
+    private static final java.util.Map<View,Boolean> flattened=new ViewMap<>();
 
     /**
      * A dimmed view drawn straight onto the screen, each thing in it faint by
@@ -1074,7 +1076,7 @@ public final class Dim {
     }
 
     private static final java.util.Map<View, Dimmed> faded =
-            new java.util.WeakHashMap<View, Dimmed>();
+            new ViewMap<>();
 
     /**
      * Put back what the mod turned down, and only that.
@@ -1104,9 +1106,9 @@ public final class Dim {
         }
     }
 
-    private static final java.util.Map<View,Returning> returns=new java.util.WeakHashMap<>();
+    private static final java.util.Map<View,Returning> returns=new ViewMap<>();
     /** Views whose brightness is to go back once they are on the screen again: what they were left at, and what they go back to. */
-    private static final java.util.Map<View,float[]> deferred=new java.util.WeakHashMap<>();
+    private static final java.util.Map<View,float[]> deferred=new ViewMap<>();
 
     private static void settleDeferred(){
         if(deferred.isEmpty())return;

@@ -22,6 +22,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
     }
 
     public static void start(Application application) {
+        Oilify.prepare(application);
         try {
             application.registerActivityLifecycleCallbacks(new Watch());
         } catch (Throwable error) {
@@ -32,6 +33,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
     @Override
     public void onActivityResumed(Activity activity) {
         here = new java.lang.ref.WeakReference<Activity>(activity);
+        MemoryGuard.foreground(true);
         try {
             Rate.apply(activity);
         } catch (Throwable ignored) {
@@ -44,10 +46,6 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             Tester.mark(activity);
         } catch (Throwable ignored) {
         }
-        MemoryGuard.foreground(true);
-        RadonStyle.attach(activity);
-        if(Privacy.on(Privacy.STATS))Privacy.analytics(true);
-        TextAnim.resumed(activity);
         Lag.frames(activity);
         // what follows dresses TikTok's own screens, and Lite's are not those
         if (!Version.LITE) {
@@ -56,29 +54,42 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             QuickPanel.attach(activity);
             Stickers.watch(activity);
             Md3.attach(activity);
+            Calm.attach(activity);
+            InkTok.attach(activity);
             CommentStyle.attach(activity);
             ChatFolders.attach(activity);
             InboxClean.attach(activity);
             ChatM3.attach(activity);
             ViewEditor.attach(activity);
             Ghost.resumed(activity);
+            TextAnim.resumed(activity);
             MotionBlur.attach(activity);
             SponsorBlock.attach(activity);
         }
+        Screamer.attach(activity);
+        FakeLag.resumed(activity);
+        MaterialSlop.resumed(activity);
+        Coins.resumed();
+        Oilify.resumed(activity);
+        InkWeather.resumed(activity);
     }
 
     @Override
     public void onActivityPaused(Activity activity) {
+        InkWeather.paused();
+        Coins.paused();
+        FakeLag.paused(activity);
+        MaterialSlop.paused(activity);
         if (!Version.LITE) Ghost.paused(activity);
         if (here.get() == activity) {
-            MemoryGuard.foreground(false);
             here = new java.lang.ref.WeakReference<Activity>(null);
+            MemoryGuard.foreground(false);
         }
     }
 
-    @Override public void onActivityCreated(Activity activity, Bundle state) { LiteLogin.created(activity); LeakWatch.created(activity); }
+    @Override public void onActivityCreated(Activity activity, Bundle state) { Oilify.created(activity); LiteLogin.created(activity); LeakWatch.created(activity); }
     @Override public void onActivityStarted(Activity activity) {}
     @Override public void onActivityStopped(Activity activity) { }
     @Override public void onActivitySaveInstanceState(Activity activity, Bundle out) {}
-    @Override public void onActivityDestroyed(Activity activity) { TextAnim.destroyed(activity); LeakWatch.destroyed(activity); }
+    @Override public void onActivityDestroyed(Activity activity) { Grave.bury(activity); Oilify.destroyed(activity); FakeLag.paused(activity); TextAnim.destroyed(activity); Plugins.destroyed(activity); if (!Version.LITE) ChatFolders.destroyed(activity); LeakWatch.destroyed(activity); }
 }

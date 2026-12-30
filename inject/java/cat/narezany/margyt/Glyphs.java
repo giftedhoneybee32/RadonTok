@@ -1,58 +1,73 @@
 package cat.narezany.margyt;
 
-import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.SharedPreferences;
-import android.graphics.Canvas;
-import android.graphics.ColorFilter;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.PathMeasure;
-import android.graphics.PixelFormat;
-import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Parcel;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 
-import java.lang.ref.WeakReference;
-import java.util.WeakHashMap;
+import java.util.Arrays;
+import java.util.Map;
 
-final class Glyphs extends Drawable {
+final class Glyphs {
+    private Glyphs() {}
 
     static final String KEY = "glyphs", MUSIC = "glyphs_music";
-    private static final int CAMERA = 0, SLASH = 1, RING = 2, LINE = 6, DOT = 7, MANY = 8;
-    private static final float WIDE = 300f, TALL = 640f;
+    static final int MANY = 8, BRIGHT = 4095;
+    private static final String SERVICE = "com.nothing.thirdparty", FACE = "com.nothing.thirdparty.IGlyphService";
+    private static final int FRAME = 1, OPEN = 2, CLOSE = 3, REGISTER = 5, REGISTER_MATRIX = 6, MATRIX = 9, CLOSE_MATRIX = 10;
+    private static final long STEP = 33L, REST = 20000L;
 
-    private static Boolean on, music;
-    private static long touchedAt, flashedAt;
-    private static final WeakHashMap<View, Boolean> HEARTS = new WeakHashMap<>();
-    private static final Glyphs ONE = new Glyphs();
+    static final class Phone {
+        final String device;
+        final int size, side;
+        final int[][] zones;
+        final int[] bar;
 
-    private final Path[] shapes = new Path[MANY];
-    private final PathMeasure measure = new PathMeasure();
-    private final Path piece = new Path();
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float[] lit = new float[MANY], heard = new float[MANY];
-    private final Ink.Spring fill = new Ink.Spring(0f, 70f, 16f), seen = new Ink.Spring(0f, 120f, 20f), sound = new Ink.Spring(0f, 60f, 14f);
-    private WeakReference<ViewGroup> stage = new WeakReference<>(null);
-    private float flash = -1f, clock;
-    private boolean loading;
-    private int madeFor;
-
-    private static volatile float[] bands = new float[MANY];
-    private static volatile long bandsAt;
-    private static final float[] peaks = new float[MANY];
-
-    private final Ink.Loop loop = new Ink.Loop() {
-        @Override boolean step(float dt) { return Glyphs.this.step(dt); }
-    };
-
-    private Glyphs() {
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setColor(0xFFFFFFFF);
+        Phone(String device, int size, int side, int[][] zones, int[] bar) {
+            this.device = device;
+            this.size = size;
+            this.side = side;
+            this.zones = zones;
+            this.bar = bar;
+        }
     }
+
+    static int[] run(int from, int to) {
+        int[] out = new int[to - from + 1];
+        for (int i = 0; i < out.length; i++) out[i] = from + i;
+        return out;
+    }
+
+    static Phone phone(String maker, String model) {
+        if (maker == null || model == null || !maker.equalsIgnoreCase("nothing")) return null;
+        if (model.equals("A063")) return new Phone("A063", 15, 0, new int[][] {{0}, {1}, {2}, {3}, {4}, {5}, {6}, run(7, 14)}, run(7, 14));
+        if (model.equals("A065") || model.equals("AIN065"))
+            return new Phone(model, 33, 0, new int[][] {{0}, {1}, {2}, run(3, 10), run(11, 18), {19, 20}, {21, 22, 23}, {24}, run(25, 32)}, run(3, 18));
+        if (model.equals("A142") || model.equals("A142P")) return new Phone(model, 26, 0, new int[][] {run(0, 7), run(8, 15), run(16, 23), {24}, {25}}, run(0, 23));
+        if (model.equals("A069P")) return new Phone("A069P", 169, 13, null, null);
+        if (model.equals("A069")) return new Phone("A069", 6, 0, new int[][] {{0}, {1}, {2}, {3}, {4}, {5}}, run(0, 5));
+        if (model.contains("A059")) return new Phone("A059", 36, 0, new int[][] {run(0, 6), run(7, 13), run(14, 19), run(20, 25), run(26, 30), run(31, 35)}, run(0, 19));
+        if (model.contains("A024")) return new Phone("A024", 625, 25, null, null);
+        if (model.contains("A009P")) return new Phone("A009P", 4, 0, new int[][] {{0}, {1}, {2}, {3}}, run(0, 3));
+        return null;
+    }
+
+    private static final Phone HERE = phone(Build.MANUFACTURER, Build.MODEL);
+    private static Boolean on, music;
+    private static volatile boolean refused;
+
+    static boolean here() { return HERE != null && !Version.LITE; }
+
+    static boolean refused() { return refused; }
 
     private static SharedPreferences prefs() {
         Context context = Margy.context();
@@ -60,7 +75,11 @@ final class Glyphs extends Drawable {
     }
 
     static boolean on() {
-        return false;
+        if (!here()) return false;
+        if (on != null) return on;
+        SharedPreferences p = prefs();
+        if (p == null) return false;
+        return on = p.getBoolean(KEY, false);
     }
 
     static void set(boolean value) {
@@ -68,7 +87,8 @@ final class Glyphs extends Drawable {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(KEY, value).apply();
         BeatHaptics.update();
-        if (!value) ONE.leave();
+        if (!here()) return;
+        if (value) flash(); else hand().post(Glyphs::leave);
     }
 
     static boolean music() {
@@ -86,15 +106,17 @@ final class Glyphs extends Drawable {
         BeatHaptics.update();
     }
 
-    private static float downX, downY, tapX, tapY;
+    private static final Map<View, Boolean> HEARTS = new ViewMap<>();
     private static final int[] AT = new int[2];
+    private static long touchedAt;
+    private static float downX, downY, tapX, tapY;
 
-    static void touched(android.view.MotionEvent event) {
+    static void touched(MotionEvent event) {
         int action = event.getActionMasked();
-        if (action == android.view.MotionEvent.ACTION_DOWN) {
+        if (action == MotionEvent.ACTION_DOWN) {
             downX = event.getRawX();
             downY = event.getRawY();
-        } else if (action == android.view.MotionEvent.ACTION_UP && Math.hypot(event.getRawX() - downX, event.getRawY() - downY) < 36f) {
+        } else if (action == MotionEvent.ACTION_UP && Math.hypot(event.getRawX() - downX, event.getRawY() - downY) < 36f) {
             tapX = downX;
             tapY = downY;
             touchedAt = SystemClock.uptimeMillis();
@@ -114,37 +136,36 @@ final class Glyphs extends Drawable {
         if (was != null && !was && liked && tapped(icon)) flash();
     }
 
+    private static volatile long flashedAt;
+    private static volatile float flashing = -1f, wanted;
+    private static volatile boolean loading;
+
     static void flash() {
         long now = SystemClock.uptimeMillis();
         if (!on() || now - flashedAt < 700L) return;
         flashedAt = now;
-        if (!ONE.enter()) return;
-        ONE.flash = 0f;
-        ONE.loop.wake();
+        flashing = 0f;
+        wake();
     }
 
     static void progress(int percent) {
-        if (!on() || !ONE.enter()) return;
-        float part = Ink.clamp(percent / 100f, .02f, 1f);
-        if (!ONE.loading) {
-            ONE.fill.x = 0f;
-            ONE.fill.v = 0f;
-        }
-        ONE.loading = true;
-        ONE.fill.to = part;
-        ONE.loop.wake();
+        if (!on()) return;
+        wanted = Math.max(.02f, Math.min(1f, percent / 100f));
+        loading = true;
+        wake();
     }
 
     static void finished(boolean well) {
-        if (!ONE.loading) return;
-        ONE.loading = false;
-        if (well && on()) {
-            ONE.fill.to = 1f;
-            flashedAt = 0L;
-            flash();
-        }
-        ONE.loop.wake();
+        if (!loading) return;
+        loading = false;
+        if (!well) return;
+        flashedAt = 0L;
+        flash();
     }
+
+    private static final float[] peaks = new float[MANY];
+    private static volatile float[] bands = new float[MANY];
+    private static volatile long bandsAt;
 
     static void sound(byte[] fft, int rate) {
         int n = fft.length;
@@ -161,144 +182,227 @@ final class Glyphs extends Drawable {
             }
             float loud = count == 0 ? 0f : sum / count;
             peaks[i] = Math.max(2.5f, Math.max(loud, peaks[i] * .992f));
-            float part = Ink.clamp((loud / peaks[i] - .34f) / .60f, 0f, 1f);
+            float part = Math.max(0f, Math.min(1f, (loud / peaks[i] - .34f) / .60f));
             now[i] = (float) Math.pow(part, 1.5f);
         }
         bands = now;
         bandsAt = SystemClock.uptimeMillis();
-        if (!ONE.waiting) {
-            ONE.waiting = true;
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-                ONE.waiting = false;
-                if (music() && ONE.enter()) ONE.loop.wake();
-            });
-        }
+        wake();
     }
 
-    private volatile boolean waiting;
-
-    private boolean enter() {
-        Activity activity = Watch.here();
-        if (activity == null || activity.isFinishing() || activity.getClass().getName().startsWith("cat.narezany.") || !Motion.enabled(activity)) return false;
-        View root = activity.getWindow().getDecorView();
-        if (!(root instanceof ViewGroup) || !root.isAttachedToWindow()) return false;
-        ViewGroup had = stage.get();
-        if (had == root) return true;
-        if (had != null) had.getOverlay().remove(this);
-        stage = new WeakReference<>((ViewGroup) root);
-        setBounds(0, 0, root.getWidth(), root.getHeight());
-        ((ViewGroup) root).getOverlay().add(this);
-        return true;
-    }
-
-    private void leave() {
-        ViewGroup had = stage.get();
-        if (had != null) had.getOverlay().remove(this);
-        stage = new WeakReference<>(null);
-        flash = -1f;
-        loading = false;
-        seen.x = seen.to = sound.x = sound.to = fill.x = fill.to = 0f;
-    }
-
-    private boolean step(float dt) {
-        ViewGroup root = stage.get();
-        if (root == null || !root.isAttachedToWindow() || !on()) { leave(); return false; }
-        if (root.getWidth() != getBounds().width() || root.getHeight() != getBounds().height()) setBounds(0, 0, root.getWidth(), root.getHeight());
-        clock += dt;
-        if (flash >= 0f) {
-            flash += dt;
-            if (flash > 1.35f) flash = -1f;
-        }
-        boolean fresh = music() && SystemClock.uptimeMillis() - bandsAt < 400L && root.hasWindowFocus() && NavBar.home(root);
-        sound.to = fresh ? 1f : 0f;
-        sound.step(dt);
-        float[] now = bands;
-        for (int i = 0; i < MANY; i++) {
-            float want = fresh ? now[i] : 0f;
-            heard[i] += (want - heard[i]) * Math.min(1f, dt * (want > heard[i] ? 34f : 9f));
-        }
-        seen.to = loading || flash >= 0f && fill.x > .5f && flash < .5f ? 1f : 0f;
-        seen.step(dt);
-        fill.step(dt);
-        for (int i = 0; i < MANY; i++) {
+    static int[] lamps(Phone phone, float flash, float part, float[] heard) {
+        int[] out = new int[phone.size];
+        for (int z = 0; z < phone.zones.length; z++) {
             float burst = 0f;
             if (flash >= 0f) {
-                float up = Ink.clamp(flash / .06f, 0f, 1f), off = flash - (.24f + i * .085f);
-                burst = off <= 0f ? up : (float) Math.exp(-off / .11f);
+                float off = flash - (.24f + z * .085f);
+                burst = off <= 0f ? Math.min(1f, flash / .06f) : (float) Math.exp(-off / .11f);
             }
-            lit[i] = Math.max(burst, heard[i] * .82f * Ink.clamp(sound.x, 0f, 1f));
+            float power = Math.max(burst, heard[z % MANY]);
+            for (int lamp : phone.zones[z]) out[lamp] = Math.max(out[lamp], level(power));
         }
-        invalidateSelf();
-        root.invalidate();
-        if (flash < 0f && !loading && !fresh && seen.x < .01f && sound.x < .01f) { leave(); return false; }
-        return true;
-    }
-
-    private void make(int w, int h) {
-        int key = w * 31 + h;
-        if (madeFor == key && shapes[0] != null) return;
-        madeFor = key;
-        for (int i = 0; i < MANY; i++) shapes[i] = new Path();
-        shapes[CAMERA].moveTo(56f, 118f);
-        shapes[CAMERA].lineTo(56f, 74f);
-        shapes[CAMERA].arcTo(56f, 44f, 116f, 104f, 180f, 180f, false);
-        shapes[CAMERA].lineTo(116f, 112f);
-        shapes[SLASH].moveTo(196f, 116f);
-        shapes[SLASH].lineTo(240f, 62f);
-        for (int i = 0; i < 4; i++) shapes[RING + i].addArc(58f, 222f, 242f, 406f, -90f + i * 90f + 5f, 76f);
-        shapes[LINE].moveTo(150f, 470f);
-        shapes[LINE].lineTo(150f, 548f);
-        shapes[DOT].moveTo(150f, 574f);
-        shapes[DOT].lineTo(150f, 574.5f);
-        float size = w / WIDE;
-        android.graphics.Matrix fit = new android.graphics.Matrix();
-        fit.setScale(size, size);
-        fit.postTranslate(0f, (h - TALL * size) / 2f);
-        for (Path one : shapes) one.transform(fit);
-    }
-
-    private void light(Canvas canvas, Path path, float power, float wide) {
-        if (power < .02f) return;
-        float[] spread = {4.4f, 2.9f, 1.8f}, soft = {.045f, .085f, .15f};
-        for (int i = 0; i < spread.length; i++) {
-            paint.setStrokeWidth(wide * spread[i]);
-            paint.setAlpha(Math.round(255f * soft[i] * power));
-            canvas.drawPath(path, paint);
+        if (part > 0f) for (int i = 0; i < phone.bar.length; i++) {
+            float filled = Math.max(0f, Math.min(1f, part * phone.bar.length - i));
+            out[phone.bar[i]] = Math.max(out[phone.bar[i]], level(filled));
         }
-        paint.setStrokeWidth(wide);
-        paint.setAlpha(Math.round(255f * Ink.clamp(power, 0f, 1f)));
-        canvas.drawPath(path, paint);
+        return out;
     }
 
-    private void ghost(Canvas canvas, Path path, float power, float wide) {
-        if (power < .02f) return;
-        paint.setStrokeWidth(wide);
-        paint.setAlpha(Math.round(30f * power));
-        canvas.drawPath(path, paint);
+    static int level(float power) { return power < .02f ? 0 : Math.round(BRIGHT * Math.min(1f, power)); }
+
+    static int[] picture(Phone phone, float flash, float part, float[] heard) {
+        int side = phone.side;
+        int[] out = new int[side * side];
+        float half = (side - 1) / 2f;
+        float beat = flash < 0f ? 0f : (float) (1.0 + .22 * Math.sin(Math.min(1f, flash / .5f) * Math.PI * 2)) * Math.min(1f, flash / .12f);
+        float fade = flash < 0f ? 0f : Math.max(0f, Math.min(1f, (1.3f - flash) / .35f));
+        for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
+            float dx = (x - half) / half, dy = (y - half) / half, power = 0f;
+            if (beat > .05f && fade > 0f) {
+                float hx = dx * 1.55f / beat, hy = -dy * 1.55f / beat + .12f, a = hx * hx + hy * hy - 1f;
+                if (a * a * a - hx * hx * hy * hy * hy <= 0f) power = fade;
+            }
+            if (part > 0f) {
+                double far = Math.hypot(dx, dy), turn = (Math.atan2(dx, -dy) / (Math.PI * 2) + 1) % 1;
+                if (far > .78 && far < 1.02) power = Math.max(power, turn <= part ? 1f : .12f);
+            }
+            if (flash < 0f && part <= 0f) {
+                int column = Math.min(MANY - 1, x * MANY / side);
+                float tall = heard[column] * side;
+                if (Math.abs(y - half) <= tall / 2f && tall > .6f) power = Math.max(power, .35f + .65f * heard[column]);
+            }
+            out[y * side + x] = level(power);
+        }
+        return out;
     }
 
-    @Override public void draw(Canvas canvas) {
-        int w = getBounds().width(), h = getBounds().height();
-        if (w == 0 || h == 0) return;
-        make(w, h);
-        float wide = 8.4f * w / WIDE, shown = Ink.clamp(seen.x, 0f, 1f), behind = flash < 0f ? 0f : Ink.clamp((1.2f - flash) / .3f, 0f, 1f);
+    private static HandlerThread thread;
+    private static Handler hand;
+
+    private static synchronized Handler hand() {
+        if (hand == null) {
+            thread = new HandlerThread("margyt-glyphs", android.os.Process.THREAD_PRIORITY_DISPLAY);
+            thread.start();
+            hand = new Handler(thread.getLooper());
+        }
+        return hand;
+    }
+
+    private static volatile boolean going;
+    private static IBinder remote;
+    private static boolean bound, ready, open;
+    private static long beganAt, stepped;
+    private static float filled;
+    private static final float[] heard = new float[MANY];
+    private static int[] last;
+
+    private static final ServiceConnection LINK = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            hand().post(() -> {
+                remote = service;
+                register();
+                wake();
+            });
+        }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
+            hand().post(() -> { remote = null; ready = open = false; });
+        }
+    };
+
+    private static final Runnable LEAVE = Glyphs::leave;
+
+    private static void wake() {
+        if (going) return;
+        going = true;
+        hand().post(Glyphs::step);
+    }
+
+    private static boolean connect() {
+        if (ready) return true;
+        if (bound) return false;
+        Context context = Margy.context();
+        if (context == null || refused) return false;
+        beganAt = SystemClock.uptimeMillis();
+        try {
+            Intent to = new Intent("com.nothing.thirdparty.bind_glyphservice").setComponent(new ComponentName(SERVICE, "com.nothing.thirdparty.GlyphService"));
+            bound = context.bindService(to, LINK, Context.BIND_AUTO_CREATE);
+            if (!bound) { refused = true; Diary.note("glyphs: no service"); }
+        } catch (Throwable error) {
+            refused = true;
+            Diary.note("glyphs: " + error);
+        }
+        return false;
+    }
+
+    private static void register() {
+        try {
+            Parcel said = HERE.side > 0 ? call(REGISTER_MATRIX, HERE.device) : call(REGISTER, "test", HERE.device);
+            ready = said.readInt() != 0;
+            said.recycle();
+            refused = !ready;
+            Diary.note("glyphs: " + HERE.device + (ready ? " ready" : " refused"));
+        } catch (Throwable error) {
+            refused = true;
+            Diary.note("glyphs: " + error);
+        }
+    }
+
+    private static Parcel call(int code, String... words) throws Exception {
+        Parcel in = Parcel.obtain(), out = Parcel.obtain();
+        try {
+            in.writeInterfaceToken(FACE);
+            for (String word : words) in.writeString(word);
+            remote.transact(code, in, out, 0);
+            out.readException();
+            return out;
+        } finally {
+            in.recycle();
+        }
+    }
+
+    private static void show(int[] frame) throws Exception {
+        if (Arrays.equals(frame, last)) return;
+        last = frame;
+        if (HERE.side == 0 && !open) { call(OPEN).recycle(); open = true; }
+        Parcel in = Parcel.obtain(), out = Parcel.obtain();
+        try {
+            in.writeInterfaceToken(FACE);
+            in.writeIntArray(frame);
+            remote.transact(HERE.side > 0 ? MATRIX : FRAME, in, out, 0);
+            out.readException();
+            open = true;
+        } finally {
+            in.recycle();
+            out.recycle();
+        }
+    }
+
+    private static void step() {
+        hand().removeCallbacks(LEAVE);
+        long now = SystemClock.uptimeMillis();
+        float dt = Math.min(.1f, stepped == 0L ? .033f : (now - stepped) / 1000f);
+        stepped = now;
+        if (!on() || Watch.here() == null) { rest(); return; }
+        if (!connect()) {
+            if (refused || now - beganAt > 3000L) { rest(); return; }
+            hand().postDelayed(Glyphs::step, STEP);
+            return;
+        }
+        float flash = flashing;
+        if (flash >= 0f) {
+            flash += dt;
+            flashing = flash > 1.35f ? -1f : flash;
+        }
+        filled += ((loading ? wanted : 0f) - filled) * Math.min(1f, dt * 9f);
+        boolean fresh = music() && now - bandsAt < 400L;
+        float[] loud = bands;
+        boolean busy = flashing >= 0f || loading || fresh;
         for (int i = 0; i < MANY; i++) {
-            boolean ring = i >= RING && i < RING + 4;
-            ghost(canvas, shapes[i], Math.max(behind, ring || i == DOT ? shown : 0f), wide);
-            light(canvas, shapes[i], lit[i], wide);
-            if (shown < .02f) continue;
-            if (ring) {
-                float part = Ink.clamp(fill.x * 4f - (i - RING), 0f, 1f);
-                if (part <= .01f) continue;
-                piece.reset();
-                measure.setPath(shapes[i], false);
-                measure.getSegment(0f, measure.getLength() * part, piece, true);
-                light(canvas, piece, shown, wide);
-            } else if (i == DOT) light(canvas, shapes[i], shown * (.45f + .55f * (float) Math.pow(Math.sin(clock * 3.2f), 2)), wide);
+            float want = fresh ? loud[i] : 0f;
+            heard[i] += (want - heard[i]) * Math.min(1f, dt * (want > heard[i] ? 34f : 9f));
+            busy |= heard[i] > .02f;
+        }
+        try {
+            float part = loading ? filled : 0f;
+            show(HERE.side > 0 ? picture(HERE, flashing, part, heard) : lamps(HERE, flashing, part, heard));
+        } catch (Throwable error) {
+            Diary.note("glyphs: " + error);
+            ready = open = false;
+            rest();
+            return;
+        }
+        if (busy) hand().postDelayed(Glyphs::step, STEP); else rest();
+    }
+
+    private static void rest() {
+        going = false;
+        stepped = 0L;
+        flashing = -1f;
+        Arrays.fill(heard, 0f);
+        dark();
+        hand().removeCallbacks(LEAVE);
+        hand().postDelayed(LEAVE, REST);
+    }
+
+    private static void dark() {
+        last = null;
+        if (!open || remote == null) return;
+        open = false;
+        try {
+            call(HERE.side > 0 ? CLOSE_MATRIX : CLOSE).recycle();
+        } catch (Throwable error) {
+            Diary.detail("glyphs: " + error);
         }
     }
 
-    @Override public void setAlpha(int alpha) { }
-    @Override public void setColorFilter(ColorFilter filter) { }
-    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    private static void leave() {
+        if (going) return;
+        dark();
+        if (bound) {
+            try { Margy.context().unbindService(LINK); } catch (Throwable ignored) { }
+        }
+        bound = ready = false;
+        remote = null;
+    }
 }

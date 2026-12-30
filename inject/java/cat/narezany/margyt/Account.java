@@ -35,17 +35,6 @@ public final class Account {
 
     private static volatile String id;
     private static volatile String activeId;
-    private static volatile IAccountUserService liveService;
-    static boolean self(String uid) {
-        if (uid == null || uid.isEmpty() || "0".equals(uid)) return false;
-        IAccountUserService service = liveService;
-        if (service == null) return false;
-        try {
-            User current = service.getCurUser();
-            if(current==null || !current.getUid().equals(service.getCurUserId()))return false;
-            return uid.equals(current.getUid()) || (!numeric(uid) && uid.equals(current.getUniqueId()));
-        } catch (Throwable ignored) { return false; }
-    }
     static String activeId(){return activeId;}
     public static String liveId(){return activeId;}
     private static volatile String secId;
@@ -62,7 +51,6 @@ public final class Account {
 
     public static String getCurUserId(IAccountUserService service) {
         if (service == null) return null;
-        liveService = service;
         String answer = service.getCurUserId();
         // Observing identity must never turn a successful native read into a login failure.
         try {
@@ -92,7 +80,6 @@ public final class Account {
     /** Read the profile TikTok already knows for the signed-in account. */
     public static User getCurUser(IAccountUserService service) {
         if (service == null) return null;
-        liveService = service;
         User user = service.getCurUser();
         try {
             if (user == null) {activeId=null;lookedUid=null;AccountAppearance.select(null);return null;}
@@ -107,6 +94,7 @@ public final class Account {
             activeId=numeric(uid) ? uid : null;
             remember(KEY_ID, uid);
             rememberProfile(user);
+            BioProof.recover();
             if (uid != null && (!uid.equals(currentUserUid)
                     || now - currentUserCapturedAt >= 120000L)) {
                 currentUserUid = uid;

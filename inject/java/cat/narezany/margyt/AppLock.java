@@ -39,8 +39,12 @@ import java.util.WeakHashMap;
 /**
  * The phone's own lock (fingerprint, face, or its PIN) in front of TikTok, or in front of the chats only.
  *
- * The app locks when the last activity stops. Chat-only protection allows a short absence.
- * A pending system credential request owns its result until it returns or its activity dies.
+ * Unlocked once, TikTok stays open for the visit: it locks again when the screen goes off or TikTok has been away
+ * more than {@link #GRACE} (long enough to pick a photo in another app and come back). Until then a screen that is
+ * locked is covered by an opaque window of the mod's own, over everything TikTok shows, sheets included.
+ *
+ * It never keeps anyone out of their own app: on a phone without a screen lock, or an Android that cannot ask
+ * (below 9), or when asking fails, it opens.
  */
 public final class AppLock {
     private AppLock() {}
@@ -190,9 +194,9 @@ public final class AppLock {
         dialog.show();
     }
 
-    /** Android 6+ with a screen lock set: without one there is nothing to ask for. */
+    /** Android 9+ with a screen lock set: without one there is nothing to ask for. */
     static boolean possible(Context context) {
-        if (Build.VERSION.SDK_INT < 23 || context == null) return false;
+        if (Build.VERSION.SDK_INT < 28 || context == null) return false;
         try {
             KeyguardManager keyguard = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
             return keyguard != null && keyguard.isDeviceSecure();
@@ -202,7 +206,8 @@ public final class AppLock {
     /** Turns one of the two locks on or off; false (and a word why) when it cannot be turned on. */
     static boolean set(Context context, String key, boolean value) {
         if (value && !usesPin() && !possible(context)) {
-            Screen.say(Local.of("Поставь блокировку экрана в телефоне или выбери вход по коду"));
+            Screen.say(Build.VERSION.SDK_INT < 28 ? Local.of("Нужен Android 9 или новее")
+                    : Local.of("Поставь блокировку экрана в телефоне или выбери вход по коду"));
             return false;
         }
         if (APP.equals(key)) app = value; else chats = value;
@@ -235,17 +240,11 @@ public final class AppLock {
 
     private static final Runnable away = () -> { if (!Visits.visible()) lock(); };
 
+    /** TikTok left the screen: it locks once it has been away long enough. */
     static void left() {
+        leftAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(away);
-        leftAt = 0;
-        if (credentialRequest != 0) return;
-        if (app()) {
-            if (open) lock();
-            else if (asking != 0) stopAsking();
-        } else if (chats()) {
-            leftAt = SystemClock.elapsedRealtime();
-            main.postDelayed(away, GRACE);
-        }
+        if (app() || chats()) main.postDelayed(away, GRACE);
     }
 
     /** TikTok is back. (A frozen process misses the timer: the time away is counted here as well.) */
@@ -261,10 +260,7 @@ public final class AppLock {
         stopAsking();
         // what is on screen is covered now, so it is not what shows when the screen comes back on
         Activity shown = last.get();
-        if (app() && shown != null && !shown.isFinishing() && !shown.isDestroyed()) {
-            starting(shown);
-            if (top.get() == shown) cover(shown, WHOLE, null);
-        }
+        if (app() && shown != null && !shown.isFinishing()) cover(shown, WHOLE, null);
     }
 
     /** Something to do once TikTok is unlocked (now, when it is not locked). */
@@ -273,47 +269,17 @@ public final class AppLock {
         else waiting.add(action);
     }
 
-    // Cover the first frame, including the hand-off from the splash activity.
-    private static final Map<Activity, TextView> guards = new WeakHashMap<>();
-
-    static void starting(Activity activity) {
-        if (!app() || open || activity.isFinishing() || activity.isDestroyed()) return;
-        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-        TextView guard = guards.get(activity);
-        if (guard == null) {
-            guard = new TextView(activity);
-            guard.setText("RadonTok\n" + Local.of("Разблокировать"));
-            guard.setTextColor(0xFFF1F5F9);
-            guard.setTextSize(20);
-            guard.setGravity(Gravity.CENTER);
-            guard.setBackgroundColor(0xFF0F172A);
-            guard.setElevation(1000f);
-            guard.setFocusable(true);
-            guard.setOnClickListener(v -> { if (top.get() == activity) resumed(activity); });
-            guards.put(activity, guard);
-            decor.addView(guard, new ViewGroup.LayoutParams(-1, -1));
-        }
-        guard.bringToFront();
-        guard.requestFocus();
-    }
-
-    private static void removeGuard(Activity activity) {
-        TextView guard = guards.remove(activity);
-        if (guard != null && guard.getParent() instanceof ViewGroup)
-            ((ViewGroup) guard.getParent()).removeView(guard);
-    }
-
     static void resumed(Activity activity) {
         top = new WeakReference<>(activity);
         last = top;
         retries = 0;
         boolean whole = app();
         // no picture of a locked TikTok in the recent apps
-        Privacy.apply(activity);
+        if (Build.VERSION.SDK_INT >= 33) try { activity.setRecentsScreenshotEnabled(!whole); } catch (Throwable ignored) {}
         if (open || !whole) return;
-        starting(activity);
         cover(activity, WHOLE, null);
-        askSoon(activity);
+        // the splash hands over to the main screen in a moment: the question waits for that one
+        if (!activity.getClass().getName().endsWith(".SplashActivity")) askSoon(activity);
     }
 
     static Activity lastResumed() {
@@ -325,8 +291,6 @@ public final class AppLock {
     }
 
     static void destroyed(Activity activity) {
-        if (askingFor.get() == activity) stopAsking();
-        removeGuard(activity);
         Cover cover = covers.remove(activity);
         if (cover != null) cover.dismiss();
     }
@@ -336,10 +300,9 @@ public final class AppLock {
     /** BaseChatRootFragment.onResume: a conversation is on screen. */
     public static void chat(Object fragment) {
         try {
+            if (open || !chats()) return;
             Activity activity = activityOf(fragment);
-            if(activity==null)return;
-            Privacy.enter(fragment,activity);
-            if(open||!chats())return;
+            if (activity == null) return;
             cover(activity, MESSAGES, fragment);
             askSoon(activity);
         } catch (Throwable error) { Diary.note("lock chat: " + error); }
@@ -348,6 +311,7 @@ public final class AppLock {
     /** InboxFragmentV2.onResume: every tab resumes with the main screen, so only an inbox actually showing counts. */
     public static void inbox(final Object fragment) {
         try {
+            if (open || !chats()) return;
             final Object view = NativeRead.get(fragment, "getView");
             if (!(view instanceof View)) return;
             if (showing((View) view)) { inboxShown(fragment); return; }
@@ -358,14 +322,12 @@ public final class AppLock {
     /** InboxFragmentV2.onHiddenChanged: the inbox tab was picked (false) or left (true). */
     public static void inboxHidden(Object fragment, boolean hidden) {
         if (hidden) gone(fragment);
-        else inbox(fragment);
+        else try { if (!open && chats()) inboxShown(fragment); } catch (Throwable error) { Diary.note("lock inbox: " + error); }
     }
 
     /** The chat or the inbox paused (closed, another tab, TikTok away): its cover goes with it, and comes back on resume. */
     public static void gone(Object fragment) {
         try {
-            Privacy.leave(fragment);
-            if(asking!=0 && askingFor.get()==activityOf(fragment))return;
             for (Map.Entry<Activity, Cover> entry : new ArrayList<>(covers.entrySet()))
                 if (entry.getValue().fragment.get() == fragment) {
                     covers.remove(entry.getKey());
@@ -376,9 +338,7 @@ public final class AppLock {
 
     private static void inboxShown(Object fragment) {
         Activity activity = activityOf(fragment);
-        if(activity==null)return;
-        Privacy.enter(fragment,activity);
-        if(open||!chats())return;
+        if (activity == null) return;
         cover(activity, MESSAGES, fragment);
         askSoon(activity);
     }
@@ -396,130 +356,89 @@ public final class AppLock {
     // ------------------------------------------------- asking
 
     private static void askSoon(final Activity activity) {
-        main.post(() -> ask(activity));
+        main.postDelayed(() -> ask(activity), 250L);
     }
 
     /** The phone's lock asked to forget the code: success clears it instead of only opening. */
     private static boolean forgetting;
 
     private static void ask(final Activity activity) {
-        if (open || activity.isFinishing() || activity.isDestroyed() || top.get() != activity || !covers.containsKey(activity)) return;
+        if (open || activity.isFinishing() || top.get() != activity || !covers.containsKey(activity)) return;
         if (usesPin() && !forgetting) return;
         if (asking != 0) {
             if (askingFor.get() == activity) return;
             // a prompt left over from the screen before (the splash): this one asks instead
             stopAsking();
-            askSoon(activity);
+            main.postDelayed(() -> ask(activity), 300L);
             return;
         }
         if (!possible(activity)) {
             if (forgetting) { forgetting = false; Screen.say(Local.of("На телефоне нет блокировки: код можно сбросить только очисткой данных TikTok")); return; }
-            Screen.say(Local.of("Поставь блокировку экрана в телефоне или выбери вход по коду"));
-            return;
+            Diary.note("lock: no screen lock, opening"); unlock(); return;
         }
         final int id = ++generation;
         asking = id;
         askingFor = new WeakReference<>(activity);
-        if (Build.VERSION.SDK_INT < 28) { credential(activity, id); return; }
+        signal = new CancellationSignal();
+        java.util.concurrent.Executor here = main::post;
+        Cover cover = covers.get(activity);
+        BiometricPrompt.Builder builder = new BiometricPrompt.Builder(activity)
+                .setTitle(cover != null && cover.kind == MESSAGES ? Local.of("Переписки") : "TikTok");
+        if (Build.VERSION.SDK_INT >= 30) {
+            builder.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            builder.setDeviceCredentialAllowed(true);
+        } else {
+            builder.setNegativeButton(Local.of("Отмена"), here, (dialog, which) -> { if (asking == id) { asking = 0; refused(activity); } });
+        }
         try {
-            signal = new CancellationSignal();
-            java.util.concurrent.Executor here = main::post;
-            Cover cover = covers.get(activity);
-            BiometricPrompt.Builder builder = new BiometricPrompt.Builder(activity)
-                    .setTitle(cover != null && cover.kind == MESSAGES ? Local.of("Переписки") : "TikTok");
-            if (Build.VERSION.SDK_INT >= 30) {
-                builder.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
-                        | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-            } else if (Build.VERSION.SDK_INT >= 29) {
-                builder.setDeviceCredentialAllowed(true);
-            } else {
-                builder.setNegativeButton("PIN / ключ", here, (dialog, which) -> credential(activity, id));
-            }
             builder.build().authenticate(signal, here, new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                    if (credentialRequest == 0) verified(id);
+                    if (asking != id) return;
+                    asking = 0;
+                    if (forgetting) {
+                        forgetting = false;
+                        clearPin();
+                        Screen.say(Local.of("Код сброшен: вход снова по блокировке телефона"));
+                    }
+                    unlock(true);
                 }
 
                 @Override public void onAuthenticationError(int code, CharSequence message) {
-                    if (asking != id || credentialRequest != 0) return;
-                    if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
-                            && code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED && code != 13) {
-                        credential(activity, id);
-                        return;
-                    }
+                    if (asking != id) return;
                     asking = 0;
-                    signal = null;
                     if (forgetting) { forgetting = false; return; }
-                    answered(activity, code);
+                    answered(activity, code, message);
                 }
             });
-        } catch (RuntimeException error) {
-            credential(activity, id);
+        } catch (Throwable error) {
+            // never a TikTok nobody can open
+            asking = 0;
+            if (forgetting) { forgetting = false; Diary.note("lock forget: " + error); return; }
+            Diary.note("lock ask: " + error);
+            unlock();
         }
     }
 
-    private static int credentialRequest;
-
-    private static void verified(int id) {
-        if (id == 0 || asking != id) return;
-        Activity owner = askingFor.get();
-        if (owner == null || owner.isFinishing() || owner.isDestroyed()
-                || (credentialRequest != id && top.get() != owner)) {
-            stopAsking();
-            return;
-        }
-        boolean resetPin = forgetting;
-        stopAsking();
-        if (resetPin) {
-            clearPin();
-            Screen.say(Local.of("Код сброшен: вход снова по блокировке телефона"));
-        }
-        unlock(true);
-    }
-
-    private static void credential(Activity activity, int id) {
-        if (asking != id || askingFor.get() != activity || credentialRequest != 0) return;
-        if (activity.isFinishing() || activity.isDestroyed() || top.get() != activity) {
-            stopAsking();
-            return;
-        }
-        credentialRequest = id;
-        try {
-            KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
-            Intent intent = km.createConfirmDeviceCredentialIntent("RadonTok", null);
-            if (intent == null) throw new IllegalStateException();
-            android.app.FragmentManager fm = activity.getFragmentManager();
-            Credential fragment = (Credential) fm.findFragmentByTag("radon-keyguard");
-            if (fragment == null) {
-                fragment = new Credential();
-                fm.beginTransaction().add(fragment, "radon-keyguard").commit();
-                fm.executePendingTransactions();
-            }
-            fragment.startActivityForResult(intent, id & 0xFFFF);
-        } catch (RuntimeException error) {
-            stopAsking();
-            Screen.say("Не удалось открыть блокировку телефона");
-        }
-    }
-
-    public static final class Credential extends android.app.Fragment {
-        @Override public void onActivityResult(int request, int result, Intent data) {
-            Activity activity = getActivity();
-            if (activity == null || askingFor.get() != activity || asking == 0
-                    || credentialRequest != asking || request != (asking & 0xFFFF)) return;
-            if (result == Activity.RESULT_OK) verified(asking);
-            else {
-                stopAsking();
-                refused(activity);
-            }
-        }
-    }
-
-    private static void answered(Activity activity, int code) {
+    private static void answered(Activity activity, int code, CharSequence message) {
         switch (code) {
             case BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED:
             case 13: // BIOMETRIC_ERROR_NEGATIVE_BUTTON (Android 9 has it under no name)
                 refused(activity);
+                return;
+            case BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE:
+            case BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT:
+            case BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS:
+            case 14: // BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL
+            case 15: // BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED
+                // nothing on this phone can answer: the lock opens rather than keep the person out
+                Diary.note("lock: cannot ask (" + code + "), opening");
+                unlock();
+                return;
+            case BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT:
+            case BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT:
+                if (message != null) Screen.say(message.toString());
                 return;
             case BiometricPrompt.BIOMETRIC_ERROR_CANCELED:
                 // Android took it away (the screen changed under it): asked again when a covered screen is on top
@@ -542,9 +461,6 @@ public final class AppLock {
 
     private static void stopAsking() {
         CancellationSignal s = signal;
-        credentialRequest = 0;
-        forgetting = false;
-        askingFor = new WeakReference<>(null);
         asking = 0;
         signal = null;
         if (s != null) try { s.cancel(); } catch (Throwable ignored) {}
@@ -555,14 +471,8 @@ public final class AppLock {
     /** Opens everything; byFinger when the fingerprint (or the phone's own lock) did it. */
     private static void unlock(boolean byFinger) {
         open = true;
-        for (Activity activity : new ArrayList<>(guards.keySet())) removeGuard(activity);
-        if (!covers.isEmpty()) {
-            try { UiSound.unlocked(); } catch (RuntimeException ignored) {}
-        }
-        for (Cover cover : new ArrayList<>(covers.values())) {
-            if (cover.activity == top.get()) cover.leave(byFinger);
-            else cover.dismiss();
-        }
+        if (!covers.isEmpty()) UiSound.unlocked();
+        for (Cover cover : new ArrayList<>(covers.values())) cover.leave(byFinger);
         covers.clear();
         quiet(false);
         still(false);
@@ -589,8 +499,6 @@ public final class AppLock {
         } catch (Throwable error) {
             covers.remove(activity);
             Diary.note("lock cover: " + error);
-            if (kind == WHOLE) starting(activity);
-            else refused(activity);
         }
     }
 
@@ -663,7 +571,7 @@ public final class AppLock {
 
             if (usesPin()) {
                 // the code: four dots and the keypad stand where the lock and its button would
-                pad = new PinPad(activity, skin, "", this::entered);
+                pad = new PinPad(activity, skin, Design.margy() ? Local.of("Кто там?") : "", this::entered);
                 column.addView(pad, new LinearLayout.LayoutParams(-2, -2));
                 if (possible(activity)) {
                     TextView forgot = new TextView(activity);
@@ -688,6 +596,7 @@ public final class AppLock {
                 title.setTextColor(skin.text);
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
                 title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                if (Design.margy()) Ink.head(title, 32);
                 title.setGravity(Gravity.CENTER);
                 LinearLayout.LayoutParams titleAt = new LinearLayout.LayoutParams(-2, -2);
                 titleAt.topMargin = Math.round(16 * density);
@@ -695,13 +604,13 @@ public final class AppLock {
 
                 TextView unlock = new TextView(activity);
                 unlock.setText(Local.of("Разблокировать"));
-                unlock.setTextColor(0xFFFFFFFF);
+                unlock.setTextColor(Design.margy() ? Ink.onRim() : 0xFFFFFFFF);
                 unlock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
                 unlock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 unlock.setGravity(Gravity.CENTER);
                 unlock.setPadding(Math.round(24 * density), Math.round(12 * density), Math.round(24 * density), Math.round(12 * density));
                 GradientDrawable pill = new GradientDrawable();
-                pill.setColor(Accent.colour());
+                pill.setColor(Design.margy() ? Ink.rim() : Accent.colour());
                 pill.setCornerRadius(27 * density);
                 unlock.setBackground(pill);
                 unlock.setOnClickListener(v -> { retries = 0; ask(activity); });
@@ -722,7 +631,7 @@ public final class AppLock {
             column.addView(back, backAt);
 
             root = new FrameLayout(activity);
-            root.setBackgroundColor(skin.page | 0xFF000000);
+            root.setBackgroundColor(Design.margy() ? Ink.BLACK : skin.page | 0xFF000000);
             // every touch stays on the cover
             root.setClickable(true);
             root.addView(column, new FrameLayout.LayoutParams(-1, -1));
@@ -734,7 +643,7 @@ public final class AppLock {
             int brandSize = Math.round(18 * density);
             brand.addView(brandLock, new LinearLayout.LayoutParams(brandSize, brandSize));
             TextView name = new TextView(activity);
-            name.setText(Text.APP_NAME);
+            name.setText(Version.LITE ? "MargyT Lite" : "MargyT");
             name.setTextColor(Accent.colour());
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             name.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -755,14 +664,12 @@ public final class AppLock {
             });
             if (Build.VERSION.SDK_INT >= 33) {
                 // predictive back, for a TikTok that opted in to it: the key above never arrives then
-                try {
-                    dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> refused(activity));
-                } catch (RuntimeException ignored) {}
+                dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> refused(activity));
             }
             Window window = dialog.getWindow();
             if (window != null) {
-                window.setBackgroundDrawable(new ColorDrawable(skin.page | 0xFF000000));
+                window.setBackgroundDrawable(new ColorDrawable(Design.margy() ? Ink.BLACK : skin.page | 0xFF000000));
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 window.setWindowAnimations(0);
                 window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -789,9 +696,7 @@ public final class AppLock {
             if (SystemClock.elapsedRealtime() < pausedUntil) return false;
             if (pinMatches(pin)) {
                 wrongTries = 0;
-                main.post(() -> {
-                    if (covers.get(activity) == this && top.get() == activity) unlock();
-                });
+                main.postDelayed(AppLock::unlock, 240L);
                 return true;
             }
             if (++wrongTries >= TRIES) {

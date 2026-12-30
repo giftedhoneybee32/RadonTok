@@ -33,7 +33,7 @@ public final class Corners {
 
     public static boolean isEnabled() {
         // 2.2.2: always on, and no longer a switch: nobody wants it off
-        return !Version.LITE;
+        return !Version.LITE && !Design.plain();
     }
 
     public static void setEnabled(boolean enabled) {

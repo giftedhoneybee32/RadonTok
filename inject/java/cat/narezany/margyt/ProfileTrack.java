@@ -52,7 +52,8 @@ final class ProfileTrack {
         }
         Tune tune = tunes.get(known.music);
         if (tune == null) fetchTune(block, uid, ink, known.music);
-        String key = uid + "|" + known.music + "|" + known.name + "|" + ink + "|" + (tune != null);
+        final boolean slab = InkSlab.live(block);
+        String key = uid + "|" + known.music + "|" + known.name + "|" + ink + "|" + (tune != null) + (slab ? "|drop" : "");
         if (had != null && key.equals(had.getTag(TAG))) {
             if (block.indexOfChild(had) != block.getChildCount() - 1) {
                 block.removeView(had);
@@ -61,7 +62,7 @@ final class ProfileTrack {
             return;
         }
         if (had != null) block.removeView(had);
-        View pill = pill(block.getContext(), uid, known, tune, ink);
+        View pill = slab ? drop(block.getContext(), uid, known, tune) : pill(block.getContext(), uid, known, tune, ink);
         pill.setTag(TAG, key);
         LinearLayout.LayoutParams where = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         where.gravity = Gravity.CENTER_HORIZONTAL;
@@ -101,6 +102,12 @@ final class ProfileTrack {
                 asking.remove("m" + music);
             }
         });
+    }
+
+    private static View drop(final Context context, final String uid, final Held known, final Tune tune) {
+        String name = known.name != null && !known.name.isEmpty() ? known.name : tune == null ? null : tune.title;
+        return new InkPlayer(context, tune, name == null || name.isEmpty() ? Local.of("Трек") : name,
+                tune != null && uid.equals(Account.id()) ? view -> settings(view, known, tune) : null);
     }
 
     private static View pill(final Context context, final String uid, final Held known, final Tune tune, final int ink) {
@@ -207,7 +214,10 @@ final class ProfileTrack {
                 if (ok) {
                     panel.close();
                     Screen.say(Local.of("Название сохранено"));
-                } else Screen.say(Mine.PROVE.equals(said)?"Изменение трека недоступно":said);
+                } else if (Mine.PROVE.equals(said)) {
+                    panel.close();
+                    prove(activity, () -> put(known.music, name, (again, why) -> Screen.say(again ? Local.of("Название сохранено") : Mine.PROVE.equals(why) ? Local.of("Не получилось подтвердить аккаунт") : why)));
+                } else Screen.say(said);
             });
         });
         panel.keepOpen(Local.of("Убрать из профиля"), () -> {
@@ -217,7 +227,10 @@ final class ProfileTrack {
                 if (ok) {
                     panel.close();
                     Screen.say(Local.of("Трек убран из профиля"));
-                } else Screen.say(Mine.PROVE.equals(said)?"Изменение трека недоступно":said);
+                } else if (Mine.PROVE.equals(said)) {
+                    panel.close();
+                    prove(activity, () -> put(null, null, (again, why) -> Screen.say(again ? Local.of("Трек убран из профиля") : Mine.PROVE.equals(why) ? Local.of("Не получилось подтвердить аккаунт") : why)));
+                } else Screen.say(said);
             });
         });
         panel.quiet(Text.CANCEL, null);
@@ -237,7 +250,7 @@ final class ProfileTrack {
         }
         Net.away("profile track put", () -> {
             boolean ok = false;
-            String said = Local.of("Повторите попытку позже");
+            String said = Local.of("Не получилось, попробуй позже");
             try {
                 JSONObject body = new JSONObject().put("uid", uid).put("token", token);
                 if (music != null) body.put("music", music).put("name", name == null ? "" : name);
@@ -263,7 +276,11 @@ final class ProfileTrack {
     static void add(final Activity activity, final Tune tune) {
         if (tune == null || !Tune.TIKTOK.equals(tune.source)) return;
         tunes.put(tune.id, tune);
-        send(activity, tune, false);
+        if (Proof.proved()) {
+            send(activity, tune, true);
+            return;
+        }
+        prove(activity, () -> send(activity, tune, false));
     }
 
     private static void send(final Activity activity, final Tune tune, final boolean again) {
@@ -272,8 +289,31 @@ final class ProfileTrack {
                 Screen.say(Local.of("Трек теперь в твоём профиле"));
                 return;
             }
-            Screen.say(Mine.PROVE.equals(said) ? "Публикация трека недоступна" : said);
+            if (Mine.PROVE.equals(said) && again) {
+                prove(activity, () -> send(activity, tune, false));
+                return;
+            }
+            Screen.say(Mine.PROVE.equals(said) ? Local.of("Не получилось подтвердить аккаунт") : said);
         });
     }
 
+    static void prove(final Activity activity, final Runnable then) {
+        if (!CommentProof.available()) {
+            Screen.say(Local.of("Подтверди аккаунт в настройках MargyT, раздел «Профиль»"));
+            return;
+        }
+        final android.app.Dialog wait = Popup.shown(activity, Local.of("Подтверждаю аккаунт, это займёт до минуты"));
+        CommentProof.start((proved, said) -> {
+            try {
+                if (wait != null && wait.isShowing()) wait.dismiss();
+            } catch (Throwable ignored) {
+            }
+            if (proved) {
+                Mine.ask(null);
+                then.run();
+            } else {
+                Screen.say(Local.of("Не получилось подтвердить аккаунт автоматически. Подтверди его в настройках MargyT, раздел «Профиль»"));
+            }
+        });
+    }
 }

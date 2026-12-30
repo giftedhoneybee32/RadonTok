@@ -20,9 +20,6 @@ public final class Backup {
     private static final int MOST_BYTES = 512 * 1024;
     private static final String[] SAFE = {
             Design.KEY,CommentStyle.KEY,
-            RadonStyle.BAR, RadonStyle.ROUND, RadonStyle.BLUR, RadonStyle.ICONS, RadonStyle.COMPACT,
-            RadonStyle.LIVE, RadonStyle.HEADER, RadonStyle.FONT, RadonStyle.SPEED, "rt_radius",
-            "rt_left", "rt_right", "rt_rate", "rt_keep_speed", "rt_opacity", InkVolume.KEY,
             Accent.KEY,"theme_plexus","theme_plexus_intensity",
             LikeColors.KEY,
             Margy.KEY_ENABLED, Margy.KEY_COUNTRY,
@@ -47,8 +44,9 @@ public final class Backup {
             Comments.KEY_COPY,
             Flags.KEY_VOICE, Flags.KEY_BANNER, Flags.KEY_SPEED_LOCK,
             Flags.KEY_COMMENT_REPOST, Flags.KEY_SELF_REPOST, Flags.KEY_NEW_PROFILE, AvatarShape.KEY, AvatarShape.SPIN_KEY,
+            Screamer.KEY, Screamer.KEY_SOUND,
             Streaks.KEY_ON, Streaks.KEY_MODE, Streaks.KEY_TEXT,
-            cat.narezany.margyt.holiday.HolidayManager.KEY, Updater.KEY_REMIND
+            Updater.KEY_REMIND
     };
 
     static String[] settingKeys(){return SAFE.clone();}
@@ -120,23 +118,9 @@ public final class Backup {
             for (String key : SAFE) {
                 if (!settings.has(key) || settings.isNull(key)) continue;
                 Object value = settings.get(key);
-                if (key.equals("rt_left") || key.equals("rt_right") || key.equals("rt_rate")) {
-                    if (!(value instanceof Number) || !PlayerTools.validSpeed(((Number)value).floatValue()))
-                        return new Review(null, "invalid speed: " + key);
-                    clean.putFloat(key, ((Number)value).floatValue());
-                    continue;
-                }
-                if (key.startsWith("rt_") || key.equals(InkVolume.KEY)) {
-                    int max = key.equals(RadonStyle.SPEED) ? 3 : key.equals(RadonStyle.ROUND) ? 32
-                            : key.equals("rt_opacity") ? 90 : key.equals("rt_radius") || key.equals(RadonStyle.BAR)
-                            || key.equals(RadonStyle.HEADER) ? 100 : -1;
-                    if (max < 0 ? !(value instanceof Boolean)
-                            : !(value instanceof Integer) || (Integer) value < 0 || (Integer) value > max)
-                        return new Review(null, "invalid setting: " + key);
-                }
                 if (key.equals(Design.KEY) && (!(value instanceof String) || !Design.valid((String)value)))
                     return new Review(null,"invalid interface style");
-                if(key.equals(cat.narezany.margyt.holiday.HolidayManager.KEY)||key.startsWith("rail_")||key.startsWith("notify_")||key.equals("repost_btn")||key.equals("message_times")||key.equals(Feed.KEY_STORIES)||key.equals(Feed.KEY_SUGGESTIONS)) {
+                if(key.startsWith("rail_")||key.startsWith("notify_")||key.equals("repost_btn")||key.equals("message_times")||key.equals(Feed.KEY_STORIES)||key.equals(Feed.KEY_SUGGESTIONS)) {
                     if(!(value instanceof Boolean))return new Review(null,"invalid boolean: "+key);
                 }
                 if(key.equals("streak_send_minute")) {
@@ -186,7 +170,7 @@ public final class Backup {
                 else if (value instanceof Float) edit.putFloat(key, ((Float) value).floatValue());
                 else if (value instanceof String) edit.putString(key, (String) value);
             }
-            global.apply();appearance.apply();AppearanceColors.reload();Design.reload(); RadonStyle.reset();
+            global.apply();appearance.apply();AppearanceColors.reload();Design.reload();
             FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
             FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
             Themes.forget();
@@ -204,7 +188,6 @@ public final class Backup {
         if (context == null) return;
         String[] keys;
         if (group == 1) keys = new String[] {
-                cat.narezany.margyt.holiday.HolidayManager.KEY,
                 Design.KEY,CommentStyle.KEY,
                 Accent.KEY,"theme_plexus","theme_plexus_intensity", LikeColors.KEY, Themes.KEY_ON, Themes.KEY_MATERIAL,
                 Themes.KEY_TEXT, Themes.KEY_BACKGROUND, Themes.KEY_STRENGTH,
@@ -236,7 +219,7 @@ public final class Backup {
         for (String key : keys) (AccountAppearance.appearanceKey(key)?appearance:edit).remove(key);
         appearance.apply();AppearanceColors.reload();
         edit.apply();
-        Design.reload(); RadonStyle.reset();
+        Design.reload();
         FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
         FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
         Themes.forget();

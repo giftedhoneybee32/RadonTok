@@ -90,6 +90,7 @@ final class LikeCake {
             known = painted.get(icon);
         }
         if (known != null) return known;
+        if (icon != null && icon.isSelected()) return true;
         Object digged = NativeRead.get(post, "isUserDigged");
         if (digged instanceof Boolean) return (Boolean) digged;
         return NativeRead.number(NativeRead.get(post, "getUserDigg")) == 1;

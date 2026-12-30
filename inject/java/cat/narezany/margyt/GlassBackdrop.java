@@ -13,7 +13,7 @@ import java.util.WeakHashMap;
 
 /** Shared event-driven backdrop. Never changes live view visibility or polls a paused player. */
 final class GlassBackdrop {
-    private static final WeakHashMap<View,Session> WINDOWS=new WeakHashMap<>();
+    private static final java.util.Map<View,Session> WINDOWS=new ViewMap<>();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final int SCENE=0x4d674c38;
     static boolean capturing;

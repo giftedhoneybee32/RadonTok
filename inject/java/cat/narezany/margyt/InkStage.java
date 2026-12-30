@@ -38,23 +38,30 @@ final class InkStage {
             stage.setBackground(made);
             shutter = new WeakReference<>(made);
             InkTok.open(stage, 2);
+            Shot.look(stage.getContext());
         }
         View root = reel.getRootView();
         darken(stage);
-        View done = root.findViewById(InkTok.id(reel, "d5b")), undo = root.findViewById(InkTok.id(reel, "m9i"));
-        disc(done, "check", Ink.rim(), 0xFFFFFFFF);
-        disc(undo, "backspace", Ink.nightHush(), Ink.nightMilk());
-        View clock = root.findViewById(InkTok.id(reel, "tv_progress"));
+        disc(root.findViewById(InkTok.id(reel, "d5b")), "check", Ink.rim(), Ink.onRim());
+        disc(root.findViewById(InkTok.id(reel, "m9i")), "backspace", 0, Ink.nightMilk());
+        View clock = root.findViewById(InkTok.id(reel, "tv_progress")), close = root.findViewById(InkTok.id(reel, "lab"));
         if (clock instanceof TextView) {
-            InkTok.head(clock, 25f);
-            ((TextView) clock).setShadowLayer(7f * InkTok.d(reel), 0f, 1f * InkTok.d(reel), 0xB0000000);
+            InkTok.head(clock, 19f);
+            ((TextView) clock).setTextColor(Ink.nightMilk());
         }
-        View old = root.findViewById(InkTok.id(reel, "e9g")), shot = root.findViewById(InkTok.id(reel, "u_c"));
-        if (old != null && shot != null && old.getAlpha() != 0f) old.setAlpha(0f);
-        if (clock != null && shot != null && clock.getHeight() > 0 && clock.getParent() == shot.getParent()) {
-            float d = InkTok.d(reel), want = shot.getTop() + shot.getHeight() / 2f + 72f * d - clock.getTop();
-            if (Math.abs(clock.getTranslationY() - want) > 1f) clock.setTranslationY(want);
+        if (close != null) InkTok.pill(close, Ink.BLACK, 22f);
+        View tabs = root.findViewById(InkTok.id(reel, "ctu"));
+        if (tabs != null) titles(tabs, 0);
+    }
+
+    private static void titles(View view, int depth) {
+        if (view instanceof TextView) {
+            TextView words = (TextView) view;
+            if (words.isAllCaps()) words.setAllCaps(false);
+            InkTok.head(words, 19f);
+            return;
         }
+        if (view instanceof ViewGroup && depth < 7) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) titles(((ViewGroup) view).getChildAt(i), depth + 1);
     }
 
     private static void darken(View stage) {
@@ -71,7 +78,7 @@ final class InkStage {
         for (View over = up; over != null; over = InkTok.parent(over)) blacken(over);
     }
 
-    private static final java.util.WeakHashMap<View, android.graphics.drawable.Drawable> BEFORE = new java.util.WeakHashMap<>();
+    private static final java.util.Map<View, android.graphics.drawable.Drawable> BEFORE = new ViewMap<>();
 
     private static void blacken(View view) {
         android.graphics.drawable.Drawable back = view.getBackground();
@@ -99,29 +106,20 @@ final class InkStage {
 
     private static final class Disc extends InkTok.Shape {
         private final android.graphics.drawable.Drawable mark;
-        private final boolean halo;
 
         Disc(View host, String glyph, int fill, int ink) {
             super(host, fill);
             mark = Ink.glyph(host.getContext(), glyph, ink);
-            halo = "check".equals(glyph);
         }
 
-        @Override public int getIntrinsicWidth() { return Math.round(44f * d); }
-        @Override public int getIntrinsicHeight() { return Math.round(44f * d); }
+        @Override public int getIntrinsicWidth() { return Math.round(42f * d); }
+        @Override public int getIntrinsicHeight() { return Math.round(42f * d); }
 
         @Override public void draw(Canvas canvas) {
             Rect b = getBounds();
             float r = Math.min(b.width(), b.height()) / 2f;
-            if (halo) {
-                int was = paint.getColor();
-                paint.setColor(0xB3000000);
-                canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), r, paint);
-                paint.setColor(was);
-                r *= .84f;
-            }
-            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), r, paint);
-            int half = Math.round(r * .56f), x = Math.round(b.exactCenterX()), y = Math.round(b.exactCenterY());
+            if (paint.getColor() >>> 24 != 0) canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), r, paint);
+            int half = Math.round(r * .58f), x = Math.round(b.exactCenterX()), y = Math.round(b.exactCenterY());
             mark.setBounds(x - half, y - half, x + half, y + half);
             mark.draw(canvas);
         }
@@ -133,7 +131,7 @@ final class InkStage {
         if (!(view instanceof ViewGroup)) return;
         strip = new WeakReference<>((ViewGroup) view);
         View mark = view.findViewById(InkTok.id(view, "xmu"));
-        if (mark != null && !InkCard.marked(mark)) mark.setBackground(InkCard.mark(mark, Ink.nightHush(), 4f));
+        if (mark != null && mark.getBackground() != null) mark.setBackground(null);
     }
 
     private static void lit(ViewGroup group, int depth) {
@@ -142,6 +140,8 @@ final class InkStage {
             View child = group.getChildAt(i);
             if (child instanceof TextView) {
                 if (NavBar.bright(((TextView) child).getCurrentTextColor()) < .35f) ((TextView) child).setTextColor(0xFFFFFFFF);
+                float d = InkTok.d(child);
+                if (((TextView) child).getShadowRadius() == 0f) ((TextView) child).setShadowLayer(5f * d, 0f, d, 0xB0000000);
             } else if (child instanceof ViewGroup) lit((ViewGroup) child, depth + 1);
         }
     }
@@ -161,39 +161,59 @@ final class InkStage {
         if (view instanceof ViewGroup && depth < 4) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) tint(((ViewGroup) view).getChildAt(i), depth + 1);
     }
 
+    static void link(Path out, float x0, float y0, float half0, float x1, float y1, float half1, float waist) {
+        float dx = x1 - x0, dy = y1 - y0, far = (float) Math.hypot(dx, dy);
+        if (far < 1f || waist <= 0f) return;
+        float ux = dx / far, uy = dy / far, nx = -uy, ny = ux, mx = (x0 + x1) / 2f, my = (y0 + y1) / 2f, bend = far * .3f;
+        out.moveTo(x0 + nx * half0, y0 + ny * half0);
+        out.cubicTo(x0 + nx * waist + ux * bend * .4f, y0 + ny * waist + uy * bend * .4f, mx + nx * waist - ux * bend * .5f, my + ny * waist - uy * bend * .5f, mx + nx * waist, my + ny * waist);
+        out.cubicTo(mx + nx * waist + ux * bend * .5f, my + ny * waist + uy * bend * .5f, x1 + nx * waist - ux * bend * .4f, y1 + ny * waist - uy * bend * .4f, x1 + nx * half1, y1 + ny * half1);
+        out.lineTo(x1 - nx * half1, y1 - ny * half1);
+        out.cubicTo(x1 - nx * waist - ux * bend * .4f, y1 - ny * waist - uy * bend * .4f, mx - nx * waist + ux * bend * .5f, my - ny * waist + uy * bend * .5f, mx - nx * waist, my - ny * waist);
+        out.cubicTo(mx - nx * waist - ux * bend * .5f, my - ny * waist - uy * bend * .5f, x0 - nx * waist + ux * bend * .4f, y0 - ny * waist + uy * bend * .4f, x0 - nx * half0, y0 - ny * half0);
+        out.close();
+    }
+
     private static final class Shutter extends InkTok.Shape {
+        private static final float RING = 46f, WIDE = 50f, AWAY = 94f, DROP = 24f, LIFT = 74f;
+
         private final WeakReference<View> reel;
         private final int[] at = new int[2], spot = new int[2];
-        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Ink.Spring part = new Ink.Spring(0f, 60f, 15f);
-        private final InkTide tide;
-        private final Ink.Spring low = new Ink.Spring(0f, 105f, 17f), form = new Ink.Spring(1f, 130f, 19f);
+        private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ink.Spring part = new Ink.Spring(0f, 60f, 15f), roll = new Ink.Spring(0f, 190f, 20f), out = new Ink.Spring(0f, 150f, 15f), swell = new Ink.Spring(0f, 150f, 18f);
         private final Ink.Loop loop = new Ink.Loop() {
             @Override boolean step(float dt) {
                 part.step(dt);
-                low.step(dt);
-                form.step(dt);
+                roll.step(dt);
+                out.step(dt);
+                swell.step(dt);
                 invalidateSelf();
                 View view = host.get();
-                return view != null && view.isAttachedToWindow() && (!part.still(.001f) || !low.still(.002f) || !form.still(.002f));
+                return view != null && view.isAttachedToWindow() && (!part.still(.001f) || !roll.still(.002f) || !out.still(.002f) || !swell.still(.002f));
             }
         };
+        private final android.view.TouchDelegate[] reach = new android.view.TouchDelegate[1];
+        private WeakReference<View> preview = new WeakReference<>(null), reaching = new WeakReference<>(null);
         private String said = "";
-        private boolean rolling;
-        private float rowAt = Float.NaN;
+        private float cx, cy, pillX, pillY, pillHalf, floorY = Float.NaN, lineX = Float.NaN, lineY, seen;
+        private boolean shown, pill;
 
         Shutter(View host, View reel) {
             super(host, Ink.BLACK);
             this.reel = new WeakReference<>(reel);
-            tide = new InkTide(host, .5f, false, this);
             rim.setStyle(Paint.Style.STROKE);
             rim.setStrokeCap(Paint.Cap.ROUND);
-            rim.setStrokeWidth(6f * d);
-            tide.arrive();
+            rim.setStrokeWidth(5f * d);
         }
 
-        private int seen = Integer.MIN_VALUE;
-        private boolean titled;
+        private View find(View stage, String name) { return stage.getRootView().findViewById(InkTok.id(stage, name)); }
+
+        private static boolean here(View view) { return view != null && view.isShown() && view.getWidth() > 0; }
+
+        private float middle(View view, int axis) {
+            view.getLocationInWindow(spot);
+            return spot[axis] - at[axis] + (axis == 0 ? view.getWidth() : view.getHeight()) / 2f;
+        }
 
         void check() {
             View stage = host.get(), hold = reel.get();
@@ -201,50 +221,160 @@ final class InkStage {
                 if (!BEFORE.isEmpty()) lighten();
                 return;
             }
+            View shot = hold.findViewById(InkTok.id(stage, "u_c")), old = hold.findViewById(InkTok.id(stage, "e9g"));
+            boolean was = shown;
+            shown = shot != null && here(shot);
+            if (!shown) { if (was) invalidateSelf(); return; }
+            if (old != null && old.getAlpha() != 0f) old.setAlpha(0f);
+            if (shot.getAlpha() != 0f) shot.setAlpha(0f);
             read(stage, hold);
-            View shot = hold.findViewById(InkTok.id(stage, "u_c")), names = stage.getRootView().findViewById(InkTok.id(stage, "xmx"));
-            if (shot == null) return;
-            shot.getLocationInWindow(spot);
-            boolean named = names != null && names.isShown() && names.getAlpha() > .05f;
-            View done = hold.getRootView().findViewById(InkTok.id(stage, "d5b")), clock = hold.findViewById(InkTok.id(stage, "tv_progress"));
-            View undo = hold.getRootView().findViewById(InkTok.id(stage, "m9i"));
-            boolean now = !named && clock != null && clock.isShown() && (undo == null || !undo.isShown());
-            float want = named ? 1f : 0f;
-            if (form.to != want) {
-                form.to = want;
-                loop.wake();
+            stage.getLocationInWindow(at);
+            cx = middle(shot, 0);
+            cy = middle(shot, 1);
+            View names = find(stage, "xmx"), mark = find(stage, "xmu"), undo = find(stage, "m9i"), done = find(stage, "d5b"), clock = hold.findViewById(InkTok.id(stage, "tv_progress"));
+            boolean named = here(names) && names.getAlpha() > .05f, timed = !named && here(clock), paused = here(undo) || here(done), rolling = timed && !paused;
+            pill = named || timed;
+            if (named) {
+                float up = -7f * d;
+                if (names.getTranslationY() != up) names.setTranslationY(up);
+                boolean marked = here(mark);
+                pillX = marked ? middle(mark, 0) : cx;
+                pillY = marked ? middle(mark, 1) : cy - LIFT * d;
+                pillHalf = marked ? mark.getWidth() / 2f + d : 31f * d;
+            } else if (timed) {
+                pillX = cx;
+                pillY = cy - LIFT * d;
+                pillHalf = Math.max(40f * d, clock.getWidth() / 2f + 16f * d);
+                float want = clock.getTranslationY() + pillY - middle(clock, 1);
+                if (Math.abs(clock.getTranslationY() - want) > 1f) clock.setTranslationY(want);
             }
-            if (now != rolling) {
-                rolling = now;
-                low.to = now ? 1f : 0f;
-                if (!Motion.enabled(stage.getContext())) low.snap();
-                loop.wake();
+            aim(roll, rolling ? 1f : 0f, stage);
+            aim(out, paused ? 1f : 0f, stage);
+            aim(swell, timed || paused ? 1f : 0f, stage);
+            side(stage, undo, -1f);
+            side(stage, done, 1f);
+            View prop = find(stage, "hhv");
+            if (prop != null) {
+                float shift = -14f * d * Ink.clamp(out.x, 0f, 1f);
+                if (Math.abs(prop.getTranslationX() - shift) > .5f) prop.setTranslationX(shift);
             }
-            if (spot[1] == seen && named == titled) return;
-            seen = spot[1];
-            titled = named;
-            invalidateSelf();
+            delegate(undo, paused && here(undo));
+            floor(stage);
+            line(stage);
+            zoom(stage, named);
+            float sum = cx + cy * 3f + (pill ? pillX * 5f + pillY * 7f + pillHalf * 11f : 0f) + (Float.isNaN(lineX) ? 0f : lineX * 13f + lineY) + (Float.isNaN(floorY) ? 0f : floorY);
+            if (sum != seen || !was) {
+                seen = sum;
+                invalidateSelf();
+            }
         }
 
-        private float limit(View stage) {
-            View strip = stage.getRootView().findViewById(InkTok.id(stage, "xmx"));
-            String chosen = strip == null ? null : chosen(strip, 0);
-            if (chosen == null) return 60f;
-            StringBuilder digits = new StringBuilder();
-            for (int i = 0; i < chosen.length(); i++) if (Character.isDigit(chosen.charAt(i))) digits.append(chosen.charAt(i));
-            if (digits.length() == 0) return 60f;
-            float many = Float.parseFloat(digits.toString());
-            return many <= 10f ? many * 60f : many;
+        private void aim(Ink.Spring spring, float to, View stage) {
+            if (spring.to == to) return;
+            spring.to = to;
+            if (!Motion.enabled(stage.getContext())) spring.snap();
+            loop.wake();
         }
 
-        private static String chosen(View view, int depth) {
-            if (view instanceof TextView) return view.isSelected() ? ((TextView) view).getText().toString() : null;
-            if (!(view instanceof ViewGroup) || depth > 8) return null;
+        private void side(View stage, View view, float way) {
+            if (!here(view)) return;
+            float o = Ink.clamp(out.x, 0f, 1.15f), x = cx + way * AWAY * d * o;
+            float toX = view.getTranslationX() + x - middle(view, 0), toY = view.getTranslationY() + cy - middle(view, 1), shade = Ink.clamp(o * 1.6f - .6f, 0f, 1f);
+            if (Math.abs(view.getTranslationX() - toX) > .5f) {
+                view.setTranslationX(toX);
+                InkTok.open(view, 5);
+            }
+            if (Math.abs(view.getTranslationY() - toY) > .5f) view.setTranslationY(toY);
+            if (Math.abs(view.getAlpha() - shade) > .01f) view.setAlpha(shade);
+        }
+
+        private void delegate(View undo, boolean on) {
+            View had = reaching.get();
+            if (!on) {
+                if (had != null && had.getTouchDelegate() == reach[0]) had.setTouchDelegate(null);
+                reaching = new WeakReference<>(null);
+                return;
+            }
+            if (had != null) return;
+            View stage = host.get(), wide = InkTok.parent(undo);
+            while (wide != null && stage != null && wide.getWidth() < stage.getWidth() * .9f) wide = InkTok.parent(wide);
+            if (wide == null || out.x < .9f) return;
+            wide.getLocationInWindow(spot);
+            float x = cx + at[0] - spot[0] - AWAY * d, y = cy + at[1] - spot[1], r = 28f * d;
+            reach[0] = new android.view.TouchDelegate(new Rect(Math.round(x - r), Math.round(y - r), Math.round(x + r), Math.round(y + r)), undo);
+            wide.setTouchDelegate(reach[0]);
+            reaching = new WeakReference<>(wide);
+        }
+
+        private WeakReference<InkZoom> lens = new WeakReference<>(null);
+        private long zoomed;
+
+        private void zoom(View stage, boolean named) {
+            long time = android.os.SystemClock.uptimeMillis();
+            if (time - zoomed < 90L) return;
+            zoomed = time;
+            float now = Shot.now();
+            InkZoom one = lens.get();
+            if (one == null || one.getParent() != stage) {
+                if (now <= 0f || !named || !(stage instanceof android.widget.FrameLayout)) return;
+                one = new InkZoom(stage.getContext());
+                ((ViewGroup) stage).addView(one, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.LEFT));
+                lens = new WeakReference<>(one);
+            }
+            float x = cx - InkZoom.WIDE * d / 2f, y = cy - LIFT * d - 50f * d - InkZoom.TALL * d / 2f;
+            if (Math.abs(one.getTranslationX() - x) > .5f) one.setTranslationX(x);
+            if (Math.abs(one.getTranslationY() - y) > .5f) one.setTranslationY(y);
+            one.tell(now, named);
+        }
+
+        private void floor(View stage) {
+            View film = preview.get();
+            if (film == null || !film.isAttachedToWindow()) {
+                film = film(stage.getRootView(), 0);
+                if (film == null) return;
+                preview = new WeakReference<>(film);
+            }
+            film.getLocationInWindow(spot);
+            float now = spot[1] - at[1] + film.getHeight();
+            floorY = now > cy + 40f * d ? now : Float.NaN;
+        }
+
+        private static View film(View view, int depth) {
+            if (view instanceof android.view.SurfaceView || view instanceof android.view.TextureView) return view.getWidth() > 0 && view.getHeight() > view.getWidth() ? view : null;
+            if (!(view instanceof ViewGroup) || depth > 12) return null;
             for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
-                String found = chosen(((ViewGroup) view).getChildAt(i), depth + 1);
+                View found = film(((ViewGroup) view).getChildAt(i), depth + 1);
                 if (found != null) return found;
             }
             return null;
+        }
+
+        private void line(View stage) {
+            View tabs = find(stage, "ctu"), chosen = here(tabs) ? selected(tabs, 0) : null;
+            if (chosen == null) { lineX = Float.NaN; return; }
+            lineX = middle(chosen, 0);
+            lineY = middle(chosen, 1) + 17f * d;
+        }
+
+        private static View selected(View view, int depth) {
+            if (view instanceof TextView) return view.isSelected() ? view : null;
+            if (!(view instanceof ViewGroup) || depth > 8) return null;
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                View found = selected(((ViewGroup) view).getChildAt(i), depth + 1);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private float limit(View stage) {
+            View strip = find(stage, "xmx"), chosen = strip == null ? null : selected(strip, 0);
+            if (!(chosen instanceof TextView)) return 60f;
+            StringBuilder digits = new StringBuilder();
+            CharSequence words = ((TextView) chosen).getText();
+            for (int i = 0; i < words.length(); i++) if (Character.isDigit(words.charAt(i))) digits.append(words.charAt(i));
+            if (digits.length() == 0 || digits.length() > 4) return 60f;
+            float many = Float.parseFloat(digits.toString());
+            return many <= 10f ? many * 60f : many;
         }
 
         private void read(View stage, View hold) {
@@ -261,41 +391,51 @@ final class InkStage {
         }
 
         @Override public void draw(Canvas canvas) {
-            View stage = host.get(), hold = reel.get();
             Rect b = getBounds();
-            if (stage == null || hold == null || b.isEmpty()) return;
-            View shot = hold.findViewById(InkTok.id(stage, "u_c"));
-            if (shot == null || shot.getWidth() == 0 || !hold.isShown()) return;
-            stage.getLocationInWindow(at);
-            shot.getLocationInWindow(spot);
-            float cx = spot[0] - at[0] + shot.getWidth() / 2f, cy = spot[1] - at[1] + shot.getHeight() / 2f, r = 47f * d, w = b.width();
-            View names = stage.getRootView().findViewById(InkTok.id(stage, "xmx"));
-            boolean named = names != null && names.isShown() && names.getAlpha() > .05f;
-            float row = cy - r - 36f * d;
-            if (named) {
-                names.getLocationInWindow(spot);
-                row = rowAt = spot[1] - at[1] + 9f * d;
-            } else if (!Float.isNaN(rowAt)) row = rowAt;
-            float away = Ink.clamp(low.x, 0f, 1.1f) * (b.height() + 60f * d - (cy - r - 40f * d));
-            float f = Ink.clamp(form.x, 0f, 1f), peak = Ink.mix(cy - r - 30f * d, row - 26f * d, f) - tide.out() + away, side = Ink.mix(cy - 18f * d, row + 3f * d, f) + away;
-            tide.edge = peak;
-            float lean = Ink.mix(cx, tide.at() * w, .35f), wide = Ink.mix(.06f, .02f, f), arm = Ink.mix(.33f, .36f, f), dip = Ink.mix(3f, 9f, f) * d;
-            if (low.x < .985f) {
-                path.reset();
-                path.moveTo(0f, side);
-                path.cubicTo(w * wide, side - dip, lean - w * arm, peak, lean, peak);
-                path.cubicTo(lean + w * arm, peak, w - w * wide, side - dip, w, side);
-                path.lineTo(w, b.height() + 90f * d + away);
-                path.lineTo(0f, b.height() + 90f * d + away);
-                path.close();
-                canvas.drawPath(path, paint);
+            if (b.isEmpty()) return;
+            if (!Float.isNaN(floorY) && floorY < b.height()) canvas.drawRect(0f, floorY, b.width(), b.height() + 90f * d, paint);
+            if (!Float.isNaN(lineX)) {
+                core.setColor(Ink.rim());
+                canvas.drawRoundRect(lineX - 26f * d, lineY - 2f * d, lineX + 26f * d, lineY + 2f * d, 2f * d, 2f * d, core);
             }
-            rim.setColor(low.x > .5f ? 0x66FFFFFF : Ink.nightWire());
-            canvas.drawCircle(cx, cy, r, rim);
-            if (part.x > .003f) {
-                rim.setColor(Ink.rim());
-                canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -90f, 360f * Ink.clamp(part.x, 0f, 1f), false, rim);
+            if (!shown) return;
+            float grown = Ink.clamp(swell.x, 0f, 1.1f), r = Ink.mix(RING, WIDE, grown) * d, tall = 17f * d;
+            path.rewind();
+            path.setFillType(Path.FillType.WINDING);
+            path.addCircle(cx, cy, r, Path.Direction.CW);
+            canvas.drawPath(path, paint);
+            if (pill) {
+                canvas.drawRoundRect(pillX - pillHalf, pillY - tall, pillX + pillHalf, pillY + tall, tall, tall, paint);
+                float off = Math.abs(pillX - cx), waist = 7f * d * Ink.clamp(1.25f - off / (16f * d), 0f, 1f), between = (pillX + cx) / 2f;
+                if (waist > d) {
+                    path.rewind();
+                    link(path, between, pillY + tall - 3f * d, 13f * d, between, cy - r + 5f * d, 16f * d, waist);
+                    canvas.drawPath(path, paint);
+                }
             }
+            float o = Ink.clamp(out.x, 0f, 1.15f);
+            if (o > .02f) for (int way = -1; way <= 1; way += 2) {
+                float x = cx + way * AWAY * d * o, small = DROP * d * Ink.clamp(.55f + o * .45f, 0f, 1f);
+                canvas.drawCircle(x, cy, small, paint);
+                if (Math.abs(x - cx) > r * .8f) {
+                    path.rewind();
+                    link(path, cx + way * (r - 5f * d), cy, 20f * d, x - way * (small - 4f * d), cy, 13f * d, Ink.mix(16f, 5.500f, Ink.clamp(o, 0f, 1f)) * d);
+                    canvas.drawPath(path, paint);
+                }
+            }
+            if (grown > .02f) {
+                float ring = r - 8f * d;
+                rim.setColor(Ink.nightWire());
+                rim.setAlpha(Math.round(255f * Ink.clamp(grown, 0f, 1f)));
+                canvas.drawCircle(cx, cy, ring, rim);
+                if (part.x > .003f) {
+                    rim.setColor(Ink.rim());
+                    canvas.drawArc(cx - ring, cy - ring, cx + ring, cy + ring, -90f, 360f * Ink.clamp(part.x, 0f, 1f), false, rim);
+                }
+            }
+            float q = Ink.clamp(roll.x, 0f, 1.1f), half = Ink.mix(Ink.mix(31f, 29f, grown), 17f, q) * d, corner = Ink.mix(half, 11f * d, Ink.clamp(q, 0f, 1f));
+            core.setColor(Ink.rim());
+            canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, corner, corner, core);
         }
     }
 

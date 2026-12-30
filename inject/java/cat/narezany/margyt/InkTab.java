@@ -20,7 +20,7 @@ import java.util.ArrayList;
 final class InkTab extends Drawable {
 
     private static final int WORN = 0x7e0c0825, PICKED = 0x7e0c0826;
-    private static final ArrayList<WeakReference<ViewGroup>> ROWS = new ArrayList<>();
+    private static final Herd<ViewGroup> ROWS = new Herd<>();
 
     private final WeakReference<ViewGroup> owner;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -68,7 +68,7 @@ final class InkTab extends Drawable {
         row.setBackground(made);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        ROWS.add(new WeakReference<>(row));
+        ROWS.add(row, row);
         made.look();
     }
 
@@ -81,9 +81,10 @@ final class InkTab extends Drawable {
     }
 
     static void frame() {
-        for (int i = ROWS.size() - 1; i >= 0; i--) {
-            ViewGroup one = ROWS.get(i).get();
-            if (one == null) { ROWS.remove(i); continue; }
+        java.util.ArrayList<ViewGroup> here = ROWS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            ViewGroup one = here.get(i);
+            if (one == null) continue;
             if (one.isAttachedToWindow() && one.isShown() && one.getTag(WORN) instanceof InkTab) ((InkTab) one.getTag(WORN)).look();
         }
     }

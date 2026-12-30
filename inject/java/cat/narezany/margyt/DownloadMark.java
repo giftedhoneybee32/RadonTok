@@ -14,6 +14,7 @@ final class DownloadMark extends android.widget.LinearLayout {
     private int percent=-1;
     private float displayed=1,amplitude,cycle,startProgress=1,startAmplitude,startCycle;
     private long lastFrame;
+    private int inset;
     private boolean initialised;
     private boolean completing;
     private float shapeWidth=-1,shapeHeight=-1,shapePhase=-1,shapeCx=-1,shapeCy=-1;
@@ -27,6 +28,8 @@ final class DownloadMark extends android.widget.LinearLayout {
         text.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         setContentDescription(Local.of("Загрузка завершена"));setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);morph(0);
     }
+    int inset(){return inset;}
+    void inset(int value){if(inset!=value){inset=value;invalidate();}}
     int initialHeight(){return Math.round(startHeight);}
     void morph(float value){phase=Math.max(0,Math.min(1,value));if(label!=null)label.setAlpha(Math.max(0,1-phase/0.28f));invalidate();}
     @Override protected void onDraw(android.graphics.Canvas canvas){
@@ -43,7 +46,7 @@ final class DownloadMark extends android.widget.LinearLayout {
         contour.close();}
         paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(DownloadMorph.colour(0xFF24262B,Accent.colour(),t));canvas.drawPath(contour,paint);
         if(!completing && meter==null)return;
-        float left=-(width/2-16*density),right=-left;
+        float left=-(width/2-16*density),right=-left-inset*Math.max(0,1-t/0.2f);
         float base=lineY,p=startProgress,amp=startAmplitude,clock=startCycle;
         boolean moving=Motion.enabled(getContext());
         if(!completing){

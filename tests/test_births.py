@@ -35,6 +35,25 @@ class Births(unittest.TestCase):
         self.assertNotIn("LinearLayout;-><init>", text)
         self.assertIn("InkFront;->row(Landroid/content/Context;)Landroid/widget/LinearLayout;\n\n    move-result-object v4", text)
 
+    def test_every_way_out_of_a_screen_factory_shows_the_screen_to_the_mod(self):
+        counts, text = self.patched("LX/03tY;", "public static final LIZIZ(Landroid/content/Context;ILandroid/view/ViewGroup;Z)Landroid/view/View;",
+            "    .registers 19\n    return-object v3\n    :cond_1\n    return-object v0\n")
+        self.assertEqual({"screen factory": 1}, counts)
+        self.assertEqual(["v3", "v0"], re.findall(r"invoke-static/range \{(v\d) \.\. v\d\}, Lcat/narezany/margyt/Births;->handed", text))
+        self.assertLess(text.index("handed"), text.index("return-object v3"))
+
+    def test_a_synchronized_factory_counts_too(self):
+        counts, _text = self.patched("LX/01JZ;", "public final declared-synchronized LJII(Landroid/content/Context;ILandroid/view/ViewGroup;)Landroid/view/View;",
+            "    .registers 14\n    return-object v0\n")
+        self.assertEqual({"screen factory": 1}, counts)
+
+    def test_generated_layouts_and_their_stub_are_shown(self):
+        for owner, name in (("LX/01SA;", "public static LIZ(LX/01S9;Landroid/content/Context;Landroid/view/ViewGroup;Z)Landroid/view/View;"),
+                            ("LX/01SD;", "public final LIZIZ(Z)Landroid/view/View;")):
+            counts, text = self.patched(owner, name, "    .registers 12\n    return-object v2\n")
+            self.assertEqual({"screen factory": 1}, counts)
+            self.assertIn("Births;->handed", text)
+
     def test_every_hook_has_its_method_in_the_mod(self):
         home = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "inject", "java")
         for _owner, _method, _label, _find, put in dexpatch.BIRTHS:

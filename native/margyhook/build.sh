@@ -13,6 +13,7 @@ for pair in arm64-v8a:arm64:tc-arm64.cmake armeabi-v7a:arm:tc-arm.cmake; do
     cmake -S "$HERE" -B "$DEPS/hook-$abi" -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" \
         -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$abi \
         -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_CXX_MODULE_STD=OFF \
         -DDEPS="$DEPS" -DSH_ARCH=$arch -DLSP_OUT="$DEPS/out/$abi" >/dev/null
     cmake --build "$DEPS/hook-$abi" >/dev/null
     mkdir -p "$OUT/$abi"

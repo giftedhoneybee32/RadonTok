@@ -47,6 +47,7 @@ final class MusicPage extends FrameLayout {
     private final TuneParts.Button miniPlay;
     private final TextView miniTitle, miniLine;
     private final View miniProgress;
+    private final boolean drops;
     private int screen = HOME;
     private String source = Tune.TIKTOK;
     private List<Tune> results;
@@ -104,6 +105,13 @@ final class MusicPage extends FrameLayout {
         headingAt.leftMargin = dp(20);
         top.addView(heading, headingAt);
         column.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+        drops = Design.margy();
+        if (drops) {
+            Ink.head(heading, 35f);
+            column.setClipChildren(false);
+            column.setClipToPadding(false);
+            InkTok.wear(top, surface);
+        }
 
         searchPill = new LinearLayout(activity);
         searchPill.setGravity(Gravity.CENTER_VERTICAL);
@@ -112,7 +120,7 @@ final class MusicPage extends FrameLayout {
         pillGround.setCornerRadius(dp(28));
         searchPill.setBackground(pillGround);
         ImageView glass = new ImageView(activity);
-        glass.setImageDrawable(SettingsGlyph.make("search", soft));
+        glass.setImageDrawable(SettingsGlyph.make("search", drops ? primary : soft));
         searchPill.addView(glass, lp(24, 24, 18, 0, 12, 0));
         field = new EditText(activity);
         field.setBackground(null);
@@ -149,7 +157,7 @@ final class MusicPage extends FrameLayout {
         LinearLayout.LayoutParams fieldAt = new LinearLayout.LayoutParams(0, dp(56), 1f);
         fieldAt.rightMargin = dp(16);
         searchPill.addView(field, fieldAt);
-        column.addView(searchPill, lp(-1, 56, 16, 4, 16, 12));
+        column.addView(searchPill, drops ? lp(-1, 54, 10, 27, 10, 8) : lp(-1, 56, 16, 4, 16, 12));
 
         sources = new LinearLayout(activity);
         sources.setPadding(dp(16), 0, dp(8), 0);
@@ -331,13 +339,16 @@ final class MusicPage extends FrameLayout {
             shape.setCornerRadius(dp(8));
             if (chosen) shape.setColor(tonal);
             else shape.setStroke(Math.max(1, dp(1)), Design.m3Outline(dark));
-            chip.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(TuneParts.alpha(ink, 0.12f)), shape, null));
+            if (drops) {
+                chip.setTextColor(chosen ? ink : soft);
+                chip.setBackground(chosen ? InkCard.mark(chip, surface) : null);
+            } else chip.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(TuneParts.alpha(ink, 0.12f)), shape, null));
             chip.setOnClickListener(v -> {
                 source = one[0];
                 drawChips();
                 if (field.getText().toString().trim().length() > 0) search();
             });
-            sources.addView(chip, lp(-2, 32, 0, 0, 8, 0));
+            sources.addView(chip, lp(-2, drops ? 38 : 32, 0, 0, drops ? 2 : 8, 0));
         }
     }
 
@@ -385,6 +396,7 @@ final class MusicPage extends FrameLayout {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = TuneViews.text(activity, words, ink, 22, true);
+        if (drops) Ink.head(title, 27f);
         row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (action != null) {
             TextView link = TuneViews.text(activity, action, primary, 15, true);
@@ -438,7 +450,7 @@ final class MusicPage extends FrameLayout {
             if (liked.isEmpty()) note(Local.of("Лайкни трек, и он появится здесь. Понравившиеся скачиваются и играют без интернета"));
             else rows(liked);
         } else {
-            body.addView(new LikedCard(activity), lp(-1, 120, 16, 4, 16, 0));
+            body.addView(new LikedCard(activity), drops ? lp(-1, 104, 10, 0, 10, 0) : lp(-1, 120, 16, 4, 16, 0));
             List<Tune> recent = Tunes.recent();
             if (!recent.isEmpty()) {
                 section(Local.of("Недавно играло"), null, null);
@@ -457,26 +469,27 @@ final class MusicPage extends FrameLayout {
         HorizontalScrollView scroller = new HorizontalScrollView(activity);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setClipToPadding(false);
-        scroller.setPadding(dp(16), 0, dp(16), 0);
+        scroller.setPadding(dp(drops ? 10 : 16), 0, dp(drops ? 10 : 16), 0);
         LinearLayout row = new LinearLayout(activity);
         for (int i = 0; i < tunes.size(); i++) {
             final int index = i;
             final Tune tune = tunes.get(i);
             LinearLayout cell = new LinearLayout(activity);
             cell.setOrientation(LinearLayout.VERTICAL);
-            FrameLayout art = coverTile(tune, 160, 24);
+            FrameLayout art = coverTile(tune, 160, drops ? 0 : 24);
             cell.addView(art, new LinearLayout.LayoutParams(dp(160), dp(160)));
             boolean current = TunePlayer.isCurrent(tune);
             TextView name = TuneViews.text(activity, title(tune), current ? primary : ink, 15, true);
-            name.setPadding(dp(4), dp(8), dp(4), 0);
+            name.setPadding(dp(drops ? 14 : 4), dp(drops ? 9 : 8), dp(drops ? 12 : 4), 0);
             cell.addView(name, new LinearLayout.LayoutParams(dp(160), ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView by = TuneViews.text(activity, tune.line(), soft, 13, false);
-            by.setPadding(dp(4), 0, dp(4), 0);
+            by.setPadding(dp(drops ? 14 : 4), 0, dp(drops ? 18 : 4), dp(drops ? 13 : 0));
             cell.addView(by, new LinearLayout.LayoutParams(dp(160), ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (drops) InkCard.tile(cell, surface);
             cell.setOnClickListener(v -> tap(tunes, index));
             pressable(cell);
             LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            at.rightMargin = dp(12);
+            at.rightMargin = dp(drops ? 8 : 12);
             row.addView(cell, at);
         }
         scroller.addView(row);
@@ -568,14 +581,14 @@ final class MusicPage extends FrameLayout {
     private void rows(final List<Tune> tunes) {
         LinearLayout group = new LinearLayout(activity);
         group.setOrientation(LinearLayout.VERTICAL);
-        float big = dp(20), small = dp(4);
+        float big = dp(20), small = dp(4), low = drops ? dp(34) : big;
         for (int i = 0; i < tunes.size(); i++) {
             final int index = i;
             final Tune tune = tunes.get(i);
             LinearLayout row = new LinearLayout(activity);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(10), dp(8), dp(4), dp(8));
-            float topR = i == 0 ? big : small, bottomR = i == tunes.size() - 1 ? big : small;
+            float topR = i == 0 ? big : small, bottomR = i == tunes.size() - 1 ? low : small;
             boolean current = TunePlayer.isCurrent(tune);
             row.setBackground(Expressive.tile(activity, current ? Expressive.mix(surface, primary, 0.18f) : surface, TuneParts.alpha(ink, 0.12f), topR, bottomR, big));
             row.addView(coverTile(tune, 52, 12), new LinearLayout.LayoutParams(dp(52), dp(52)));
@@ -610,26 +623,28 @@ final class MusicPage extends FrameLayout {
     private final class LikedCard extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final android.graphics.Path shape = new android.graphics.Path();
 
         LikedCard(Context context) {
             super(context);
             setWillNotDraw(false);
             ImageView heart = new ImageView(context);
-            heart.setImageDrawable(SettingsGlyph.make("favorite_fill", onPrimary));
+            heart.setImageDrawable(SettingsGlyph.make("favorite_fill", drops ? primary : onPrimary));
             heart.setScaleType(ImageView.ScaleType.FIT_CENTER);
             FrameLayout.LayoutParams heartAt = new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.LEFT | Gravity.CENTER_VERTICAL);
             heartAt.leftMargin = dp(22);
             addView(heart, heartAt);
             LinearLayout texts = new LinearLayout(context);
             texts.setOrientation(LinearLayout.VERTICAL);
-            TextView title = TuneViews.text(context, Local.of("Понравившиеся"), onPrimary, 21, true);
+            TextView title = TuneViews.text(context, Local.of("Понравившиеся"), drops ? ink : onPrimary, 21, true);
+            if (drops) Ink.head(title, 26f);
             texts.addView(title);
             List<Tune> liked = Tunes.liked();
             int offline = 0;
             for (Tune one : liked) if (one.offline()) offline++;
             String line = liked.isEmpty() ? Local.of("Лайкай треки, они скачаются и будут играть без сети")
                     : liked.size() + " " + Local.of("треков") + (offline > 0 ? "  ·  " + Local.of("без сети") + ": " + offline : "");
-            TextView sub = TuneViews.text(context, line, TuneParts.alpha(onPrimary, 0.8f), liked.isEmpty() ? 13 : 14, false);
+            TextView sub = TuneViews.text(context, line, drops ? soft : TuneParts.alpha(onPrimary, 0.8f), liked.isEmpty() ? 13 : 14, false);
             sub.setSingleLine(liked.isEmpty() ? false : true);
             sub.setMaxLines(liked.isEmpty() ? 3 : 1);
             texts.addView(sub, lp(-1, -2, 0, 4, 0, 0));
@@ -639,9 +654,9 @@ final class MusicPage extends FrameLayout {
             addView(texts, textsAt);
             if (!liked.isEmpty()) {
                 TuneParts.Button play = new TuneParts.Button(context, 28);
-                play.colours(onPrimary, primary);
+                play.colours(drops ? primary : onPrimary, drops ? onPrimary : primary);
                 play.glyph("play_arrow_fill");
-                play.shape(0.36f, 0.2f, false);
+                play.shape(drops ? 0.5f : 0.36f, 0.2f, false);
                 play.setOnClickListener(v -> {
                     List<Tune> all = Tunes.liked();
                     if (!all.isEmpty()) TunePlayer.play(all, 0);
@@ -652,11 +667,24 @@ final class MusicPage extends FrameLayout {
             }
             setOnClickListener(v -> show(LIKED));
             pressable(this);
+            kept = liked.isEmpty() ? 0f : offline / (float) liked.size();
+            if (drops) setForeground(new Ink.Edge(primary, dp(22), dp(5), kept));
         }
+
+        private float kept;
 
         @Override
         protected void onDraw(Canvas canvas) {
             rect.set(0, 0, getWidth(), getHeight());
+            if (drops) {
+                float a = dp(22), c = dp(40);
+                shape.reset();
+                shape.addRoundRect(rect, new float[]{a, a, a, a, c, c, c, c}, android.graphics.Path.Direction.CW);
+                paint.setShader(null);
+                paint.setColor(surface);
+                canvas.drawPath(shape, paint);
+                return;
+            }
             paint.setShader(new LinearGradient(0, 0, getWidth(), getHeight(), primary, Expressive.mix(primary, 0xFF000000, 0.28f), Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, dp(28), dp(28), paint);
         }

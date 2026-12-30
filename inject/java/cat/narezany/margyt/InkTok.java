@@ -30,7 +30,7 @@ import java.util.WeakHashMap;
 
 final class InkTok {
 
-    private static final int WATCHED = 0x7e0c0821, HUNG = 0x7e0c0822;
+    private static final int WATCHED = 0x7e0c0821, HUNG = 0x7e0c0822, STIRRED = 0x7e0c08ef;
     private static final String PAGER = "com.ss.android.ugc.aweme.common.widget.VerticalViewPager";
     private static final String[] NAMES = {"iso", "wz_", "eqi", "u5x", "tv_title", "lel", "v_status_bar", "title", "lcy", "j5c",
             "e51", "lly", "ui_slot_input_layout_redesign", "p_m", "yqi", "p_i", "yps", "yqg", "ypr", "qhm", "qhi", "bxp", "tv_time_head",
@@ -43,7 +43,7 @@ final class InkTok {
             "u_c", "e9g", "xmu", "q2f", "p_z", "kuu", "video_record_new_scene_root", "i7v", "visual_area", "a6p", "fdw", "l7n", "wim", "a9f", "gzp", "tvl_unified_sug", "tv_top_text", "user_name", "qxb", "fbz", "tv_time_head"};
 
     private static SparseArray<String> roles;
-    private static final WeakHashMap<Swell, Boolean> SWELLS = new WeakHashMap<>();
+    private static final Herd<Swell> SWELLS = new Herd<>();
     private static int[] table;
     private static long tableAt, tableKey;
 
@@ -99,7 +99,25 @@ final class InkTok {
 
     static int page() { return Ink.page(); }
 
-    private static String role(Context context, int id) {
+    static boolean known(Context context, int id) {
+        if (role(context, id) != null) return true;
+        return id == known.get("da8") || id == known.get("visual_area");
+    }
+
+    private static final ArrayList<WeakReference<View>> EARLY = new ArrayList<>();
+
+    static void arrived(View view) {
+        int id = view.getId();
+        if (id == known.get("da8")) { InkMenu.came(view); return; }
+        if (id == known.get("visual_area")) { InkAsk.came(view); return; }
+        View root = view.getRootView();
+        Object watch = root.getTag(WATCHED);
+        if (watch instanceof Watch) { ((Watch) watch).born(view); return; }
+        if (EARLY.size() > 400) EARLY.clear();
+        EARLY.add(new WeakReference<>(view));
+    }
+
+    private static synchronized String role(Context context, int id) {
         if (roles == null) {
             SparseArray<String> made = new SparseArray<>();
             java.util.HashMap<String, Integer> ids = new java.util.HashMap<>();
@@ -138,6 +156,7 @@ final class InkTok {
     }
 
     static void attach(Dialog dialog) {
+        TongueDesk.attach(dialog);
         if (!wanted() || dialog == null || dialog.getClass().getName().startsWith("cat.narezany.")) return;
         try {
             watch(dialog.getWindow());
@@ -153,6 +172,13 @@ final class InkTok {
         root.setTag(WATCHED, watch);
         root.getViewTreeObserver().addOnGlobalLayoutListener(watch);
         root.getViewTreeObserver().addOnPreDrawListener(watch);
+        root.getViewTreeObserver().addOnScrollChangedListener(AvatarShape::moving);
+        for (int i = 0; i < EARLY.size(); ) {
+            View one = EARLY.get(i).get();
+            if (one != null && one.isAttachedToWindow() && one.getRootView() != root) { i++; continue; }
+            EARLY.remove(i);
+            if (one != null && one.isAttachedToWindow()) watch.born(one);
+        }
         watch.soon();
     }
 
@@ -194,7 +220,7 @@ final class InkTok {
             InkTide.touch(x, y, down, up, speed);
             InkShare.touch(x, y, action);
             if (SWELLS.isEmpty()) return;
-            for (Swell one : SWELLS.keySet().toArray(new Swell[0])) if (one != null) one.touch(x, y, down, up);
+            for (Swell one : SWELLS.now()) if (one != null) one.touch(x, y, down, up);
         } catch (RuntimeException error) {
             Diary.detail("ink touch: " + error);
         }
@@ -215,6 +241,7 @@ final class InkTok {
     private static final class Watch implements ViewTreeObserver.OnGlobalLayoutListener, ViewTreeObserver.OnPreDrawListener {
         final WeakReference<View> root;
         final ArrayList<WeakReference<ViewGroup>> lists = new ArrayList<>();
+        private final Pace pace = new Pace(0L, 24);
         private boolean queued, broken;
         private long looked;
         private int put;
@@ -229,15 +256,80 @@ final class InkTok {
             View view = root.get();
             if (queued || view == null) return;
             queued = true;
-            view.postDelayed(look, Math.max(16L, 110L - (SystemClock.uptimeMillis() - looked)));
+            view.postDelayed(look, pace.rest(Math.max(16L, 110L - (SystemClock.uptimeMillis() - looked))));
         }
+
+        private long peered;
 
         @Override public void onGlobalLayout() {
             View view = root.get();
             if (view != null && wanted() && !Calm.swiping()) {
-                try { InkMenu.look(view); InkAsk.look(view); } catch (RuntimeException error) { Diary.detail("ink menu: " + error); }
+                long now = SystemClock.uptimeMillis();
+                boolean menu = InkMenu.near(view), ask = InkAsk.near(view), all = !Births.armed() || now - peered > 500L;
+                if (all) peered = now;
+                try {
+                    if (menu || all) InkMenu.look(view);
+                    if (ask || all) InkAsk.look(view);
+                } catch (RuntimeException error) { Diary.detail("ink menu: " + error); }
             }
             soon();
+        }
+
+        private final ArrayList<WeakReference<View>> fresh = new ArrayList<>(), alive = new ArrayList<>(), asleep = new ArrayList<>();
+        private Boolean compose;
+        private WeakReference<View> pager = new WeakReference<>(null);
+        private long scanned;
+        private int held;
+
+        void born(View view) {
+            for (View up = parent(view); up != null; up = parent(up)) if (up.getClass().getName().equals(PAGER)) return;
+            for (WeakReference<View> one : fresh) if (one.get() == view) return;
+            fresh.add(new WeakReference<>(view));
+            for (WeakReference<View> one : alive) if (one.get() == view) return;
+            alive.add(new WeakReference<>(view));
+        }
+
+        private boolean welcome() {
+            for (int i = 0; i < asleep.size(); ) {
+                View one = asleep.get(i).get();
+                boolean gone = one == null || !one.isAttachedToWindow();
+                if (!gone && (one.getWidth() == 0 || !one.isShown())) { i++; continue; }
+                if (!gone) fresh.add(asleep.get(i));
+                asleep.remove(i);
+            }
+            if (fresh.isEmpty()) return true;
+            ArrayList<WeakReference<View>> now = new ArrayList<>(fresh);
+            fresh.clear();
+            if (!wanted() || broken) return true;
+            boolean any = false;
+            for (WeakReference<View> one : now) {
+                View view = one.get();
+                if (view != null && view.isAttachedToWindow() && (view.getWidth() == 0 || !view.isShown())) asleep.add(one);
+                else if (wear(view)) any = true;
+            }
+            View view = root.get();
+            if (any && view != null && view.isLayoutRequested() && held < 2) { held++; return false; }
+            held = 0;
+            return true;
+        }
+
+        private boolean wear(View view) {
+            if (view == null || !view.isAttachedToWindow() || !view.isShown()) return false;
+            String role = role(view.getContext(), view.getId());
+            if (role == null) return false;
+            try { dress(this, view, role); } catch (RuntimeException error) { Diary.detail("ink tok " + role + ": " + error); }
+            return true;
+        }
+
+        private void rounds() {
+            for (int i = 0; i < alive.size(); ) {
+                View one = alive.get(i).get();
+                if (one == null || !one.isAttachedToWindow()) { alive.remove(i); continue; }
+                wear(one);
+                i++;
+            }
+            View feed = pager.get();
+            if (feed != null && feed.isAttachedToWindow() && feed.isShown()) Calm.feed(feed);
         }
 
         final ArrayList<WeakReference<ViewGroup>> chats = new ArrayList<>();
@@ -256,7 +348,11 @@ final class InkTok {
         }
 
         @Override public boolean onPreDraw() {
+            if (!welcome()) return false;
             try {
+                View top = root.get();
+                if (compose == null && top != null) compose = InkSet.wants(Ink.activity(top.getContext()));
+                if (Boolean.TRUE.equals(compose) && top != null && wanted() && !InkSet.on(top)) InkSet.look(top);
                 InkTab.frame();
                 InkMenu.frame();
                 InkAsk.frame();
@@ -268,7 +364,7 @@ final class InkTok {
                 InkCard.frame();
                 InkSet.frame();
                 Frames.frame();
-                for (Swell one : SWELLS.keySet().toArray(new Swell[0])) if (one != null) one.check();
+                for (Swell one : SWELLS.now()) if (one != null) one.check();
             } catch (RuntimeException error) { Diary.detail("ink frame: " + error); }
             for (int i = rows.size() - 1; i >= 0; i--) {
                 Tracked one = rows.get(i);
@@ -279,12 +375,12 @@ final class InkTok {
             for (int i = chats.size() - 1; i >= 0; i--) {
                 ViewGroup list = chats.get(i).get();
                 if (list == null || !list.isAttachedToWindow()) { chats.remove(i); continue; }
-                try { InkTalk.list(list); } catch (Throwable error) { chats.remove(i); Diary.note("ink talk: " + error); }
+                try { if (stirred(list)) InkTalk.list(list); } catch (Throwable error) { chats.remove(i); Diary.note("ink talk: " + error); }
             }
             for (int i = lists.size() - 1; i >= 0; i--) {
                 ViewGroup list = lists.get(i).get();
                 if (list == null || !list.isAttachedToWindow()) { lists.remove(i); continue; }
-                try { runs(list); } catch (Throwable ignored) { lists.remove(i); }
+                try { if (stirred(list)) runs(list); } catch (Throwable ignored) { lists.remove(i); }
             }
             try { return !InkFace.steady(); } catch (RuntimeException error) { Diary.detail("ink steady: " + error); }
             return true;
@@ -300,16 +396,23 @@ final class InkTok {
                 return;
             }
             looked = SystemClock.uptimeMillis();
+            long begun = pace.start();
             try {
                 if (put > 0) {
                     put = 0;
                     InkMenu.look(view);
                     InkAsk.look(view);
                 }
-                visit(view, 0, new int[] {2600});
+                long now = SystemClock.uptimeMillis();
+                if (!Births.armed() || now - scanned > 3000L) {
+                    scanned = now;
+                    visit(view, 0, new int[] {2600});
+                } else rounds();
                 if (InkSet.wants(Ink.activity(view.getContext()))) InkSet.look(view);
             } catch (Throwable error) {
                 Diary.note("ink tok: " + error);
+            } finally {
+                pace.done(begun);
             }
         }
 
@@ -319,6 +422,10 @@ final class InkTok {
             if (id >>> 24 == 0x7f) {
                 String role = role(view.getContext(), id);
                 if (role != null) {
+                    if (Births.armed() && !Births.marked(view)) {
+                        Births.mark(view);
+                        Births.missed(role, view);
+                    }
                     try { dress(this, view, role); } catch (RuntimeException error) { Diary.detail("ink tok " + role + ": " + error); }
                 }
             }
@@ -329,6 +436,7 @@ final class InkTok {
 
         private boolean feed(View view) {
             if (!view.getClass().getName().equals(PAGER)) return false;
+            pager = new WeakReference<>(view);
             if (view.isShown()) Calm.feed(view);
             return true;
         }
@@ -338,6 +446,24 @@ final class InkTok {
             lists.add(new WeakReference<>(list));
             list.setClipToPadding(false);
         }
+    }
+
+    static boolean stirred(ViewGroup list) { return stirred(list, STIRRED); }
+
+    static boolean stirred(ViewGroup list, int key) {
+        int count = list.getChildCount();
+        long mark = count, now = SystemClock.uptimeMillis();
+        for (int i = 0; i < count; i++) {
+            View child = list.getChildAt(i);
+            mark = mark * 1000003L + System.identityHashCode(child) + child.getTop() * 31L + child.getHeight() * 7L + child.getVisibility();
+        }
+        Object had = list.getTag(key);
+        long[] kept = had instanceof long[] ? (long[]) had : new long[2];
+        if (had instanceof long[] && kept[0] == mark && now - kept[1] < 150L) return false;
+        kept[0] = mark;
+        kept[1] = now;
+        if (!(had instanceof long[])) list.setTag(key, kept);
+        return true;
     }
 
     static View seen(View root, int id) {
@@ -426,10 +552,32 @@ final class InkTok {
 
     static void bare(View view, int width, int depth) {
         Drawable back = view.getBackground();
-        if (back != null && !(back instanceof Shape) && view.getWidth() >= width * .85f && plain(back)) view.setBackground(null);
+        if (back != null && !(back instanceof Shape) && view.getWidth() >= width * .85f && plain(back) && !button(view, back)) view.setBackground(null);
         if (!(view instanceof ViewGroup) || depth <= 0) return;
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) if (group.getChildAt(i).getWidth() >= width * .85f) bare(group.getChildAt(i), width, depth - 1);
+    }
+
+    private static final int CHATTY = 0x7e0c08f2;
+
+    private static boolean chatty(View view) {
+        Object known = view.getTag(CHATTY);
+        if (known instanceof Boolean) return (Boolean) known;
+        int one = id(view, "a3c"), two = id(view, "hc8");
+        View up = view;
+        boolean found = false;
+        for (int i = 0; i < 6 && up != null && !found; i++, up = parent(up))
+            found = one != 0 && up.findViewById(one) != null || two != 0 && up.findViewById(two) != null;
+        view.setTag(CHATTY, found);
+        return found;
+    }
+
+    static boolean button(View view, Drawable back) {
+        int colour = Bubbles.solid(back);
+        if (colour >>> 24 < 200 || view.getHeight() > 80f * d(view)) return false;
+        int r = colour >> 16 & 255, g = colour >> 8 & 255, b = colour & 255;
+        if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) > 64) return true;
+        return Math.abs(NavBar.bright(colour) - NavBar.bright(surface())) > .3f;
     }
 
     static boolean plain(Drawable back) {
@@ -782,7 +930,7 @@ final class InkTok {
                 return;
             }
             case "lly":
-                if (view.getBackground() != null) view.setBackground(null);
+                if (view.getBackground() != null && chatty(view)) view.setBackground(null);
                 return;
             case "uih":
                 if (view instanceof ViewGroup) watch.talk((ViewGroup) view);
@@ -937,7 +1085,7 @@ final class InkTok {
         open(panel, 4);
         Swell made = new Swell(panel);
         panel.setBackground(made);
-        SWELLS.put(made, Boolean.TRUE);
+        SWELLS.add(made, panel);
         made.arrive();
     }
 
@@ -1058,7 +1206,7 @@ final class InkTok {
         Swell(View host) {
             super(host, surface());
             lean.x = lean.to = InkWeather.now() * .19f;
-            InkWeather.add(this);
+            InkWeather.add(this, host);
         }
 
         @Override public boolean seen() {

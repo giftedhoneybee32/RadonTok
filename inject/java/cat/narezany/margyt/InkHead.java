@@ -181,6 +181,11 @@ final class InkHead extends FrameLayout {
         label.setIncludeFontPadding(false);
         label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         cell.addView(label, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        label.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            float need = label.getPaint().measureText(title), room = r - l - 2f * d;
+            if (r - l == or - ol || room <= 0f || need <= room) return;
+            label.setTextScaleX(label.getTextScaleX() * Math.max(.72f, room / need));
+        });
         final Drip one = new Drip(cell, icon, label, picture, on, about == null ? null : mark);
         drips.add(one);
         cell.setClickable(true);

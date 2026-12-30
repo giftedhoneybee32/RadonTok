@@ -61,7 +61,7 @@ import java.util.WeakHashMap;
 // =========================================================================
 // Animated letter entrance span with Rainbow / Color Glow (1.5 seconds)
 // =========================================================================
-public final class AnimatedSpan extends ReplacementSpan {
+public final class AnimatedSpan extends Glide.Hidden {
     public final String text;
     public final long startTime;
     public final Config config;
@@ -69,19 +69,16 @@ public final class AnimatedSpan extends ReplacementSpan {
     public final int charOffset;
     public int at;
     public final Main main;
-    int width = -1;
-    float sizeTextSize = -1.0f;
-    float sizeScaleX = -1.0f;
-    float sizeSpacing = -1.0f;
-    android.graphics.Typeface sizeFace;
+    Layout seenLayout;
+    int seenEdit = -1;
+    int seenLine;
+    float seenX;
     final float density;
     boolean cleanedUp;
     long lastDraw;
     long virtualElapsed;
-    static final int SPAN_INTERMEDIATE = 0x80000;
     static final ArrayList<AnimatedSpan> DONE = new ArrayList<AnimatedSpan>();
     static boolean flushPosted;
-    static java.lang.reflect.Method QUIET_REMOVE;
     static final Runnable FLUSH = new Runnable() {
         @Override
         public void run() {
@@ -151,51 +148,15 @@ public final class AnimatedSpan extends ReplacementSpan {
         return delayMs + entranceMs + (config.glow ? config.glowMs : 0L) + 4000L;
     }
 
-    // Снимаем спан без уведомлений: иначе TextView пересобирает layout на каждую букву (фризы).
-    // Ширина обычного текста равна ширине спана, поэтому layout остаётся валидным.
     static void detach(Editable text, AnimatedSpan span) {
-        if (text.getSpanStart(span) < 0) return;
-        try {
-            if (QUIET_REMOVE == null) {
-                QUIET_REMOVE = android.text.Spannable.class.getMethod("removeSpan", Object.class, int.class);
-            }
-            QUIET_REMOVE.invoke(text, span, SPAN_INTERMEDIATE);
-        } catch (Throwable error) {
-            text.removeSpan(span);
-        }
+        span.hides = false;
+        if (text.getSpanStart(span) >= 0) text.removeSpan(span);
     }
 
     public boolean finished() {
         return cleanedUp;
     }
 
-    @Override
-    public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-        if (fm != null) {
-            Paint.FontMetricsInt metrics = paint.getFontMetricsInt();
-            fm.ascent = metrics.ascent;
-            fm.descent = metrics.descent;
-            fm.top = metrics.top;
-            fm.bottom = metrics.bottom;
-            fm.leading = metrics.leading;
-        }
-        // getSize дёргается на каждой отрисовке: меряем заново только если шрифт изменился
-        float textSize = paint.getTextSize();
-        float scaleX = paint.getTextScaleX();
-        float spacing = paint.getLetterSpacing();
-        android.graphics.Typeface face = paint.getTypeface();
-        if (width < 0 || textSize != sizeTextSize || scaleX != sizeScaleX
-            || spacing != sizeSpacing || face != sizeFace) {
-            width = (int) Math.ceil(paint.measureText(text, start, end));
-            sizeTextSize = textSize;
-            sizeScaleX = scaleX;
-            sizeSpacing = spacing;
-            sizeFace = face;
-        }
-        return width;
-    }
-
-    @Override
     public void draw(Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, Paint paint) {
         long now = AnimationUtils.currentAnimationTimeMillis();
         // Собственные часы анимации: если кадры подвисли, буква не «перепрыгивает» в конец,
@@ -226,7 +187,7 @@ public final class AnimatedSpan extends ReplacementSpan {
         int origAlpha = paint.getAlpha();
         int origColor = paint.getColor();
         int accent = (main != null && config.glow && config.glowMode == Config.GLOW_ACCENT) ? main.accentColor() : 0;
-        float w = width > 0 ? width : paint.measureText(text, start, end);
+        float w = paint.measureText(text, start, end);
 
         if (elapsed < entranceMs) {
             // Phase 1: Letter entrance (falling down + gentle scale + fade)
@@ -353,6 +314,7 @@ public final class AnimatedSpan extends ReplacementSpan {
 
     public void cancel() {
         cleanedUp = true;
+        hides = false;
     }
 
     void postCleanup() {

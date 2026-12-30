@@ -12,7 +12,7 @@ import java.util.ArrayList;
 public final class InkFront {
 
     private static final int KNOWN = 0x7e0c08e3;
-    private static final ArrayList<WeakReference<Row>> ROWS = new ArrayList<>();
+    private static final Herd<Row> ROWS = new Herd<>();
     private static final ArrayList<WeakReference<LinearLayout>> STIRRED = new ArrayList<>();
 
     private static boolean pushed;
@@ -98,9 +98,10 @@ public final class InkFront {
     }
 
     static void frame() {
-        for (int i = ROWS.size() - 1; i >= 0; i--) {
-            Row row = ROWS.get(i).get();
-            if (row == null) { ROWS.remove(i); continue; }
+        java.util.ArrayList<Row> here = ROWS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            Row row = here.get(i);
+            if (row == null) continue;
             if (row.isAttachedToWindow() && row.isShown()) row.look();
         }
         if (STIRRED.isEmpty()) return;
@@ -136,7 +137,7 @@ public final class InkFront {
             head.set = true;
             setGravity(Gravity.TOP | Gravity.START);
             setBaselineAligned(false);
-            ROWS.add(new WeakReference<>(this));
+            ROWS.add(this, this);
         }
 
         @Override public void setLayoutParams(ViewGroup.LayoutParams params) {
@@ -357,6 +358,11 @@ public final class InkFront {
             if (from == view.getTop()) return;
             view.setTranslationY(view.getTranslationY() + from - view.getTop());
             view.animate().translationY(0f).setDuration(Thick.time(420L)).setInterpolator(new android.view.animation.PathInterpolator(.2f, .9f, .25f, 1f)).start();
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            Births.again(this);
         }
 
         void look() {

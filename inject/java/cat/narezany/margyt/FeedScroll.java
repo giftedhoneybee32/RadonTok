@@ -99,7 +99,7 @@ final class FeedScroll {
     private static boolean active() { return effect() != NONE || depth() || blur(); }
 
     /** Each feed pager we hold, with the transformer it had before. */
-    private static final Map<View, Object> pagers = new WeakHashMap<>();
+    private static final Map<View, Object> pagers = new ViewMap<>();
     private static final int ORIGINAL = 0x7e0c0642;
     private static WeakReference<Activity> main = new WeakReference<>(null);
     private static WeakReference<Activity> looping = new WeakReference<>(null);
@@ -176,13 +176,6 @@ final class FeedScroll {
         return found;
     }
 
-    private static boolean reported;
-    private static void reportOnce(Throwable error) {
-        if (reported) return;
-        reported = true;
-        Diary.note("feed scroll: " + error);
-    }
-
     private static void fit(View pager) {
         try {
             Field slot = field(pager.getClass());
@@ -201,7 +194,7 @@ final class FeedScroll {
                 pager.setTag(ORIGINAL, now == null ? NO_TRANSFORMER : now);
                 slot.set(pager, mine);
             }
-        } catch (Throwable error) { reportOnce(error); }
+        } catch (Throwable error) { Diary.note("feed scroll: " + error); }
     }
 
     /** One transformer object per interface type: a proxy that calls transform. */
@@ -210,7 +203,7 @@ final class FeedScroll {
         if (made != null) return made;
         made = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
             if (args != null && args.length == 2 && args[0] instanceof View) {
-                try { transform((View) args[0], (Float) args[1]); } catch (Throwable error) { reportOnce(error); }
+                try { transform((View) args[0], (Float) args[1]); } catch (Throwable error) { Diary.note("feed scroll: " + error); }
                 return null;
             }
             if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
@@ -233,7 +226,7 @@ final class FeedScroll {
         float blurred = 0f, camera = -1f;
         boolean dimming;
     }
-    private static final Map<View, Look> looks = new WeakHashMap<>();
+    private static final Map<View, Look> looks = new ViewMap<>();
 
     /** A page back as TikTok placed it; nothing is written when it already is (pages off screen cost nothing). */
     private static void clear(View page) {

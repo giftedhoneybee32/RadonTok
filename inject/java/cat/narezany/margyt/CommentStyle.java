@@ -16,9 +16,9 @@ final class CommentStyle {
     // Verified from the 47.2.41 comments window, not labels or coordinates on a screenshot.
     private static final int WINDOW=0x7f0a1965,HEADER_TITLE=0x7f0a7ab4,PANEL=0x7f0a2ee4;
     private static final int ROW=0x7f0a1be1,NAME=0x7f0a8a72,INPUT=0x7f0a464a;
-    private static final WeakHashMap<View,Observer> WINDOWS=new WeakHashMap<>();
+    private static final java.util.Map<View,Observer> WINDOWS=new ViewMap<>();
     private CommentStyle(){}
-    static boolean enabled(){Context context=Margy.context();return context==null || context.getSharedPreferences(Margy.PREFS,0).getBoolean(KEY,true);}
+    static boolean enabled(){if(Design.margy()||Design.plain())return false;Context context=Margy.context();return context==null || context.getSharedPreferences(Margy.PREFS,0).getBoolean(KEY,true);}
     static void set(boolean value){Context context=Margy.context();if(context!=null)context.getSharedPreferences(Margy.PREFS,0).edit().putBoolean(KEY,value).apply();refresh();}
     static void refresh(){for(Observer observer:new ArrayList<>(WINDOWS.values()))observer.schedule();}
     private static long checkedAt;private static boolean anyShown;

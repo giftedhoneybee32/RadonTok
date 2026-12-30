@@ -51,9 +51,9 @@ final class ChatM3 {
             HOLD = 0x7e0c0344, WATCH = 0x7e0c0345;
 
     static boolean isEnabled() {
-        if (Version.LITE) return false;
+        if (Version.LITE || Design.margy() || Design.plain()) return false;
         SharedPreferences prefs = prefs();
-        return prefs != null && prefs.getBoolean(KEY, false);
+        return prefs != null && prefs.getBoolean(KEY, true);
     }
 
     static void setEnabled(boolean on) {
@@ -156,8 +156,6 @@ final class ChatM3 {
     private static void write(TextView text, float sp, int colour, int weight, float spacingDp) {
         if (text == null) return;
         float density = text.getResources().getDisplayMetrics().density;
-        RadonStyle.chatSize(text, sp);
-        if (RadonStyle.get().small) sp *= .9f;
         float want = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp,
                 text.getResources().getDisplayMetrics());
         if (Math.abs(text.getTextSize() - want) > 0.5f) text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
@@ -191,10 +189,7 @@ final class ChatM3 {
      * of a text view as well: the camera's glyph is not always where its button keeps its children.
      */
     private static GradientDrawable fill(int colour, float[] radii) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(colour);
-        shape.setCornerRadii(radii);
-        return shape;
+        return Face.of(radii[0] >= radii[4] * .9f && radii[0] <= radii[4] * 1.1f ? Face.CONTROL : Face.SURFACE, colour, radii);
     }
 
     private static float[] corners(float unit, float topLeft, float topRight, float bottomRight, float bottomLeft) {
@@ -259,6 +254,8 @@ final class ChatM3 {
     /** The box a message is written in: a round-ended bar as far as `edge`, and nothing after it, where the microphone is. */
     private static final class FieldBack extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint2 = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         private float edge = -1f, radius;
         private final android.graphics.RectF box = new android.graphics.RectF();
 
@@ -275,6 +272,16 @@ final class ChatM3 {
         public void draw(Canvas canvas) {
             float right = edge < 0f ? getBounds().right : Math.min(edge, getBounds().right);
             box.set(getBounds().left, getBounds().top, right, getBounds().bottom);
+            if (Design.frosted()) {
+                float unit = density;
+                float round = Design.glass() ? box.height() / 2f : 4f * unit;
+                Face.paint(canvas, box, round, round, paint.getColor(), false, false, unit);
+                if (Design.fluent()) {
+                    paint2.setColor(Accent.colour() | 0xFF000000);
+                    canvas.drawRoundRect(box.left + round / 2f, box.bottom - 2f * unit, box.right - round / 2f, box.bottom, unit, unit, paint2);
+                }
+                return;
+            }
             canvas.drawRoundRect(box, radius, radius, paint);
         }
 
@@ -329,6 +336,15 @@ final class ChatM3 {
         public void draw(Canvas canvas) {
             int w = getBounds().width(), h = getBounds().height();
             if (w <= 0 || h <= 0) return;
+            if (Design.fluent()) {
+                float corner = Math.min(w, h) * 0.12f;
+                canvas.drawRoundRect(getBounds().left, getBounds().top, getBounds().right, getBounds().bottom, corner, corner, paint);
+                return;
+            }
+            if (Design.glass()) {
+                canvas.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(), Math.min(w, h) / 2f, paint);
+                return;
+            }
             path.rewind();
             // four petals, 13 per cent deep, turned an eighth of the way, into a circle
             float depth = 0.13f * (1f - turn);
@@ -400,12 +416,17 @@ final class ChatM3 {
             oldBar.setVisibility(View.GONE);
         }
         pad(bar, dp(unit, 8f), 0, dp(unit, 12f), 0);
-        size(bar, ViewGroup.LayoutParams.MATCH_PARENT, dp(unit, 80f));
+        size(bar, ViewGroup.LayoutParams.MATCH_PARENT, dp(unit, Design.fluent() ? 64f : 80f));
+        styleBar(bar, who, r, unit);
 
         // the way back: a disc of 48dp on the container, the arrow on it
         if (back != null) {
-            size(back, dp(unit, 48f), dp(unit, 48f));
-            dress(back, r.container, fill(r.container, corners(unit, 24f, 24f, 24f, 24f)));
+            int side = Design.fluent() ? 40 : 48;
+            size(back, dp(unit, side), dp(unit, side));
+            int lookKey = r.container * 3 + (Design.glass() ? 1 : Design.fluent() ? 2 : 0);
+            dress(back, lookKey, Design.fluent() ? new RippleDrawable(ColorStateList.valueOf((r.ink & 0xFFFFFF) | 0x1F000000),
+                    new android.graphics.drawable.ColorDrawable(0), Face.control(0xFF000000, 4f * unit))
+                    : fill(r.container, corners(unit, 24f, 24f, 24f, 24f)));
             View arrow = back instanceof ViewGroup && ((ViewGroup) back).getChildCount() > 0 ? ((ViewGroup) back).getChildAt(0) : null;
             if (arrow instanceof ViewGroup) {
                 pad(arrow, 0, 0, 0, 0);
@@ -516,14 +537,57 @@ final class ChatM3 {
                     menu.show();
                 });
             }
-            int key = r.secondary ^ (r.onSecondary * 31);
+            int look = Design.glass() ? 1 : Design.fluent() ? 2 : 0;
+            int key = (r.secondary ^ (r.onSecondary * 31)) * 3 + look;
             if (!Integer.valueOf(key).equals(first.getTag(CARD))) {
                 first.setTag(CARD, Integer.valueOf(key));
-                first.setImageDrawable(new Glyph(CALL, dp(unit, 24f), r.onSecondary));
-                first.setBackground(pressed(r.onSecondary, fill(r.secondary, corners(unit, 28f, 8f, 8f, 28f))));
-                second.setImageDrawable(new Glyph(MORE, dp(unit, 24f), r.onSecondary));
-                second.setBackground(pressed(r.onSecondary, fill(r.secondary, corners(unit, 8f, 28f, 28f, 8f))));
+                if (look == 0) {
+                    strip.setBackground(null);
+                    first.setImageDrawable(new Glyph(CALL, dp(unit, 24f), r.onSecondary));
+                    first.setBackground(pressed(r.onSecondary, fill(r.secondary, corners(unit, 28f, 8f, 8f, 28f))));
+                    second.setImageDrawable(new Glyph(MORE, dp(unit, 24f), r.onSecondary));
+                    second.setBackground(pressed(r.onSecondary, fill(r.secondary, corners(unit, 8f, 28f, 28f, 8f))));
+                } else {
+                    strip.setBackground(look == 1 ? Face.control(r.container, 28f * unit) : null);
+                    first.setImageDrawable(new Glyph(CALL, dp(unit, 22f), r.ink));
+                    second.setImageDrawable(new Glyph(MORE, dp(unit, 22f), r.ink));
+                    android.graphics.drawable.ColorDrawable clear = new android.graphics.drawable.ColorDrawable(0);
+                    first.setBackground(new RippleDrawable(ColorStateList.valueOf((r.ink & 0xFFFFFF) | 0x1F000000), clear,
+                            look == 1 ? new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape()) : Face.control(0xFF000000, 4f * unit)));
+                    second.setBackground(new RippleDrawable(ColorStateList.valueOf((r.ink & 0xFFFFFF) | 0x1F000000),
+                            new android.graphics.drawable.ColorDrawable(0),
+                            look == 1 ? new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape()) : Face.control(0xFF000000, 4f * unit)));
+                }
             }
+        }
+    }
+
+    private static final int SPACER = 0x4D537063;
+
+    private static void styleBar(LinearLayout bar, View who, ProfileM3.Roles r, float unit) {
+        for (int i = bar.getChildCount() - 1; i >= 0; i--) if (Boolean.TRUE.equals(bar.getChildAt(i).getTag(SPACER))) bar.removeViewAt(i);
+        boolean glass = Design.glass();
+        if (who != null) {
+            if (glass) {
+                View title = who.findViewById(id(who, "ioy"));
+                View status = who.findViewById(id(who, "w1t"));
+                if (!(who.getBackground() instanceof Face.Hug)) {
+                    who.setBackground(new Face.Hug(who, r.container, title, status));
+                    final View host = who;
+                    View.OnLayoutChangeListener redraw = (v, l, t, rr, b, ol, ot, orr, ob) -> host.invalidate();
+                    if (title != null) title.addOnLayoutChangeListener(redraw);
+                    if (status != null) status.addOnLayoutChangeListener(redraw);
+                }
+                pad(who, dp(unit, 4f), 0, 0, 0);
+            } else if (who.getBackground() instanceof Face.Hug) {
+                who.setBackground(null);
+                pad(who, 0, 0, 0, 0);
+            }
+        }
+        if (Design.fluent()) {
+            if (!(bar.getBackground() instanceof Face.Bar)) bar.setBackground(new Face.Bar());
+        } else if (bar.getBackground() instanceof Face.Bar) {
+            bar.setBackground(null);
         }
     }
 
@@ -624,7 +688,7 @@ final class ChatM3 {
         LinearLayout one = new LinearLayout(chat.getContext());
         one.setOrientation(LinearLayout.VERTICAL);
         one.setPadding(dp(unit, 18f), dp(unit, 10f), dp(unit, 18f), dp(unit, 10f));
-        one.setBackground(fill(r.high, corners(unit, 20f, 20f, 20f, 20f)));
+        one.setBackground(Face.surface(r.high, 20f * unit, 20f * unit));
         TextView n = new TextView(chat.getContext());
         n.setText(number);
         n.setTextSize(20f);

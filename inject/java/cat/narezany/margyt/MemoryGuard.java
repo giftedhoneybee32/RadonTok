@@ -132,6 +132,8 @@ public final class MemoryGuard implements ComponentCallbacks2 {
             Frames.trimMemory();
             Covers.trimMemory();
             PhotoGrid.trimMemory();
+            LikeCake.trimMemory();
+            Party.trimMemory();
             if (everything) {
                 Badges.trimMemory();
                 Streaks.trimMemory();

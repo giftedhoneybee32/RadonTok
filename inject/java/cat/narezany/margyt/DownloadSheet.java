@@ -13,9 +13,9 @@ final class DownloadSheet {
  interface Picks {void on(List<DownloadQuality.Choice> choices);}
  private DownloadSheet(){}
  static void show(Context c,List<DownloadQuality.Choice> videos,List<DownloadQuality.Choice> photos,boolean nativeOnly,final Panel.Click nativeSave,final Pick video,final Picks photo,final Panel.Click audio){
-  final Skin skin=Skin.forSettings(c);
+  final Skin skin=Skin.remembered(c);
   final boolean photoPost=photos!=null&&!photos.isEmpty();
-  final Panel panel=Panel.with(c,skin,photoPost?Text.SHEET_POST_TITLE:Text.SHEET_PICK_QUALITY).compact().download();
+  final Panel panel=Panel.with(c,skin,photoPost?Text.SHEET_POST_TITLE:Text.SHEET_PICK_QUALITY).compact().drops();
   DownloadQuality.Choice best=null;java.util.ArrayList<DownloadQuality.Choice> rest=new java.util.ArrayList<>();
   if(videos!=null)for(DownloadQuality.Choice v:videos){if(v.best&&best==null)best=v;else rest.add(v);}
   // the "best" entry is the tallest size under another name: do not list that size twice
@@ -47,7 +47,7 @@ final class DownloadSheet {
    save[0].setOnClickListener(v->{
     java.util.ArrayList<DownloadQuality.Choice> chosen=new java.util.ArrayList<>();
     if(picked.isEmpty())chosen.addAll(photos);else for(int i:picked)chosen.add(photos.get(i));
-    panel.close();photo.on(chosen);
+    panel.go();photo.on(chosen);
    });
   }
   panel.quiet(Text.CLOSE,null).show();

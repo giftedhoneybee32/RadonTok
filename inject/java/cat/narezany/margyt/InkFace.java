@@ -34,7 +34,7 @@ final class InkFace {
         CharSequence text;
     }
 
-    private static final java.util.ArrayList<WeakReference<Head>> HEADS = new java.util.ArrayList<>();
+    private static final Herd<Head> HEADS = new Herd<>();
 
     private static boolean moved(Head head) {
         ViewGroup.LayoutParams words = head.column.getLayoutParams(), face = head.avatar.getLayoutParams();
@@ -44,9 +44,10 @@ final class InkFace {
     static boolean steady() {
         boolean wait = false;
         long now = android.os.SystemClock.uptimeMillis();
-        for (int i = HEADS.size() - 1; i >= 0; i--) {
-            Head head = HEADS.get(i).get();
-            if (head == null || head.row == null) { HEADS.remove(i); continue; }
+        java.util.ArrayList<Head> here = HEADS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            Head head = here.get(i);
+            if (head == null || head.row == null) { HEADS.drop(head); continue; }
             if (!head.row.isAttachedToWindow() || !head.row.isShown()) continue;
             View column = InkTok.parent(head.row);
             int wanted = InkTok.id(head.row, "tkf");
@@ -132,7 +133,7 @@ final class InkFace {
             head = take(row);
             if (head == null) return;
             row.setTag(HEAD, head);
-            HEADS.add(new WeakReference<>(head));
+            HEADS.add(head, row);
         }
         View cover = InkTok.near(row, InkTok.id(row, "bzh"));
         boolean banner = cover instanceof ViewGroup && pictured((ViewGroup) cover, 3);
@@ -242,21 +243,22 @@ final class InkFace {
         name.setTranslationX(middle - b);
     }
 
-    private static final java.util.ArrayList<WeakReference<Hang>> HANGS = new java.util.ArrayList<>();
+    private static final Herd<Hang> HANGS = new Herd<>();
 
     static void cover(View view) {
         if (view.getForeground() instanceof Hang) return;
         Hang made = new Hang(view);
         InkTok.open(view, 3);
         view.setForeground(made);
-        HANGS.add(new WeakReference<>(made));
+        HANGS.add(made, view);
     }
 
     static void frame() {
-        for (int i = HANGS.size() - 1; i >= 0; i--) {
-            Hang one = HANGS.get(i).get();
+        java.util.ArrayList<Hang> here = HANGS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            Hang one = here.get(i);
             View view = one == null ? null : one.host.get();
-            if (view == null) { HANGS.remove(i); continue; }
+            if (view == null) continue;
             if (view.isAttachedToWindow() && view.isShown()) one.check();
         }
     }
@@ -514,6 +516,17 @@ final class InkFace {
             }
         };
 
+        private final float[] shape = new float[7];
+
+        private boolean drawnAs(float... now) {
+            boolean same = true;
+            for (int i = 0; i < shape.length; i++) {
+                float next = Math.round(now[i] * 4f) / 4f;
+                if (shape[i] != next) { shape[i] = next; same = false; }
+            }
+            return same && !drop.isEmpty();
+        }
+
         void check() {
             View known = avatar.get(), view = host.get();
             if (known == null || view == null) return;
@@ -583,10 +596,12 @@ final class InkFace {
                 Ink.belly(path, w, side + depth, depth, tide.at() * w);
                 float r = inner.getWidth() * .5f + 1f * d;
                 r = Math.min(r, 56f * d);
-                goo.clear();
-                if (picture) {
-                    float up = -at[1], long0 = cy - up, thin = Ink.clamp(170f * d / Math.max(60f * d, long0), .62f, 1.35f);
-                    float neck = Ink.clamp(19f * thin + fat.x, 9f, 34f) * d;
+                float up = -at[1], long0 = cy - up, thin = Ink.clamp(170f * d / Math.max(60f * d, long0), .62f, 1.35f);
+                float neck = Ink.clamp(19f * thin + fat.x, 9f, 34f) * d;
+                boolean same = drawnAs(picture ? 1f : 0f, cx, cy, r, w, picture ? up : side, picture ? neck : depth);
+                if (!same) goo.clear();
+                if (same) {
+                } else if (picture) {
                     goo.box(cx, up - 71f * d, 150f * d, 60f * d, 0f, 0f);
                     goo.box(cx, (up - 40f * d + cy) / 2f, neck, (cy - up + 40f * d) / 2f, 0f, 49f * d);
                     goo.ball(cx, cy, r, 49f * d);
@@ -594,19 +609,15 @@ final class InkFace {
                     goo.box(w / 2f, side / 2f - 40f * d, w / 2f + 24f * d, side / 2f + 40f * d + depth * .4f, 0f, 0f);
                     goo.ball(cx, cy, r, 40f * d);
                 }
-                if (!goo.trace(drop, 3.7f * d)) {
+                if (!same && !goo.trace(drop, 3.7f * d)) {
                     drop.reset();
                     drop.addCircle(cx, cy, r, Path.Direction.CW);
                 }
-                if (!picture) {
-                    path.op(drop, Path.Op.UNION);
-                    paint.setColor(InkTok.surface());
-                    canvas.drawPath(path, paint);
-                }
             }
             hole.reset();
+            hole.setFillType(Path.FillType.EVEN_ODD);
             hole.addRect(-2f, 0f, w + 2f, b.height() + 2f, Path.Direction.CW);
-            if (side > 20f * d) hole.op(path, Path.Op.DIFFERENCE);
+            if (picture && side > 20f * d) hole.addPath(path);
             if (Themes.gradientOn()) {
                 if (sky == null) sky = new ViceGradient(view, InkTok.page(), null);
                 sky.setBounds(b);
@@ -617,6 +628,11 @@ final class InkFace {
             } else {
                 paint.setColor(InkTok.page());
                 canvas.drawPath(hole, paint);
+            }
+            if (!picture && side > 20f * d) {
+                paint.setColor(InkTok.surface());
+                canvas.drawPath(path, paint);
+                canvas.drawPath(drop, paint);
             }
             if (picture && side > 20f * d) {
                 if (top == null) {

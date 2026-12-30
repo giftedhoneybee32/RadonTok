@@ -33,8 +33,7 @@ public final class SpeedGesture {
         try {
             if (listener == null || target == null || event == null) return false;
             if (event.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
-            final float rate=Playback.hold(event.getRawX()<target.getRootView().getWidth()/2f);
-            if(rate==NATIVE)return false;
+            if (Math.abs(PlayerTools.speed() - NATIVE) < 0.01f) return false;
             Object inside = read(listener, "l0");
             final Object component = inside == null ? listener : inside;  // LX/16wu is its own
             if (watching != null) target.removeCallbacks(watching);
@@ -42,25 +41,13 @@ public final class SpeedGesture {
             // for the two seconds in which a hold either starts or was a tap
             watching = new Runnable() {
                 private int looks;
-                private boolean started;
 
                 @Override
                 public void run() {
                     if (watching != this) return;
-                    Object edge=ability(component);
-                    if (isSpeeding(edge)) {
-                        if(!started){
-                            started=true;
-                            if(!Playback.applyRate(rate))try{NativeRead.floating(edge,"Br",rate);}catch(Exception ignored){}
-                            SpeedRow.indicator(target,rate);
-                            target.postDelayed(()->{if(watching==this)SpeedRow.indicator(target,rate);},120);
-                        }
-                        if(target.isAttachedToWindow()){target.postDelayed(this,100L);return;}
-                    }
-                    if(started){
-                        watching=null;
-                        SpeedRow.restore();
-                        if(Playback.selected!=1f)Playback.applyRate(Playback.selected);
+                    if (isSpeeding(ability(component))) {
+                        watching = null;
+                        PlayerTools.applyHoldRate();
                         return;
                     }
                     if (++looks < 40 && target.isAttachedToWindow()) target.postDelayed(this, 50L);
@@ -74,8 +61,12 @@ public final class SpeedGesture {
     }
 
     private static Object ability(Object component) {
-        Object edge=read(component,"LLJLIL");
-        return edge!=null ? edge:read(component,"LLJJL");
+        Object edge = read(component, "LLJL"); // LX/16wu owns the actual speed touch path.
+        if (edge != null) return edge;
+        edge = read(component, "LLJJL");
+        if (edge != null) return edge;
+        // Older feed component layout keeps EdgeSpeedupAbility in a Kotlin lazy.
+        return call(read(component, "LLJLLIL"), "getValue");
     }
 
     private static boolean isSpeeding(Object ability) {

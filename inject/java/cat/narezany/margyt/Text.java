@@ -71,7 +71,7 @@ final class Text {
     static final String DL_LOW=pick("Минимальное доступное","Мінімальна доступна","Lowest available");
     static final String DL_AUDIO=pick("Только звук","Лише звук","Audio only");
     static final String FRAME_QUALITY=pick("Размер кадра","Розмір кадру","Frame size");
-    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия RadonTok.","Утримуйте «Надіслати» на відео, щоб відкрити дії RadonTok.","Hold Share on a video to open RadonTok actions.");
+    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия MargyT.","Утримуйте «Надіслати» на відео, щоб відкрити дії MargyT.","Hold Share on a video to open MargyT actions.");
     static final String APPLY=pick("Применить","Застосувати","Apply");
     static final String RAIL=pick("Кнопки видео","Кнопки відео","Video buttons");
     static final String RAIL_LIKE=pick("Лайк","Вподобайка","Like");
@@ -87,20 +87,20 @@ final class Text {
     static final String HIDDEN_RESTORE_ALL=pick("Вернуть всё","Повернути все","Restore all");
     static final String HIDDEN_NEXT_PAGE=pick("Изменения применятся при следующей загрузке ленты.","Зміни застосуються під час наступного завантаження стрічки.","Changes apply when the feed next loads.");
 
-    static final String ROW = pick("Настройки RadonTok", "Налаштування RadonTok", "RadonTok settings");
+    static final String ROW = pick("Настройки MargyT", "Налаштування MargyT", "MargyT settings");
     static final String UPDATE_UNAVAILABLE = pick(
-            "Источник обновлений RadonTok ещё не настроен",
-            "Джерело оновлень RadonTok ще не налаштовано",
-            "The RadonTok update source is not configured yet");
+            "Источник обновлений MargyT ещё не настроен",
+            "Джерело оновлень MargyT ще не налаштовано",
+            "The MargyT update source is not configured yet");
     static final String DIAGNOSTICS = pick("Диагностика", "Діагностика", "Diagnostics");
     static final String COPY_DIAGNOSTICS = pick("Копировать диагностику",
             "Копіювати діагностику", "Copy diagnostics");
     static final String PROFILE_STYLE = pick("Оформление профиля",
             "Оформлення профілю", "Profile style");
     static final String LITE_GOOGLE = pick(
-            "Вход через Google в RadonTok Lite не работает. Войди по почте или номеру телефона.",
-            "Вхід через Google у RadonTok Lite не працює. Увійди за поштою або номером телефону.",
-            "Signing in with Google does not work in RadonTok Lite. Use your e-mail or phone number.");
+            "Вход через Google в MargyT Lite не работает. Войди по почте или номеру телефона.",
+            "Вхід через Google у MargyT Lite не працює. Увійди за поштою або номером телефону.",
+            "Signing in with Google does not work in MargyT Lite. Use your e-mail or phone number.");
     static final String APPEARANCE = pick("Внешний вид", "Зовнішній вигляд", "Appearance");
     static final String DESIGN = pick("Стиль интерфейса", "Стиль інтерфейсу", "Interface style");
     static final String DESIGN_NOTE = pick("Как выглядят меню и экраны TikTok", "Як виглядають меню й екрани TikTok", "How TikTok’s menus and screens look");
@@ -146,12 +146,12 @@ final class Text {
     static final String PROFILE_GLOW = pick("Мягкое свечение", "М’яке сяйво", "Subtle glow");
     static final String PROFILE_ANIMATED = pick("Анимировать градиент", "Анімувати градієнт", "Animate gradient");
     static final String PROFILE_SPEED = pick("Скорость градиента", "Швидкість градієнта", "Gradient speed");
-    static final String PROFILE_SHARE = pick("Показывать стиль другим RadonTok",
-            "Показувати стиль іншим RadonTok", "Share style with other RadonTok users");
+    static final String PROFILE_SHARE = pick("Показывать стиль другим MargyT",
+            "Показувати стиль іншим MargyT", "Share style with other MargyT users");
     static final String PROFILE_SHARE_WAIT = pick(
-            "Общий стиль станет доступен после подключения HTTPS-сервера RadonTok",
-            "Спільний стиль стане доступним після підключення HTTPS-сервера RadonTok",
-            "Shared style needs a RadonTok HTTPS service");
+            "Общий стиль станет доступен после подключения HTTPS-сервера MargyT",
+            "Спільний стиль стане доступним після підключення HTTPS-сервера MargyT",
+            "Shared style needs a MargyT HTTPS service");
     static final String STORE_OFFLINE = pick("Магазин плагинов недоступен без HTTPS-сервера",
             "Магазин плагінів недоступний без HTTPS-сервера",
             "Plugin store needs an HTTPS service");
@@ -172,8 +172,8 @@ final class Text {
     static final String THEME_PRESETS_NOTE = pick("Классическая, синяя, Вайс-Сити или исходная тема TikTok",
             "Класична, синя, Вайс-Сіті або початкова тема TikTok",
             "Classic, blue, Vice City or original TikTok theme");
-    static final String OPEN_TTCUZ_SITE = pick("Инструкции на сайте RadonTok",
-            "Інструкції на сайті RadonTok", "Instructions on the RadonTok site");
+    static final String OPEN_TTCUZ_SITE = pick("Инструкции на сайте MargyT",
+            "Інструкції на сайті MargyT", "Instructions on the MargyT site");
     static final String THEME_COLOURS = pick("Цвета интерфейса",
             "Кольори інтерфейсу", "Interface colours");
     static final String THEME_COLOURS_NOTE = pick("Для светлой и тёмной темы цвета свои.", "Для світлої й темної теми кольори свої.", "The light and the dark theme keep colours of their own.");
@@ -181,7 +181,7 @@ final class Text {
     static final String REGION = pick("Регион", "Регіон", "Region");
 
     static final String CHANGE_REGION = pick(
-            "Использовать выбранный регион", "Використовувати вибраний регіон", "Use selected region");
+            "Менять регион", "Змінювати регіон", "Change the region");
 
     static final String COUNTRY = pick("Страна", "Країна", "Country");
 
@@ -218,7 +218,7 @@ final class Text {
             "Скачать стикер", "Завантажити стікер", "Download the sticker");
 
     static final String STICKER_FAILED = pick(
-            "Не удалось сохранить стикер", "Не вдалося зберегти стікер",
+            "Не получилось сохранить стикер", "Не вдалося зберегти стікер",
             "Could not save the sticker");
 
     static final String SAVE_AVATARS_ON = pick(
@@ -251,7 +251,7 @@ final class Text {
             "Nothing to save yet -- open an avatar first");
 
     static final String AVATAR_FAILED = pick(
-            "Не удалось сохранить", "Не вдалося зберегти", "Could not save it");
+            "Не получилось сохранить", "Не вдалося зберегти", "Could not save it");
 
     static final String BADGE_OWNER = pick(
             "Автор исходного проекта", "Автор вихідного проєкту",
@@ -259,7 +259,6 @@ final class Text {
 
     static final String VIDEO = pick("Видео", "Відео", "Video");
 
-    static final String HOLIDAY_THEMES = pick("Праздничные темы", "Святкові теми", "Holiday themes");
     static final String THEME = pick("Тема", "Тема", "Theme");
 
     static final String LOADING_SHAPES = pick(
@@ -314,15 +313,15 @@ final class Text {
             "Тестовая сборка", "Тестова збірка", "A test build");
 
     static final String TEST_TEXT = pick(
-            "Это тестовая сборка RadonTok — она только для тех, кто поддержал "
-                    + "разработку. Настройки приложения откроются на аккаунте со значком "
+            "Это тестовая сборка MargyT — она только для тех, кто поддержал "
+                    + "разработку. Настройки мода откроются на аккаунте со значком "
                     + "поддержавшего; TikTok работает как обычно. Если значка нет, "
                     + "поставьте обычную версию с сайта.",
-            "Це тестова збірка RadonTok — вона лише для тих, хто підтримав "
+            "Це тестова збірка MargyT — вона лише для тих, хто підтримав "
                     + "розробку. Налаштування мода відкриються на акаунті зі значком "
                     + "того, хто підтримав; TikTok працює як завжди. Якщо значка "
                     + "немає, встановіть звичайну версію з сайту.",
-            "This is a test build of RadonTok, and it is for the people who paid "
+            "This is a test build of MargyT, and it is for the people who paid "
                     + "for the work. The mod's settings open on an account with the "
                     + "supporter badge; TikTok itself works as usual. Without the "
                     + "badge, install the ordinary version from the site.");
@@ -338,8 +337,12 @@ final class Text {
 
     static final String GRADIENT = pick("Градиент на ник", "Градієнт на нік", "Name gradient");
 
-    static final String GRADIENT_RAINBOW = pick("Радужные ники", "Райдужні імена", "Rainbow names");
-    static final String GRADIENT_NOTE = pick("Градиент применяется ко всем никам только на этом устройстве.", "Градієнт для всіх імен лише на цьому пристрої.", "Applies to all names on this device only.");
+    static final String GRADIENT_NOTE = pick("Видят все с MargyT. Менять можно раз в минуту.", "Бачать усі з MargyT. Змінювати можна раз на хвилину.", "Seen by everyone with MargyT. Can change once a minute.");
+
+    static final String GRADIENT_ONLY = pick(
+            "Только для поддержавших разработку",
+            "Лише для тих, хто підтримав розробку",
+            "For the people who supported the project");
 
     static final String GRADIENT_HUE = pick("Цвет", "Колір", "Hue");
     static final String GRADIENT_SAT = pick("Насыщенность", "Насиченість", "Saturation");
@@ -351,25 +354,136 @@ final class Text {
     static final String GRADIENT_OFF = pick("Убрать градиент", "Прибрати градієнт", "Take it off");
 
     static final String GRADIENT_SAVED = pick("Готово", "Готово", "Done");
+    static final String GRADIENT_REFUSED = pick(
+            "Сервер отказал. Раз в минуту, и только для поддержавших.",
+            "Сервер відмовив. Раз на хвилину, і лише для тих, хто підтримав.",
+            "The server said no. Once a minute, and supporters only.");
+    static final String GRADIENT_NO_ACCOUNT = pick(
+            "Сначала войди в аккаунт", "Спочатку увійди в акаунт", "Sign in first");
 
     // ------------------------------------------------ proving an account is yours
 
+    static final String PROVE = pick(
+            "Подтвердить аккаунт", "Підтвердити акаунт", "Prove the account is yours");
+
+    static final String PROVE_NOTE = pick(
+            "Без этого сервер не даст менять значки и градиент.",
+            "Без цього сервер не дасть змінювати значки й градієнт.",
+            "Without it the server will not let anything be changed.");
+
+    static final String PROVE_DONE = pick(
+            "Аккаунт подтверждён", "Акаунт підтверджено", "Account proved");
+
+    static final String PROVE_DONE_NOTE = pick(
+            "Можно менять значки, рамки, градиент и шрифт ника.",
+            "Можна змінювати значки, рамки, градієнт і шрифт ніка.",
+            "Badges, frames, the gradient and the name font can be changed now.");
+
+    static final String PROVE_HOW = pick(
+            "1. Скопируй код.\n"
+                    + "2. Вставь его в описание профиля в TikTok и сохрани.\n"
+                    + "3. Вернись сюда и нажми «Проверить».\n"
+                    + "Потом код можно убрать из описания.",
+            "1. Скопіюй код.\n"
+                    + "2. Встав його в опис профілю в TikTok і збережи.\n"
+                    + "3. Повернись сюди і натисни «Перевірити».\n"
+                    + "Потім код можна прибрати з опису.",
+            "1. Copy the code.\n"
+                    + "2. Put it in your TikTok bio and save.\n"
+                    + "3. Come back here and press Check.\n"
+                    + "The code can come out afterwards.");
+
+    static final String PROVE_WHY = pick(
+            "Так сервер убеждается, что аккаунт твой: в чужое описание никто "
+                    + "написать не может.",
+            "Так сервер переконується, що акаунт твій: у чужий опис ніхто "
+                    + "написати не може.",
+            "It is the one thing only the owner of an account can do.");
+
+    static final String PROVE_COPY = pick("Код скопирован", "Код скопійовано",
+            "Code copied");
+
+    static final String PROVE_TAP = pick(
+            "Нажми на код, чтобы скопировать",
+            "Натисни на код, щоб скопіювати",
+            "Tap the code to copy it");
+
+    static final String PROVE_FRESH = pick(
+            "Другой код", "Інший код", "A different code");
+
+    static final String PROVE_FRESH_DONE = pick(
+            "Код заменён, вставь новый в описание",
+            "Код замінено, встав новий в опис",
+            "Here is another one, put it in the bio");
+
+    static final String PROVE_CHECKING = pick(
+            "Смотрю твою страницу…", "Дивлюсь твою сторінку…", "Reading your page...");
+
+    static final String PROVE_NEED_NAME = pick(
+            "Не могу найти твою страницу по айди. Впиши свой ник и жми ещё раз.",
+            "Не можу знайти твою сторінку за айді. Впиши свій нік і тисни ще раз.",
+            "Your page cannot be found from the id. Write your name and press again.");
+
+    static final String PROVE_NAME = pick("твой ник без @", "твій нік без @",
+            "your name without the @");
+
+    static final String PROVE_NOT_YOURS = pick(
+            "Этот код просили не с этого телефона. Открой карточку заново.",
+            "Цей код просили не з цього телефона. Відкрий картку заново.",
+            "This code was asked for by another phone. Open the card again.");
+
+    static final String PROVE_HIDDEN = pick(
+            "Если TikTok прячет описание от других, впиши код в имя профиля: "
+                    + "оно обновляется сразу.",
+            "Якщо TikTok ховає опис від інших, впиши код в ім'я профілю: "
+                    + "воно оновлюється одразу.",
+            "If TikTok is holding your bio back, put the code in your profile "
+                    + "name instead: that shows up at once.");
+
+    static final String PROVE_CHECK = pick("Проверить", "Перевірити", "Check");
+
+    static final String PROVE_OK = pick(
+            "Готово, аккаунт твой", "Готово, акаунт твій", "Done, it is yours");
+
+    static final String PROVE_NOT_THERE = pick(
+            "Кода в описании не видно. Сохрани описание и жми ещё раз, "
+                    + "TikTok обновляет страницу не сразу.",
+            "Коду в описі не видно. Збережи опис і тисни ще раз, "
+                    + "TikTok оновлює сторінку не одразу.",
+            "The code is not on the page yet. Save the bio and press again, "
+                    + "TikTok takes a moment to show it.");
+
+    static final String PROVE_OTHER_NAME = pick(
+            "Этот ник принадлежит другому аккаунту",
+            "Цей нік належить іншому акаунту",
+            "That name belongs to another account");
+
+    static final String PROVE_NO_TIKTOK = pick(
+            "TikTok не ответил, попробуй ещё раз",
+            "TikTok не відповів, спробуй ще раз",
+            "TikTok did not answer, try again");
+
+    static final String PROVE_NO_SERVER = pick(
+            "Сервер не отвечает", "Сервер не відповідає", "The server is not answering");
+
+    static final String PROVE_STALE = pick(
+            "Код устарел. Вот новый, вставь его.",
+            "Код застарів. Ось новий, встав його.",
+            "That code ran out. Here is a new one.");
+
+    static final String PROVE_TOO_OFTEN = pick(
+            "Слишком часто, подожди немного", "Занадто часто, зачекай трохи",
+            "Too often, wait a moment");
+
+    static final String PROVE_NO_ACCOUNT = pick(
+            "Сначала войди в аккаунт", "Спочатку увійди в акаунт", "Sign in first");
+
+    static final String PROVE_FAILED = pick(
+            "Не вышло", "Не вийшло", "That did not work");
+
     // ----------------------------------------------- fixes without an apk
 
-    static final String RADON_APPEARANCE = pick("Интерфейс и тема", "Інтерфейс і тема", "Interface and theme");
-    static final String REGION_OFF = pick("Регион устройства", "Регіон пристрою", "Device region");
-    static final String HOLIDAY_AUTO = pick("Авто по дате", "Авто за датою", "By date");
-    static final String HOLIDAY_OFF = pick("Выключено", "Вимкнено", "Off");
-    static final String PREVIEW_THEMES = pick("Предпросмотр тем", "Попередній перегляд тем", "Preview themes");
-    static final String BUILD_AND_UPDATES = pick("Обновления и о сборке", "Оновлення та збірка", "Updates and build");
-    static final String BUILD_INFO = pick("О сборке", "Про збірку", "Build details");
-    static final String PROJECT_CREDITS = pick("Авторы и лицензия", "Автори та ліцензія", "Credits and license");
-    static final String OTHER_SETTINGS = pick("Прочие настройки", "Інші налаштування", "Other settings");
     static final String MADE_BY = pick(
-            "RadonTok — модифицированный форк GiftedHoneyBee33. Автор MargyT с ним не связан и его не выпускает.",
-            "RadonTok — модифікований форк GiftedHoneyBee33. Автор MargyT з ним не пов’язаний і його не випускає.",
-            "RadonTok is a modified fork by GiftedHoneyBee33, independent of and not released by MargyT’s author.")
-            + "\nMargyT · " + pick(
             "Сделал @narezany · GPL-3.0 с доп. условиями",
             "Зробив @narezany · GPL-3.0 з дод. умовами",
             "Made by @narezany · GPL-3.0 with additional terms");
@@ -413,7 +527,7 @@ final class Text {
             "Выбрать .ttf или .otf", "Обрати .ttf або .otf", "Pick a .ttf or .otf");
 
     static final String FONT_FAILED = pick(
-            "Не удалось прочитать шрифт", "Не вдалося прочитати шрифт",
+            "Не получилось прочитать шрифт", "Не вдалося прочитати шрифт",
             "That file is not a font this phone can read");
 
     static final String EMOJI = pick("Шрифт эмодзи", "Шрифт емодзі", "Emoji");
@@ -425,19 +539,66 @@ final class Text {
     static final String EMOJI_FILE = pick("Свой файл", "Свій файл", "A file of your own");
     static final String EMOJI_PREVIEW = "😀  🐱  🫶  👩🏽‍💻  🇷🇺  1️⃣";
 
-    static final String EMOJI_NOTE = pick("Наборы доступны на Android 10 и выше.", "Усі паки вже в моді. Потрібен Android 10 і вище.", "All packs are built in. Needs Android 10 or later.");
+    static final String EMOJI_NOTE = pick("Все паки уже в моде. Нужен Android 10 и выше.", "Усі паки вже в моді. Потрібен Android 10 і вище.", "All packs are built in. Needs Android 10 or later.");
 
     static final String EMOJI_READY = pick(
-            "Перезапустите приложение для применения изменений", "Готово — перезапусти застосунок",
+            "Готово — перезапусти приложение", "Готово — перезапусти застосунок",
             "Done -- restart the app");
 
     // ---------------------------------------------------------- the icon
 
     static final String ICON = pick("Иконка", "Іконка", "The icon");
 
-    static final String ICON_NOTE = pick("Цветовые варианты значка RadonTok", "Кольорові варіанти значка RadonTok", "RadonTok icon colours");
+    static final String ICON_NOTE = pick(
+            "Иконки с конкурса. Хочешь, чтобы твоя была здесь — участвуй.",
+            "Іконки з конкурсу. Хочеш, щоб твоя була тут — бери участь.",
+            "These came from a contest. Enter it if you want yours here.");
 
-    static final String ICON_DEFAULT = pick("RadonTok", "Звичайний RadonTok", "Classic RadonTok");
+    static final String ICON_CONTEST = pick(
+            "Участвовать в конкурсе", "Взяти участь у конкурсі", "Enter the contest");
+
+    static final String ICON_DEFAULT = pick("Обычный MargyT", "Звичайний MargyT", "Classic MargyT");
+
+    // -------------------------------------------------------- the donation
+
+    static final String DONATE_BANNER = pick(
+            "Значок за поддержку", "Значок за підтримку", "A badge for supporting");
+
+    static final String DONATE_BANNER_TEXT = pick(
+            "От 250 ₽ или 300 ⭐: значок, рамка профиля только для поддержавших, градиент на ник и закрытый чат.",
+            "Від 250 ₽ або 300 ⭐: значок, рамка профілю лише для тих, хто підтримав, градієнт на нік і закритий чат.",
+            "From 250 ₽ or 300 ⭐: a badge, a profile frame only supporters have, a gradient name and the private chat.");
+
+    static final String DONATE_BANNER_BUTTON = pick(
+            "Поддержать", "Підтримати", "Support");
+
+    static final String DONATE_BANNER_WRITE = pick(
+            "Сообщения каналу", "Повідомлення каналу", "Message the channel");
+
+    static final String DONATE_STEP_PAY = pick(
+            "1. Переведите от 250 ₽ или 300 ⭐", "1. Переказати від 250 ₽ або 300 ⭐", "1. Send 250 ₽ or 300 ⭐ or more");
+
+    static final String DONATE_STEP_ID = pick(
+            "2. Скопируйте свой ID", "2. Скопіюйте свій ID", "2. Copy your ID");
+
+    static final String DONATE_ID_NOTE = pick(
+            "Нажмите на ID, он скопируется. По нему выдаётся значок.",
+            "Натисніть на ID, він скопіюється. За ним видається значок.",
+            "Tap the ID to copy it. The badge is given to this account.");
+
+    static final String DONATE_STEP_WRITE = pick(
+            "3. Напишите в канал", "3. Напишіть у канал", "3. Write to the channel");
+
+    static final String DONATE_WRITE_NOTE = pick(
+            "Пришлите чек и ID", "Надішліть чек і ID", "Send the receipt and the ID");
+
+    static final String DONATE_AFTER = pick(
+            "Значок выдаётся вручную, обычно в течение дня. Золотая рамка профиля, градиент на ник и "
+                    + "ссылка в закрытый чат придут вместе с ним.",
+            "Значок видається вручну, зазвичай протягом дня. Золота рамка профілю, градієнт на нік і "
+                    + "посилання в закритий чат прийдуть разом із ним.",
+            "The badge is given by hand, usually within a day. The golden profile frame, the gradient "
+                    + "on your name and the link to the closed chat come with it.");
 
     static final String TIKTOK_FEATURES = pick("Функции TikTok", "Функції TikTok", "TikTok features");
     static final String TIKTOK_FEATURES_NOTE = pick("Функции TikTok, которые он пока даёт не всем. Некоторые могут работать криво.", "Функції TikTok, які він поки дає не всім. Деякі можуть працювати криво.", "TikTok features not everyone has yet. Some may not work quite right.");
@@ -455,6 +616,7 @@ final class Text {
             "TikTok's new profile look");
 
     static final String NAV_CAPSULE = pick("Material 3: нижняя панель", "Material 3: нижня панель", "Material 3: tab bar");
+    static final String NAV_CLASSIC = pick("Старая нижняя панель", "Стара нижня панель", "Old tab bar");
 
     static final String MD3_FEED = pick("Material 3: лента", "Material 3: стрічка", "Material 3: feed");
     static final String MD3_PROFILE = pick("Material 3: профиль", "Material 3: профіль", "Material 3: profile");
@@ -491,8 +653,46 @@ final class Text {
     static final String SHAPE_HEXAGON = pick("Шестиугольник", "Шестикутник", "Hexagon");
     static final String SHAPE_HEART = pick("Сердце", "Серце", "Heart");
 
+    static final String SCREAMER_SOUND = pick("Звук скримера", "Звук скримера", "Screamer sound");
     static final String CHIP_TEMPORARY = pick("ВРЕМЕННО", "ТИМЧАСОВО", "FOR NOW");
     static final String CHIP_COLLAB = pick("КОЛЛАБ", "КОЛАБ", "COLLAB");
+
+    static final String FUN = pick("Смешнявки", "Смішнявки", "Silly things");
+    static final String FUN_LAG = pick("Лаги", "Лаги", "Lag");
+    static final String FUN_SLOP = pick("Материал слоп", "Матеріал слоп", "Material Slop");
+    static final String LAG_NOTE = pick("ну лаги че еще", "ну лаги шо ще", "well, lag, what else");
+    static final String LAG_TITLE = pick("Приложение MargyT не отвечает", "Додаток MargyT не відповідає", "MargyT isn't responding");
+    static final String LAG_QUESTION = pick("Закрыть приложение?", "Закрити додаток?", "Close app?");
+    static final String LAG_CLOSE = pick("Закрыть", "Закрити", "Close");
+    static final String LAG_WAIT = pick("Подождать", "Зачекати", "Wait");
+    static final String LAG_FIX = pick("Починить", "Полагодити", "Fix");
+    static final String FUN_AVARIYKA = pick("Мега супер дупер аварийки", "Мега супер дупер аварійки", "Mega super duper emergency popups");
+    static final String PAGE_AVARIYKA_NOTE = pick("Окна «срочно обновись в нашем телеграме», как в старых модах", "Вікна «терміново оновись у нашому телеграмі», як у старих модах", "\u201CUpdate now in our Telegram\u201D windows, like old mods had");
+    static final String AVARIYKA_NOTE = pick("Иногда выскакивает фейковое «аварийное обновление», как в старых модах. Никуда не ведёт.", "Іноді вискакує фейкове «аварійне оновлення», як у старих модах. Нікуди не веде.", "Now and then a fake “emergency update” pops up, like in old mods. It leads nowhere.");
+    static final String FUN_RUBBLE = pick("Рассыпать интерфейс", "Розсипати інтерфейс", "Shatter the interface");
+    static final String RUBBLE_NOTE = pick("Кнопки и надписи падают и катаются, если наклонять телефон. Всё вернётся на место, если выключить или перезапустить TikTok.", "Кнопки й написи падають і котяться, якщо нахиляти телефон. Усе повернеться, якщо вимкнути або перезапустити TikTok.", "Buttons and labels fall and roll as you tilt the phone. Everything goes back when you turn it off or restart TikTok.");
+    static final String FUN_TILCAYO_RUN = pick("Бегающие тилкайо", "Бігаючі тілкайо", "Running tilcayos");
+    static final String TILCAYO_RUN_NOTE = pick("Внизу экрана бегают толстые тилкайо. Нажми на кота, чтобы погладить, зажми, чтобы почесать, нажми два раза, чтобы покормить, много раз, чтобы пощекотать, или схвати и подкинь.", "Унизу екрана бігають товсті тілкайо. Натисни на кота, щоб погладити, затисни, щоб почухати, натисни двічі, щоб погодувати, багато разів, щоб полоскотати, або схопи й підкинь.", "Fat tilcayos run along the bottom of the screen. Tap one to pet it, hold to scratch, tap twice to feed, tap a lot to tickle, or grab and toss it.");
+    static final String TILCAYO_SKINS = pick("Скин тилкайо", "Скін тілкайо", "Tilcayo skin");
+    static final String[] TILCAYO_SKIN_NAMES = {pick("Обычный", "Звичайний", "Classic"), pick("Инопланетянин", "Іншопланетянин", "Alien"),
+            pick("Золотой", "Золотий", "Gold"), pick("Королевский", "Королівський", "Royal"), pick("Флоулесс", "Флоулес", "Flawless"),
+            pick("Тако", "Тако", "Taco"), pick("Арбуз", "Кавун", "Watermelon"), pick("Колбаса", "Ковбаса", "Sausage"),
+            pick("Санта", "Санта", "Santa"), pick("Рэпер", "Репер", "Rapper"), pick("Снежный", "Сніжний", "Snowy")};
+    static final String TILCAYO_SKIN_AUTHOR = pick("автор: %s", "автор: %s", "by %s");
+    static final String TILCAYO_SKIN_LOCKED = pick("Золотой тилкайо только у тех, кто поддержал MargyT", "Золотий тілкайо лише в тих, хто підтримав MargyT",
+            "The gold tilcayo is for those who supported MargyT");
+    static final String TILCAYO_PURR = pick("мур", "мур", "purr");
+    static final String TILCAYO_NOM = pick("ням!", "ням!", "nom!");
+    static final String TILCAYO_HEHE = pick("хи-хи", "хі-хі", "hehe");
+    static final String TILCAYO_WHEE = pick("уиии!", "уііі!", "wheee!");
+    static final String FUN_NOTE = pick("Скримеры, тилкайо и прочее",
+            "Скримери, тілкайо та інше", "Screamers, tilcayo and the rest");
+    static final String FUN_HELP = pick("Ни для чего не нужное. Само ничего не включится.", "Ні для чого не потрібне. Само нічого не ввімкнеться.", "Good for nothing. Nothing here turns on by itself.");
+    static final String FUN_SCREAMERS = pick("Скримеры", "Скримери", "Screamers");
+    static final String SCREAMERS_NOTE = pick("Иногда на весь экран выскакивает орущий тилкайо.", "Іноді на весь екран вискакує тілкайо, що репетує.", "Now and then a screaming tilkayo fills the screen.");
+    static final String SCREAMER_NOW = pick("Показать сейчас", "Показати зараз", "Show one now");
+    static final String FUN_CAT = pick("Жирный тилкайо", "Жирний тілкайо", "Fat tilcayo");
+
 
     static final String DEV_FLAGS = pick("Флаги TikTok", "Прапорці TikTok", "TikTok flags");
     static final String DEV_FLAGS_NOTE = pick("Все флаги и их значения", "Усі прапорці та їхні значення",
@@ -505,7 +705,7 @@ final class Text {
     static final String FLAGS_AGAIN = pick("Включить снова", "Увімкнути знову", "Switch them back on");
     static final String FLAGS_SEARCH = pick("Часть названия флага", "Частина назви прапорця",
             "Part of a flag's name");
-    static final String FLAGS_LOADING = pick("Загрузка флагов…", "Читаю список прапорців…",
+    static final String FLAGS_LOADING = pick("Читаю список флагов…", "Читаю список прапорців…",
             "Reading the list of flags…");
     static final String FLAGS_NO_LIST = pick("В этой версии TikTok список флагов не нашёлся.",
             "У цій версії TikTok список прапорців не знайшовся.",
@@ -532,6 +732,22 @@ final class Text {
 
     static final String SPEED_LOCK = pick("Закрепление скорости", "Закріплення швидкості", "Speed lock");
 
+    static final String REMIND_TITLE = pick(
+            "Нравится MargyT?", "Подобається MargyT?", "Enjoying MargyT?");
+
+    static final String REMIND_TEXT = pick(
+            "Поддержи разработку: значок рядом с ником, рамка профиля только для поддержавших, "
+                    + "градиент на ник и закрытый чат.",
+            "Підтримай розробку: значок поруч із ніком, рамка профілю лише для тих, хто підтримав, "
+                    + "градієнт на нік і закритий чат.",
+            "Support the making of it: a badge beside your name, a profile frame only supporters "
+                    + "have, a gradient on the name and the private chat.");
+
+    static final String REMIND_MORE = pick("Подробнее", "Докладніше", "Tell me more");
+
+    static final String REMIND_NEVER = pick(
+            "Больше не напоминать", "Більше не нагадувати", "Never remind me");
+
     static final String STREAK_ALL = pick(
             "Отправить огонёк всем", "Надіслати вогник усім", "Send the flame to everyone");
 
@@ -553,7 +769,7 @@ final class Text {
             "Choose a streak sticker first (text is not available yet)");
 
     static final String STREAK_ALL_NO_CHATS = pick(
-            "Откройте чаты TikTok для синхронизации серий",
+            "Сначала открой список чатов TikTok, чтобы мод увидел серии",
             "Спочатку відкрий список чатів TikTok, щоб мод побачив серії",
             "Open the TikTok chat list first so the mod can see your streaks");
 
@@ -565,6 +781,17 @@ final class Text {
 
     static final String STREAK_ALL_DONE = pick(
             "Отправлено: %1$d из %2$d", "Надіслано: %1$d з %2$d", "Sent: %1$d of %2$d");
+
+    static final String CAT_FROM = pick("Принёс", "Приніс", "Brought by");
+
+    static final String CAT_YOURS = pick(
+            "Хочешь своего кота здесь? Напиши @narezany в Telegram",
+            "Хочеш свого кота тут? Напиши @narezany в Telegram",
+            "Want your cat here? Write to @narezany on Telegram");
+
+    static final String CAT_WAIT = pick(
+            "Коты ещё едут, попробуй ещё раз", "Коти ще їдуть, спробуй ще раз",
+            "The cats are still on their way; try again");
 
     static final String HIDE_LIVE = pick(
             "Скрыть трансляции", "Сховати трансляції", "Hide live rooms");
@@ -621,6 +848,23 @@ final class Text {
             "Не чаще раза в минуту", "Не частіше разу на хвилину",
             "Once a minute at most");
 
+    static final String FREE_BADGE = pick(
+            "Бесплатный значок олда!", "Безкоштовний значок олда!",
+            "A free badge for the old lot");
+
+    static final String FREE_BADGE_TEXT = pick(
+            "Бирюзовый значок «Использовал MargyT до 24-го сентября». "
+                    + "После 24-го его больше не выдадут, ни за что.",
+            "Бірюзовий значок «Користувався MargyT до 24-го вересня». "
+                    + "Після 24-го його більше не видадуть, ні за що.",
+            "A turquoise badge that says you were here before the 24th of "
+                    + "September. After that nobody gets one, at any price.");
+
+    static final String FREE_BADGE_TAKE = pick("Забрать", "Забрати", "Take it");
+
+    static final String FREE_BADGE_GOT = pick(
+            "Значок твой", "Значок твій", "It is yours");
+
     static final String ALWAYS_DATE = pick(
             "Дата под каждым видео", "Дата під кожним відео",
             "The date on every video");
@@ -643,7 +887,7 @@ final class Text {
 
     static final String STORE_GET = pick("Поставить", "Поставити", "Get it");
     static final String STORE_ANYWAY = pick("Всё равно", "Все одно", "Anyway");
-    static final String STORE_GETTING = pick("Загрузка плагина", "Завантажую плагін",
+    static final String STORE_GETTING = pick("Качаю плагин", "Завантажую плагін",
             "Fetching the plugin");
     static final String STORE_GOT = pick("Готово, перезапусти приложение",
             "Готово, перезапусти застосунок", "Done -- restart the app");
@@ -653,7 +897,7 @@ final class Text {
             "Для другой версии TikTok", "Для іншої версії TikTok",
             "For a different TikTok");
 
-    static final String STORE_NOTE = pick("Устанавливайте плагины только из проверенных источников: они работают в TikTok с твоим аккаунтом.", "Став лише ті плагіни, яким довіряєш: вони працюють у TikTok з твоїм акаунтом.", "Install only plugins you trust: they run inside TikTok with your account.");
+    static final String STORE_NOTE = pick("Ставь только те плагины, которым доверяешь: они работают в TikTok с твоим аккаунтом.", "Став лише ті плагіни, яким довіряєш: вони працюють у TikTok з твоїм акаунтом.", "Install only plugins you trust: they run inside TikTok with your account.");
 
     static final String SAVE = pick("Сохранить", "Зберегти", "Save");
 
@@ -813,18 +1057,22 @@ final class Text {
     static final String UPDATE_THERE_IS = pick(
             "Вышла версия", "Вийшла версія", "There is a version");
 
-    static final String UPDATE_CONFIG_READY = pick("Данные обновлены. Перезапустите приложение", "Дані оновлено. Перезапусти застосунок", "Data updated. Restart the app");
     static final String UPDATE_GET = pick("Скачать", "Завантажити", "Get it");
+    static final String UPDATE_IN_STORE = pick("Обновления выходят в Margy Store, данные остаются.", "Оновлення виходять у Margy Store, дані лишаються.", "Updates come out in Margy Store, and your data stays.");
+    static final String UPDATE_GET_STORE = pick(
+            "Margy Store у тебя ещё нет, его можно скачать отсюда.", "Margy Store у тебе ще немає, його можна завантажити звідси.", "You don't have Margy Store yet; get it here.");
+    static final String UPDATE_OPEN_STORE = pick("Открыть Margy Store", "Відкрити Margy Store", "Open Margy Store");
+    static final String UPDATE_DOWNLOAD_STORE = pick("Скачать Margy Store", "Завантажити Margy Store", "Get Margy Store");
 
     static final String UPDATE_LATER = pick("Назад", "Назад", "Back");
 
     static final String UPDATE_NEVER = pick(
             "Больше не напоминать", "Більше не нагадувати", "Stop reminding me");
 
-    static final String UPDATE_GETTING = pick("Загрузка", "Завантажую", "Getting it");
+    static final String UPDATE_GETTING = pick("Скачиваю", "Завантажую", "Getting it");
 
     static final String UPDATE_FAILED = pick(
-            "Не удалось скачать", "Не вдалося завантажити", "Could not get it");
+            "Не получилось скачать", "Не вдалося завантажити", "Could not get it");
 
     static final String UPDATE_NONE = pick(
             "Уже последняя версия", "Вже остання версія", "This is the latest");
@@ -833,7 +1081,7 @@ final class Text {
             "Сервер не ответил", "Сервер не відповів", "The server did not answer");
 
     static final String UPDATE_ALLOW = pick(
-            "Для продолжения разрешите установку из этого источника.",
+            "Разрешите установку из этого источника, и я поставлю",
             "Дозвольте встановлення з цього джерела, і я поставлю",
             "Allow installing from this source and it will go on");
 
@@ -845,11 +1093,12 @@ final class Text {
             "Remind me about updates");
 
     static final String UPDATE_INSTALL = pick(
-            "Установить обновление", "Встановити завантажене", "Install what was downloaded");
+            "Установить скачанное", "Встановити завантажене", "Install what was downloaded");
 
     static final String VERSIONS = pick("Версии", "Версії", "Versions");
 
-    static final String SOURCE = pick("Исходный проект", "Оригінальний проєкт", "Original project");
+    static final String SOURCE = pick("Исходники", "Вихідники", "Source");
+
 
     static final String CHANNEL_TITLE = pick("Канал", "Канал", "Channel");
 
@@ -866,29 +1115,95 @@ final class Text {
             "Люди, без яких мода б не було.",
             "The people the mod would not exist without.");
 
-    static final String THANKS_OWNER = pick("Автор исходного проекта", "Автор оригіналу", "Original author");
+    static final String THANKS_OWNER = pick(
+            "Владелец мода", "Власник мода", "The mod's owner");
+
+    static final String THANKS_AI = pick(
+            "Помог с разработкой",
+            "Допоміг із розробкою",
+            "Helped with development");
 
     static final String BADGES = pick("Значки", "Значки", "Badges");
 
     static final String SEARCH_BADGES = pick(
-            "значок значки роли команда аккаунт",
-            "значок значки ролі команда акаунт",
+            "значок значки порядок подтверждение аккаунт",
+            "значок значки порядок підтвердження акаунт",
             "badge badges order proof account");
+
+    static final String THANKS_CLAUDE = pick(
+            "Написал большую часть того, что в моде есть",
+            "Написав більшу частину того, що в моді є",
+            "Wrote most of what is in the mod");
+
+    static final String PROVE_COMMENT_GOING = pick(
+            "Оставляю комментарий с кодом и жду сервер. Несколько секунд, потом он удалится.",
+            "Залишаю коментар з кодом і чекаю сервер. Кілька секунд, потім він видалиться.",
+            "Leaving a comment with the code and waiting for the server. A few seconds, then it is deleted.");
+
+    static final String PROVE_AUTO_GOING = pick(
+            "Ставлю код в описание и жду сервер. Около минуты.",
+            "Ставлю код в опис і чекаю сервер. Близько хвилини.",
+            "Putting the code in your bio and waiting for the server. About a minute.");
+
+    static final String PROVE_AUTO_NO_ROOM = pick(
+            "В описании не хватает места для кода. Подтверди вручную.",
+            "В описі бракує місця для коду. Підтвердь вручну.",
+            "There is no room in the bio for the code. Do it by hand.");
+
+    static final String PROVE_AUTO_BUSY = pick(
+            "Проверка уже идёт", "Перевірка вже триває", "Already checking");
+
+    static final String PROVE_AUTO_STOPPED = pick(
+            "Само не получилось. Прежнее описание на месте.",
+            "Само не вийшло. Попередній опис на місці.",
+            "It could not be done for you. Your bio is as it was.");
+
+    static final String PROVE_AUTO_NO_CODE = pick(
+            "Сервер не выдал код", "Сервер не видав код", "The server gave no code");
+
+    static final String PROVE_AUTO_NOT_SAVED = pick(
+            "TikTok не сохранил описание",
+            "TikTok не зберіг опис",
+            "TikTok did not save the bio");
+
+    static final String PROVE_AUTO_CHANGED = pick(
+            "Описание поменялось по ходу, я его не трогаю",
+            "Опис змінився в процесі, я його не чіпаю",
+            "The bio changed meanwhile, so it is left alone");
+
+    static final String PROVE_AUTO_NOT_FOUND = pick(
+            "Сервер не увидел код в профиле. Описание вернул.",
+            "Сервер не побачив код у профілі. Опис повернув.",
+            "The server did not see the code on the profile. The bio is back.");
+
+    static final String THANKS_TTCUZ = pick(
+            "Автор ttcuz, часть функций пришла оттуда",
+            "Автор ttcuz, частина функцій прийшла звідти",
+            "Wrote ttcuz, where a share of the features came from");
+
+    static final String DONATE = pick("Поддержать", "Підтримати", "Support the project");
+
+    static final String DONATE_NOTE = pick("Спасибо, что поддерживаешь мод.", "Дякуємо, що підтримуєш мод.", "Thank you for supporting the mod.");
 
     static final String CARD = pick("Карта", "Картка", "Card");
 
     static final String TAP_TO_COPY = pick(
-            "Нажмите для копирования", "Натисни, щоб скопіювати", "Tap to copy");
+            "Нажми, чтобы скопировать", "Натисни, щоб скопіювати", "Tap to copy");
+
+    static final String YOOMONEY = pick("ЮMoney", "ЮMoney", "YooMoney");
+
+    static final String YOOMONEY_NOTE = pick(
+            "Перевод напрямую", "Переказ напряму", "Straight to the transfer page");
 
     // The administration's mark on a profile.
     static final String VERDICT_GOOD = pick("✅ Рекомендуемый", "✅ Рекомендований", "✅ Recommended");
     static final String VERDICT_BAD = pick("⛔ Не рекомендуемый", "⛔ Не рекомендований", "⛔ Not recommended");
-    static final String VERDICT_PROVE = pick("Действие недоступно", "Дія недоступна", "Action unavailable");
+    static final String VERDICT_PROVE = pick("Сначала подтверди аккаунт в настройках значков", "Спершу підтвердь акаунт у налаштуваннях значків", "Prove the account in the badge settings first");
     static final String VERDICT_MARK = pick("Пометить аккаунт", "Позначити акаунт", "Mark this account");
     static final String VERDICT_REASON = pick("Причина", "Причина", "Reason");
     static final String VERDICT_DROP = pick("Снять пометку", "Зняти позначку", "Remove the mark");
     static final String VERDICT_SAVED = pick("Пометка сохранена", "Позначку збережено", "Mark saved");
-    static final String VERDICT_FAILED = pick("Не удалось сохранить пометку", "Не вдалося зберегти позначку", "Could not save the mark");
+    static final String VERDICT_FAILED = pick("Не получилось сохранить пометку", "Не вдалося зберегти позначку", "Could not save the mark");
 
     static final String ICON_LEGACY = pick("Legacy", "Legacy", "Legacy");
     static final String DOWNLOAD_WINDOW = pick("Своё окно скачивания", "Власне вікно завантаження", "The mod's download window");
@@ -908,7 +1223,7 @@ final class Text {
     static final String CUSTOM_ICON_WHOLE = pick("Целиком", "Повністю", "Whole");
     static final String CUSTOM_ICON_NAME = pick("Название", "Назва", "Name");
     static final String CUSTOM_ICON_PIN = pick("На рабочий стол", "На робочий стіл", "Add to home screen");
-    static final String CUSTOM_ICON_FAILED = pick("Не удалось открыть картинку", "Не вдалося відкрити картинку", "Could not open the picture");
+    static final String CUSTOM_ICON_FAILED = pick("Не получилось открыть картинку", "Не вдалося відкрити картинку", "Could not open the picture");
     static final String CUSTOM_ICON_UNSUPPORTED = pick("Этот рабочий стол не умеет добавлять ярлыки", "Цей робочий стіл не вміє додавати ярлики", "This home screen cannot add shortcuts");
 
     // the owner's admin inside TikTok
@@ -920,7 +1235,7 @@ final class Text {
     static final String ADMIN_CONFIRM = pick("Подтвердить", "Підтвердити", "Confirm");
     static final String ADMIN_WRONG = pick("Код не подошёл", "Код не підійшов", "Wrong code");
     static final String ADMIN_EXPIRED = pick("Код устарел, открой админку заново", "Код застарів, відкрий адмінку знову", "The code expired, open the admin again");
-    static final String ADMIN_FAILED = pick("Не удалось", "Не вийшло", "That did not work");
+    static final String ADMIN_FAILED = pick("Не получилось", "Не вийшло", "That did not work");
     static final String ADMIN_BADGES = pick("Значки", "Значки", "Badges");
     static final String ADMIN_MARK = pick("Пометка", "Позначка", "Mark");
     static final String ADMIN_NO_MARK = pick("Нет", "Немає", "None");
@@ -934,11 +1249,23 @@ final class Text {
     static final String ADMIN_FORGET = pick("Отключить", "Вимкнути", "Remove");
     static String verdictWhy(boolean good, String reason) {
         String said = good
-                ? pick("Администрация RadonTok отметила этот аккаунт как хороший.", "Адміністрація RadonTok позначила цей акаунт як хороший.", "The RadonTok team marked this account as a good one.")
-                : pick("Администрация RadonTok отметила этот аккаунт как плохой.", "Адміністрація RadonTok позначила цей акаунт як поганий.", "The RadonTok team marked this account as a bad one.");
+                ? pick("Администрация MargyT отметила этот аккаунт как хороший.", "Адміністрація MargyT позначила цей акаунт як хороший.", "The MargyT team marked this account as a good one.")
+                : pick("Администрация MargyT отметила этот аккаунт как плохой.", "Адміністрація MargyT позначила цей акаунт як поганий.", "The MargyT team marked this account as a bad one.");
         if (reason == null || reason.length() == 0) return said;
         return said + " " + pick("Причина: «", "Причина: «", "Reason: \u201C") + reason + pick("»", "»", "\u201D");
     }
+
+    static final String BOOSTY = pick("Boosty", "Boosty", "Boosty");
+
+    static final String BOOSTY_NOTE = pick(
+            "Подходит для любой страны", "Підходить для будь-якої країни", "Works from any country");
+
+    static final String FUNPAY = pick("FunPay", "FunPay", "FunPay");
+    static final String FUNPAY_NOTE = pick("Покупка через FunPay", "Покупка через FunPay", "Buy it on FunPay");
+    static final String STARS = pick("Звёзды Telegram", "Зірки Telegram", "Telegram Stars");
+    static final String STARS_NOTE = pick("300 ⭐ подарками на аккаунт @narezany", "300 ⭐ подарунками на акаунт @narezany", "300 ⭐ as gifts to @narezany");
+    static final String BANNER_ALWAYS = pick("Всегда показывать плашку", "Завжди показувати плашку", "Always show the banner");
+    static final String BANNER_ALWAYS_NOTE = pick("Даже если значок уже есть.", "Навіть якщо значок уже є.", "Even if you already have the badge.");
 
     static final String NO_BROWSER = pick(
             "Нечем открыть ссылку", "Нема чим відкрити посилання", "Nothing here opens links");
@@ -966,9 +1293,9 @@ final class Text {
     static final String ACCOUNT_UNKNOWN = pick(
             "Пока неизвестен", "Поки невідомий", "Not seen yet");
 
-    private static String language() {
+    static String language() {
         try {
-            return Locale.getDefault().getLanguage();
+            return Voice.language();
         } catch (Throwable ignored) {
             return "en";
         }
@@ -1003,7 +1330,7 @@ final class Text {
     static final String ACT_DOWNLOAD = pick("Скачать", "Завантажити", "Download");
     static final String SHEET_PICK_QUALITY = pick("Выберите качество", "Оберіть якість", "Choose quality");
     static final String SHEET_BEST = pick("Лучшее качество", "Найкраща якість", "Best quality");
-    static final String SHEET_WORST = pick("Минимальное качество", "Найгірша якість", "Lowest quality");
+    static final String SHEET_WORST = pick("Худшее качество", "Найгірша якість", "Lowest quality");
     static final String SHEET_PHOTOS = pick("Фото", "Фото", "Photos");
     static final String SHEET_POST_TITLE = pick("Скачать публикацию", "Завантажити публікацію", "Download post");
     static String allPhotos(int count) {
@@ -1035,8 +1362,8 @@ final class Text {
     static final String PAGE_MD3_NOTE = pick("Панель, лента, профиль, входящие и комментарии", "Панель, стрічка, профіль, вхідні й коментарі", "Tab bar, feed, profile, inbox and comments");
     static final String PAGE_THEME_NOTE = pick("Цвета фона и текста, цвета телефона и AMOLED", "Кольори фону й тексту, кольори телефона та AMOLED", "Background and text colours, the phone's palette and AMOLED");
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
-    static final String PAGE_BADGES_NOTE = pick("Показывать роли команды", "Показувати ролі команди", "Show team roles");
-    static final String PAGE_GRADIENT_NOTE = pick("Цвета всех ников на этом устройстве", "Кольори всіх імен на цьому пристрої", "Colours for all names on this device");
+    static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
+    static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с MargyT", "Кольоровий нік, який бачать усі з MargyT", "A coloured name everyone with MargyT sees");
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
     static final String PAGE_LOOK_NOTE = pick("Новый или старый профиль TikTok", "Новий або старий профіль TikTok", "TikTok's new or old profile");
     static final String NEW_PROFILE_NOTE = pick("Новый профиль TikTok с именем слева.", "Новий профіль TikTok з ім'ям ліворуч.", "TikTok's new profile with the name on the left.");
@@ -1050,10 +1377,14 @@ final class Text {
     static final String PAGE_BACKUP_NOTE = pick("Сохранить и вернуть настройки мода", "Зберегти й повернути налаштування мода", "Save and restore the mod's settings");
     static final String PAGE_DIAGNOSTICS_NOTE = pick("Отчёты о сбоях и подвисаниях", "Звіти про збої та підвисання", "Crash and lag reports");
     static final String PAGE_DIARY_NOTE = pick("Журнал мода, если что-то сломалось", "Журнал мода, якщо щось зламалося", "The mod’s log, for when something breaks");
-    static final String PAGE_UPDATE_NOTE = pick("Версия и проверка обновлений", "Версія та перевірка оновлень", "Version and update checks");
-    static final String PAGE_THANKS_NOTE = pick("Команда RadonTok", "Команда RadonTok", "RadonTok team");
+    static final String PAGE_UPDATE_NOTE = pick("Версия, обновления и канал", "Версія, оновлення та канал", "Version, updates and the channel");
+    static final String PAGE_THANKS_NOTE = pick("Кто помогал и как поддержать", "Хто допомагав і як підтримати", "Who helped, and how to support");
     static final String PAGE_STREAKS_NOTE = pick("Чтобы серии не сгорали", "Щоб серії не згоряли", "So streaks do not run out");
     static final String PAGE_NOTIFICATIONS_NOTE = pick("Какие уведомления TikTok показывать", "Які сповіщення TikTok показувати", "Which TikTok notifications to show");
+    static final String PAGE_RUBBLE_NOTE = pick("Интерфейс TikTok падает и катается по экрану", "Інтерфейс TikTok падає й котиться екраном", "TikTok's buttons fall and roll about");
+    static final String PAGE_SCREAMERS_NOTE = pick("Внезапный кот поверх ленты", "Раптовий кіт поверх стрічки", "A sudden cat over the feed");
+    static final String PAGE_TILCAYO_NOTE = pick("Тилкайо бегают и прыгают внизу экрана", "Тілкайо бігають і стрибають унизу екрана", "Tilcayos run and jump along the bottom");
+    static final String PAGE_CAT_NOTE = pick("Толстый тилкайо", "Товстий тілкайо", "The fat tilcayo");
     static final String AMOLED = pick("AMOLED", "AMOLED", "AMOLED");
     static final String AMOLED_NOTE = pick("Чистый чёрный вместо тёмно-серого.", "Чистий чорний замість темно-сірого.", "Pure black instead of dark grey.");
     static final String AMOLED_LIGHT = pick("Работает только с тёмной темой TikTok.", "Працює лише з темною темою TikTok.", "Works with TikTok's dark theme only.");
@@ -1095,11 +1426,11 @@ final class Text {
     // First-run question about crash reports.
     static final String CONSENT_TITLE = pick("Помочь исправлять сбои?", "Допомогти виправляти збої?", "Help fix crashes?");
     static final String CONSENT_BODY = pick(
-            "При сбое RadonTok отправит разработчику технический след сбоя: версию приложения и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
-            "Якщо RadonTok вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
-            "If RadonTok crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
+            "Если MargyT вылетит, он отправит разработчику технический след сбоя: версию мода и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
+            "Якщо MargyT вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
+            "If MargyT crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
     static final String CONSENT_NOTE = pick(
-            "Выбор можно изменить в настройках приложения: «Диагностика» → «Отчёты о сбоях».",
+            "Выбор можно изменить в настройках мода: «Диагностика» → «Отчёты о сбоях».",
             "Вибір можна змінити в налаштуваннях мода: «Діагностика» → «Звіти про збої».",
             "You can change this later in the mod settings: Diagnostics → Crash reports.");
     static final String CONSENT_WAIT = pick("Ответить можно через %d с", "Відповісти можна за %d с", "You can answer in %d s");
@@ -1112,21 +1443,35 @@ final class Text {
     static final String TUTORIAL_DONE = pick("Готово", "Готово", "Done");
     static final String TUTORIAL_SKIP = pick("Пропустить", "Пропустити", "Skip");
     static final String[] TUTORIAL_TITLES = {
-            pick("Добро пожаловать в RadonTok", "Ласкаво просимо в RadonTok", "Welcome to RadonTok"),
-            pick("Интерфейс и тема", "Інтерфейс і тема", "Interface and theme"),
-            pick("Действия с видео", "Дії з відео", "Video actions"),
+            pick("Добро пожаловать в MargyT", "Ласкаво просимо в MargyT", "Welcome to MargyT"),
+            pick("Свой стиль", "Свій стиль", "Your own style"),
+            pick("Зажми «Поделиться»", "Затисни «Поділитися»", "Hold Share"),
             pick("Приватность", "Приватність", "Privacy"),
             pick("Серии и чаты", "Серії та чати", "Streaks and chats"),
-            pick("Профиль", "Профіль", "Profile"),
-            pick("Быстрые настройки", "Швидкі налаштування", "Quick settings")};
+            pick("Твой профиль", "Твій профіль", "Your profile"),
+            pick("Всё под рукой", "Все під рукою", "Everything at hand")};
     static final String[] TUTORIAL_WORDS = {
-            pick("Откройте настройки RadonTok в меню профиля TikTok. Для поиска функции введите её название.", "Відкрийте налаштування RadonTok у меню профілю TikTok. Для пошуку введіть назву функції.", "Open RadonTok in TikTok profile settings. Search by feature name."),
-            pick("Выберите стиль, акцент и значок приложения. Праздничные темы можно просмотреть на главном экране настроек.", "Виберіть стиль, акцент і значок застосунку. Перегляд святкових тем доступний на головному екрані налаштувань.", "Choose the style, accent and app icon. Preview holiday themes on the main settings screen."),
-            pick("Удерживайте «Поделиться», чтобы сохранить видео, звук или кадр и изменить скорость воспроизведения.", "Утримуйте «Поділитися», щоб зберегти відео, звук чи кадр або змінити швидкість.", "Hold Share to save video, audio or a frame, or adjust playback speed."),
-            pick("Настройте видимость активности, очистку ссылок и защиту входа.", "Налаштуйте видимість активності, очищення посилань і захист входу.", "Manage activity visibility, link cleanup and app lock."),
-            pick("Настройте папки чатов и уведомления. Автопродление серий отправляет стикер до завершения серии.", "Налаштуйте папки чатів і сповіщення. Автопродовження надсилає стікер до завершення серії.", "Manage chat folders and alerts. Automatic renewal sends a sticker before a streak expires."),
-            pick("Значки, рамки и оформление имени доступны после подтверждения аккаунта.", "Значки, рамки й оформлення імені доступні після підтвердження акаунта.", "Verify your account to manage badges, frames and name styles."),
-            pick("Удерживайте вкладку «Главная» для доступа к быстрым настройкам.", "Утримуйте вкладку «Головна», щоб відкрити швидкі налаштування.", "Hold Home to open quick settings.")};
+            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → MargyT. Разделы открываются с главной страницы, а поиск сверху находит любую настройку.",
+                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → MargyT. Розділи відкриваються з головної сторінки, а пошук угорі знаходить будь-яке налаштування.",
+                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → MargyT. Sections open from the main page, and the search at the top finds any setting."),
+            pick("В «Оформлении» выбирается стиль: Material 3, Liquid Glass или Fluent, а ещё акцент, тема и шрифт. Экраны TikTok переделываются под выбранный стиль там же.",
+                    "В «Оформленні» обирається стиль: Material 3, Liquid Glass або Fluent, а ще акцент, тема й шрифт. Екрани TikTok переробляються під обраний стиль там само.",
+                    "Appearance is where you pick the style: Material 3, Liquid Glass or Fluent, plus the accent, theme and font. TikTok's own screens follow the style there too."),
+            pick("Долгое нажатие на «Поделиться» под видео открывает доп. опции: скачать видео без водяного знака, звук или кадр, скорость и скрыть автора. Скачать можно любое видео, даже если автор запретил.",
+                    "Довге натискання на «Поділитися» під відео відкриває дод. опції: завантажити відео без водяного знака, звук або кадр, швидкість і приховати автора. Завантажити можна будь-яке відео, навіть якщо автор заборонив.",
+                    "A long press on Share under a video opens more options: download the video without a watermark, the sound or a frame, the speed and hiding the author. Any video can be saved, even when its author turned that off."),
+            pick("Режим призрака прячет, что ты в сети, читаешь, печатаешь и смотришь истории. Там же ссылки без слежки, а TikTok и переписки можно закрыть паролем.",
+                    "Режим привида ховає, що ти в мережі, читаєш, друкуєш і дивишся історії. Там само посилання без стеження, а TikTok і листування можна закрити паролем.",
+                    "Ghost mode hides that you're online, reading, typing and watching stories. Next to it are links without tracking, and TikTok and chats can be locked."),
+            pick("Серии можно продлевать сами: мод отправит стикер, пока огонёк не погас. Во входящих чаты раскладываются по папкам, а лишнее убирается.",
+                    "Серії можна продовжувати самостійно: мод надішле стікер, поки вогник не згас. У вхідних чати розкладаються по папках, а зайве прибирається.",
+                    "Streaks can extend themselves: the mod sends a sticker before the flame goes out. The inbox sorts chats into folders and hides the clutter."),
+            pick("В разделе «Профиль» лежат значки, рамки, градиент и шрифт ника. Их видят все, у кого MargyT. Чтобы менять их, аккаунт подтверждается один раз, мод сделает это сам примерно за минуту.",
+                    "У розділі «Профіль» лежать значки, рамки, градієнт і шрифт ніка. Їх бачать усі, у кого MargyT. Щоб змінювати їх, акаунт підтверджується один раз, мод зробить це сам приблизно за хвилину.",
+                    "Badges, frames, the gradient and the name font live under Profile. Everyone with MargyT sees them. Changing them takes proving the account once, and the mod does that by itself in about a minute."),
+            pick("Зажми «Главную» внизу, и откроются быстрые настройки: укачивание, производительность, призрак и спонсор-блок. Если телефон тормозит, включи режим производительности. Если настройке нужен перезапуск, снизу появится кнопка. Обучение открывается снова на главной MargyT.",
+                    "Затисни «Головну» внизу, і відкриються швидкі налаштування: заколисування, продуктивність, привид і спонсор-блок. Якщо телефон гальмує, увімкни режим продуктивності. Якщо налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Навчання відкривається знову на головній MargyT.",
+                    "Hold Home at the bottom for quick settings: motion sickness, performance, ghost and sponsor block. If the phone stutters, turn on performance mode. When a setting needs a restart, a button appears at the bottom. The tour reopens from the MargyT main page.")};
     static final String[] TUTORIAL_PAGES = {null, "#1", null, "#9", "streaks", "#2", null};
 
     /** 0 for Russian, 1 for Ukrainian, 2 for everything else: for {@link Local}. */
@@ -1135,76 +1480,6 @@ final class Text {
     }
 
     static String pick(String russian, String ukrainian, String english) {
-        if (RU) return russian;
-        if (UK) return ukrainian;
-        return english;
+        return Voice.said(RU ? russian : UK ? ukrainian : english);
     }
-
-    static final String APP_NAME = Version.LITE ? "RadonTok Lite" : "RadonTok";
-    static final String RADON_CREATOR = pick("Создатель RadonTok", "Творець RadonTok", "RadonTok creator");
-
-    static final String PROVE_NEED_NAME = pick(
-            "Не могу найти твою страницу по айди. Впиши свой ник и жми ещё раз.",
-            "Не можу знайти твою сторінку за айді. Впиши свій нік і тисни ще раз.",
-            "Your page cannot be found from the id. Write your name and press again.");
-
-    static final String PROVE_NOT_YOURS = pick(
-            "Этот код просили не с этого телефона. Открой карточку заново.",
-            "Цей код просили не з цього телефона. Відкрий картку заново.",
-            "This code was asked for by another phone. Open the card again.");
-
-    static final String PROVE_NOT_THERE = pick(
-            "Кода в описании не видно. Сохрани описание и жми ещё раз, "
-                    + "TikTok обновляет страницу не сразу.",
-            "Коду в описі не видно. Збережи опис і тисни ще раз, "
-                    + "TikTok оновлює сторінку не одразу.",
-            "The code is not on the page yet. Save the bio and press again, "
-                    + "TikTok takes a moment to show it.");
-    static final String PROVE_OTHER_NAME = pick(
-            "Этот ник принадлежит другому аккаунту",
-            "Цей нік належить іншому акаунту",
-            "That name belongs to another account");
-    static final String PROVE_NO_TIKTOK = pick(
-            "TikTok не ответил, попробуй ещё раз",
-            "TikTok не відповів, спробуй ще раз",
-            "TikTok did not answer, try again");
-    static final String PROVE_NO_SERVER = pick(
-            "Сервер не отвечает", "Сервер не відповідає", "The server is not answering");
-    static final String PROVE_STALE = pick(
-            "Код устарел. Вот новый, вставь его.",
-            "Код застарів. Ось новий, встав його.",
-            "That code ran out. Here is a new one.");
-    static final String PROVE_TOO_OFTEN = pick(
-            "Слишком часто, подожди немного", "Занадто часто, зачекай трохи",
-            "Too often, wait a moment");
-    static final String PROVE_NO_ACCOUNT = pick(
-            "Сначала войди в аккаунт", "Спочатку увійди в акаунт", "Sign in first");
-    static final String PROVE_FAILED = pick(
-            "Не вышло", "Не вийшло", "That did not work");
-
-    static final String DONATE_BANNER_WRITE = pick(
-            "Сообщения каналу", "Повідомлення каналу", "Message the channel");
-
-    static final String REMIND_TITLE = pick(
-            "Нравится RadonTok?", "Подобається RadonTok?", "Enjoying RadonTok?");
-
-    static final String THANKS_CLAUDE = pick(
-            "Написал большую часть того, что в моде есть",
-            "Написав більшу частину того, що в моді є",
-            "Wrote most of what is in the mod");
-
-    static final String THANKS_TTCUZ = pick(
-            "Автор ttcuz, часть функций пришла оттуда",
-            "Автор ttcuz, частина функцій прийшла звідти",
-            "Wrote ttcuz, where a share of the features came from");
-    static final String DONATE = pick("Поддержать", "Підтримати", "Support the project");
-
-    static final String YOOMONEY = pick("ЮMoney", "ЮMoney", "YooMoney");
-
-    static final String BOOSTY = pick("Boosty", "Boosty", "Boosty");
-
-    static final String FUNPAY = pick("FunPay", "FunPay", "FunPay");
-
-    static final String STARS = pick("Звёзды Telegram", "Зірки Telegram", "Telegram Stars");
-
 }

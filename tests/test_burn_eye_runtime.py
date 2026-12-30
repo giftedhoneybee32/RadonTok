@@ -80,6 +80,7 @@ class BurnEyeRuntimeTest(unittest.TestCase):
  def test_eye_replaces_live_and_restores_on_navigation(self):
   with tempfile.TemporaryDirectory() as directory:
    work=pathlib.Path(directory);sources=dict(STUBS)
+   sources['cat/narezany/margyt/ViewMap.java']='package cat.narezany.margyt;final class ViewMap<K,V> extends java.util.WeakHashMap<K,V>{}'
    sources['cat/narezany/margyt/BurnEye.java']=(ROOT/'inject/java/cat/narezany/margyt/BurnEye.java').read_text(encoding='utf-8')
    sources['cat/narezany/margyt/SettingsGlyph.java']=(ROOT/'inject/java/cat/narezany/margyt/SettingsGlyph.java').read_text(encoding='utf-8')
    sources['cat/narezany/margyt/EyeHarness.java']=HARNESS
@@ -94,6 +95,7 @@ class BurnEyeRuntimeTest(unittest.TestCase):
  def test_unreadable_art_falls_back_to_vector_eye(self):
   with tempfile.TemporaryDirectory() as directory:
    work=pathlib.Path(directory);sources=dict(STUBS)
+   sources['cat/narezany/margyt/ViewMap.java']='package cat.narezany.margyt;final class ViewMap<K,V> extends java.util.WeakHashMap<K,V>{}'
    sources['cat/narezany/margyt/BurnEye.java']=(ROOT/'inject/java/cat/narezany/margyt/BurnEye.java').read_text(encoding='utf-8')
    sources['cat/narezany/margyt/SettingsGlyph.java']=(ROOT/'inject/java/cat/narezany/margyt/SettingsGlyph.java').read_text(encoding='utf-8')
    sources['cat/narezany/margyt/EyeFailHarness.java']=FAIL_HARNESS

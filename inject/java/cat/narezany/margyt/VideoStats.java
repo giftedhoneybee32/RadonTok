@@ -49,7 +49,6 @@ final class VideoStats {
      * at most once an hour for each video, sent in batches every few minutes.
      */
     static void report(Object post) {
-        if (Privacy.on(Privacy.STATS)) { synchronized(queue){queue.clear();} return; }
         try {
             String aid = NativeRead.aid(post);
             if (aid.length() == 0) return;
@@ -70,7 +69,7 @@ final class VideoStats {
                 flushedAt = System.currentTimeMillis();
                 final String body = "{\"points\":[" + android.text.TextUtils.join(",", queue) + "]}";
                 queue.clear();
-                Net.away("video-stats", () -> {if(!Privacy.on(Privacy.STATS))Net.post(Badges.SERVER + "/vstats", body);});
+                Net.away("video-stats", () -> Net.post(Badges.SERVER + "/vstats", body));
             }
         } catch (Throwable error) {
             Diary.detail("video stats report: " + error);

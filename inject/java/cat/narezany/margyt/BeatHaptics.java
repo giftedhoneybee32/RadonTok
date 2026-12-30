@@ -103,7 +103,7 @@ final class BeatHaptics {
     /** Listening starts or stops to match: on, TikTok on screen, not the camera, permission given. */
     static void update() {
         Context context = Margy.context();
-        boolean wanted = on() && Visits.visible() && !camera && allowed(context);
+        boolean wanted = (on() || Glyphs.music()) && Visits.visible() && !camera && allowed(context);
         if (wanted == (visualizer != null)) return;
         if (wanted) begin(); else end();
     }
@@ -140,9 +140,12 @@ final class BeatHaptics {
                     if (visualizer != listening) return;
                     try {
                         if (listening.getFft(fft) == Visualizer.SUCCESS) {
-                            float energy = mode() == BASS ? bass(fft, rate) : flux(fft, rate);
-                            float strength = detector.feed(energy, SystemClock.uptimeMillis());
-                            if (strength > 0) buzz(strength);
+                            if (Glyphs.music()) Glyphs.sound(fft, rate);
+                            if (on()) {
+                                float energy = mode() == BASS ? bass(fft, rate) : flux(fft, rate);
+                                float strength = detector.feed(energy, SystemClock.uptimeMillis());
+                                if (strength > 0) buzz(strength);
+                            }
                         }
                     } catch (Throwable error) { Diary.note("beat read: " + error); return; }
                     reading.postDelayed(this, 20L);

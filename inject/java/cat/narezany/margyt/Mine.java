@@ -128,6 +128,7 @@ public final class Mine {
                             new JSONObject().put("uid", uid).toString());
                     if (said == null) return;
                     JSONObject answer = new JSONObject(said);
+                    Proof.heard(answer.optBoolean("proved", false));
                     read(answer);
                     asked = true;
                     fresh = true;
@@ -154,6 +155,7 @@ public final class Mine {
 
     static void read(JSONObject answer) {
         Frames.readMine(answer);
+        NickFonts.readMine(answer);
         JSONArray rights = answer.optJSONArray("perks");
         if (rights != null) {
             java.util.Set<String> got = new java.util.HashSet<String>();
@@ -225,7 +227,7 @@ public final class Mine {
         try {
             if (said.code == 403
                     && PROVE.equals(new JSONObject(said.body).optString("error", ""))) {
-                dropKey();
+                Proof.lost();
                 return true;
             }
         } catch (Throwable ignored) {
@@ -295,6 +297,45 @@ public final class Mine {
                     }
                 } catch (Throwable error) {
                     Diary.note("badges: margy chat -- " + error);
+                }
+                answer(then, ok, trouble);
+            }
+        });
+    }
+
+    /**
+     * The party hat, for finishing the birthday game. The server gives it from 24 November (Moscow time) on;
+     * before that it answers "early", which comes back as the trouble.
+     */
+    public static void takeParty(final Said then) {
+        final String uid = Account.id();
+        final String token = token();
+        if (uid == null || token.length() == 0) {
+            if (then != null) then.said(false, PROVE);
+            return;
+        }
+        Net.away("badges: party", new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String trouble = "";
+                try {
+                    Net.Said said = Net.talk(Badges.SERVER + "/party",
+                            new JSONObject().put("uid", uid).put("token", token).toString());
+                    if (said.ok()) {
+                        read(new JSONObject(said.body));
+                        ok = true;
+                    } else if (asksForProof(said)) {
+                        trouble = PROVE;
+                    } else if (said.code == 425) {
+                        trouble = "early";
+                    } else if (said.code == 429) {
+                        trouble = Text.MINE_TOO_OFTEN;
+                    } else {
+                        trouble = new JSONObject(said.body).optString("error", "");
+                    }
+                } catch (Throwable error) {
+                    Diary.note("badges: party -- " + error);
                 }
                 answer(then, ok, trouble);
             }

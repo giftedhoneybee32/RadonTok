@@ -6,6 +6,7 @@ class ExitTest(unittest.TestCase):
     def test_android_exit_filters_and_consent(self):
         files = {
             'ExitReports.java': (JAVA / 'ExitReports.java').read_text(),
+            'ExitTrace.java': (JAVA / 'ExitTrace.java').read_text(),
             'android/os/Build.java': 'package android.os; public class Build {public static class VERSION {public static int SDK_INT=30;}}',
             'android/os/Process.java': 'package android.os; public class Process {public static int myPid(){return 42;}}',
             'android/content/Context.java': '''
@@ -60,14 +61,17 @@ public class ApplicationExitInfo {
     public int getImportance(){return 100;}
     public long getPss(){return 1024;}
     public long getRss(){return 2048;}
+    public java.io.InputStream getTraceInputStream(){return new java.io.ByteArrayInputStream("\\"main\\" prio=5 tid=1 Blocked\\n  at frozen.Here(X)\\n\\n".getBytes());}
 }
 ''',
             'org/json/JSONObject.java': '''
 package org.json;
 public class JSONObject {
     StringBuilder content=new StringBuilder();
-    public JSONObject put(String k,Object v){content.append(k).append(v);return this;}
+    public JSONObject put(String k,Object v){all.put(k,v);content.append(k).append(v);return this;}
     public String toString(){return content.toString();}
+    java.util.Map<String,Object> all=new java.util.HashMap<>();
+    public String getString(String k){return String.valueOf(all.get(k));}
 }
 ''',
             'ExitHarness.java': '''
@@ -89,9 +93,9 @@ class CrashReports {
     static void discardExtra(){}
     static boolean enabled(Context app){return allow;}
     static boolean recorded(String id){return recorded;}
-    static void write(String id,byte[] body,boolean extra){
-        if(!extra)throw new AssertionError();
-        last=new String(body);
+    static void keep(String id,org.json.JSONObject body,String trace){
+        if(!trace.contains("frozen.Here")&&trace.startsWith("ANR"))throw new AssertionError(trace);
+        last=body.toString();
         sent++;
     }
 }

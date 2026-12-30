@@ -35,13 +35,14 @@ final class TouchHook {
                     new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
                         if (args != null && args.length == 1 && args[0] instanceof MotionEvent
                                 && method.getName().equals("dispatchTouchEvent")) {
+                            if (TongueDesk.touch(window, (MotionEvent) args[0])) return true;
                             try {
-                                MotionEvent e = (MotionEvent) args[0];
-                                if (NavBar.drag(window, base, activity, e)) return true;
-                                if (MusicTab.touch(activity, e)) return true;
+                                if (MusicTab.touch(activity, (MotionEvent) args[0])) return true;
+                                if (PresentsTab.touch(activity, (MotionEvent) args[0])) return true;
                             } catch (Throwable error) {
                                 Diary.note("music tab touch: " + error);
                             }
+                            InkTok.touch((MotionEvent) args[0]);
                             try {
                                 UiMotion.touch(activity, (MotionEvent) args[0]);
                             } catch (Throwable error) {

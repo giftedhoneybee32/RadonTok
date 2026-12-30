@@ -49,7 +49,7 @@ final class InkTabs extends LinearLayout {
             name.setSingleLine(true);
             name.setGravity(Gravity.CENTER);
             name.setMinHeight(Math.round(44 * d));
-            if (big) Ink.head(name, 23);
+            if (big) Ink.head(name, labels.length > 4 ? 19.5f : 23);
             else {
                 name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
                 name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));

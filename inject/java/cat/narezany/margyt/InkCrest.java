@@ -146,6 +146,26 @@ final class InkCrest {
         canvas.restore();
     }
 
+    void marks(Canvas canvas, float base, float wide, SponsorBlock.Span[] spans) {
+        float seen = Ink.clamp(film.x, 0f, 1f);
+        if (seen <= .01f || spans.length == 0) return;
+        canvas.save();
+        canvas.translate(0f, base);
+        Path line = line(wide);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        paint.setStrokeWidth(Math.max(3f, thick.x) * d);
+        for (SponsorBlock.Span span : spans) {
+            float from = span.from * wide, to = Math.max(from + 3f * d, span.to * wide);
+            paint.setColor((span.colour & 0xFFFFFF) | Math.round((span.colour >>> 24) * seen) << 24);
+            canvas.save();
+            canvas.clipRect(from, -HELD * 2f * d, to, 12f * d);
+            canvas.drawPath(line, paint);
+            canvas.restore();
+        }
+        canvas.restore();
+    }
+
     void rim(Canvas canvas, float base, float wide, int colour) {
         float seen = Ink.clamp(film.x, 0f, 1f);
         canvas.save();

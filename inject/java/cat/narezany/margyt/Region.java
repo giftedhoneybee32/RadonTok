@@ -25,26 +25,6 @@ public final class Region {
 
     private Region() {}
 
-    // Called after TikTok merges cached system and carrier data into common parameters.
-    private static final String[] COUNTRY_KEYS = {
-            "sys_region", "carrier_region", "app_region", "sim_region",
-            "region", "current_region", "op_region"
-    };
-
-    public static void commonParams(java.util.Map<String, String> params) {
-        if (params == null || !Margy.active()) return;
-        try {
-            String[] country = Margy.current();
-            String iso = country[Margy.ISO].toUpperCase(java.util.Locale.ROOT);
-            for (String key : COUNTRY_KEYS) {
-                if (params.containsKey(key)) params.put(key, iso);
-            }
-            if (params.containsKey("mcc_mnc")) params.put("mcc_mnc", country[Margy.MCCMNC]);
-        } catch (RuntimeException ignored) {
-            // A read-only map must not break the request.
-        }
-    }
-
     public static String getSimCountryIso(TelephonyManager tm) {
         String answer = !Margy.active()
                 ? (tm == null ? "" : tm.getSimCountryIso())

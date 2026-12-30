@@ -2,7 +2,7 @@ package cat.narezany.margyt;
 
 final class UiStyle {
 
-    static final int MD3 = 0, GLASS = 1, FLUENT = 2;
+    static final int MD3 = 0, GLASS = 1, FLUENT = 2, MARGY = 3;
 
     final String key, name, author, description;
     final int base, controls;
@@ -41,7 +41,13 @@ final class UiStyle {
     static final UiStyle ACRYLIC = new UiStyle("fluent", "Fluent", "", "", FLUENT, FLUENT,
             8, 6, 8, 4, 8, 4, 1.15f, .24f, 0f, 0f, .003f, 4, 180, 0f, .995f, true, .075f);
 
+    static final UiStyle INK = new UiStyle("margy", "Margy", "", "", MARGY, MARGY,
+            20, 0, 34, 20, -1, 0, 1.45f, .24f, 1f, .065f, .003f, 0, 340, 1.6f, .985f, false, 0f);
+
+    static final UiStyle PLAIN = new UiStyle("tiktok", "TikTok", "", "", MD3, MD3,
+            24, 4, 28, 24, -1, 2, 1.45f, .24f, 1f, .065f, .003f, 0, 300, 1.6f, .985f, false, .045f);
+
     static UiStyle builtIn(int base) {
-        return base == GLASS ? LIQUID : base == FLUENT ? ACRYLIC : MATERIAL;
+        return base == MARGY ? INK : base == GLASS ? LIQUID : base == FLUENT ? ACRYLIC : MATERIAL;
     }
 }

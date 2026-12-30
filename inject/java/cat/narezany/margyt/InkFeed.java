@@ -73,9 +73,9 @@ final class InkFeed {
         }
     }
 
-    private static final java.util.WeakHashMap<View, Boolean> RAISED = new java.util.WeakHashMap<>();
-    private static final java.util.WeakHashMap<TextView, Object[]> WAS = new java.util.WeakHashMap<>();
-    private static final java.util.WeakHashMap<View, Drawable> RINGED = new java.util.WeakHashMap<>();
+    private static final java.util.Map<View, Boolean> RAISED = new ViewMap<>();
+    private static final java.util.Map<TextView, Object[]> WAS = new ViewMap<>();
+    private static final java.util.Map<View, Drawable> RINGED = new ViewMap<>();
 
     static void leave() {
         ViewGroup row = strip.get();
@@ -155,10 +155,10 @@ final class InkFeed {
         wire.icons = icons;
         row.setTag(WIRE, wire);
         row.getOverlay().add(wire);
-        STRIPS.add(new WeakReference<>(row));
+        STRIPS.add(row, row);
     }
 
-    private static final java.util.ArrayList<WeakReference<ViewGroup>> STRIPS = new java.util.ArrayList<>();
+    private static final Herd<ViewGroup> STRIPS = new Herd<>();
 
     static void release(ViewGroup row) {
         Object wire = row.getTag(WIRE);
@@ -187,16 +187,17 @@ final class InkFeed {
     }
 
     static void strips() {
-        for (int i = STRIPS.size() - 1; i >= 0; i--) {
-            ViewGroup one = STRIPS.get(i).get();
-            if (one == null || !one.isAttachedToWindow()) { if (one == null) STRIPS.remove(i); continue; }
+        java.util.ArrayList<ViewGroup> here = STRIPS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            ViewGroup one = here.get(i);
+            if (one == null || !one.isAttachedToWindow()) continue;
             if (one.isShown() && one.getTag(WIRE) instanceof Wire) ((Wire) one.getTag(WIRE)).look();
         }
     }
 
     static void frame() {
         ViewGroup row = strip.get();
-        if (row == null || !row.isAttachedToWindow() || !Design.margy()) return;
+        if (row == null || !row.isAttachedToWindow() || !row.isShown() || !Design.margy()) return;
         Object wire = row.getTag(WIRE);
         if (wire instanceof Wire) ((Wire) wire).look();
     }
@@ -235,6 +236,21 @@ final class InkFeed {
             if (row != null) row.invalidate();
         }
 
+        private CharSequence said;
+        private float saidWide, saidSize;
+        private int saidLong;
+
+        private float wide(TextView name) {
+            CharSequence text = name.getText();
+            if (text != said || text.length() != saidLong || name.getTextSize() != saidSize) {
+                said = text;
+                saidLong = text.length();
+                saidSize = name.getTextSize();
+                saidWide = name.getLayout().getLineWidth(0);
+            }
+            return saidWide;
+        }
+
         void look() {
             ViewGroup row = owner.get();
             if (row == null) return;
@@ -243,19 +259,31 @@ final class InkFeed {
             if (now >= 0 && (icons || whole)) {
                 View tab = row.getChildAt(now);
                 TextView name = icons ? null : word(tab, 0);
-                float half = name != null && name.getLayout() != null ? name.getLayout().getLineWidth(0) / 2f : 17f * d, at = tab.getLeft() + tab.getWidth() / 2f;
+                float half = name != null && name.getLayout() != null ? wide(name) / 2f : 17f * d, at = tab.getLeft() + tab.getWidth() / 2f;
                 chosen(row, now, at - half, at + half, row.getHeight() - 5f * d);
                 return;
             }
-            TextView word = now < 0 ? null : word(row.getChildAt(now), 0);
+            TextView word = now < 0 ? null : said(row.getChildAt(now));
             if (word == null || word.getLayout() == null || word.getWidth() == 0) return;
-            float wide = Math.min(word.getLayout().getLineWidth(0), word.getWidth());
+            float wide = Math.min(wide(word), word.getWidth());
             spot.set(0, 0, word.getWidth(), word.getHeight());
             row.offsetDescendantRectToMyCoords(word, spot);
             float centre = spot.left + word.getCompoundPaddingLeft() + (word.getWidth() - word.getCompoundPaddingLeft() - word.getCompoundPaddingRight()) / 2f;
             float l = centre - wide / 2f, r = centre + wide / 2f, y = spot.exactCenterY() + 17f * d;
             if (now != chosen) words(row);
             chosen(row, now, l, r, y);
+        }
+
+        private WeakReference<View> saidIn = new WeakReference<>(null);
+        private WeakReference<TextView> saidBy = new WeakReference<>(null);
+
+        private TextView said(View tab) {
+            TextView had = saidIn.get() == tab ? saidBy.get() : null;
+            if (had != null && had.length() > 0 && had.isAttachedToWindow() && had.getVisibility() == View.VISIBLE) return had;
+            had = word(tab, 0);
+            saidIn = new WeakReference<>(tab);
+            saidBy = new WeakReference<>(had);
+            return had;
         }
 
         private void chosen(ViewGroup row, int now, float l, float r, float y) {
@@ -297,6 +325,7 @@ final class InkFeed {
         final WeakReference<View> around;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
+        private final Paint filled = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Matrix fit = new android.graphics.Matrix();
         private final float d;
 
@@ -318,9 +347,17 @@ final class InkFeed {
                 fit.preRotate(AvatarShape.angle());
                 AvatarShape.again(this);
             }
-            (MaterialSlop.on() ? MaterialSlop.avatar() : AvatarShape.chosenUnit()).transform(fit, path);
             paint.setColor(Ink.rim());
-            canvas.drawPath(path, paint);
+            Path around = MaterialSlop.on() ? null : AvatarShape.outline(AvatarShape.index(), half, half, paint);
+            if (around == null) {
+                (MaterialSlop.on() ? MaterialSlop.avatar() : AvatarShape.chosenUnit()).transform(fit, path);
+                canvas.drawPath(path, paint);
+                return;
+            }
+            fit.preScale(1f / half, 1f / half);
+            around.transform(fit, path);
+            filled.setColor(paint.getColor());
+            canvas.drawPath(path, filled);
         }
 
         @Override public void setAlpha(int alpha) { }

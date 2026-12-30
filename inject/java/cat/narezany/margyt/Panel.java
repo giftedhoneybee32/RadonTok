@@ -47,51 +47,7 @@ final class Panel {
     private TextView head;
     private Expressive.Group group;
     private boolean stayOpen;
-    private boolean compact, download;
-
-    Panel opaque() {
-        ((SheetDialog)dialog).plain = true;
-        GradientDrawable surface = new Design.FixedGradient();
-        surface.setCornerRadius(dp(24));
-        if (download && Design.glass()) {
-            ((SheetDialog)dialog).glassSurface(card, surface, skin.card);
-        } else {
-            surface.setColor(skin.card | 0xFF000000);
-            card.setBackground(surface);
-        }
-        if (head != null) head.setTextColor(skin.text);
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            window.setDimAmount(.60f);
-        }
-        return this;
-    }
-
-    Panel download() {
-        download = true;
-        ((SheetDialog)dialog).downloadSpacing = true;
-        opaque();
-        card.setPadding(dp(16),dp(14),dp(16),dp(24));
-        return this;
-    }
-
-    private void plainRows(View v) {
-        if (v instanceof TextView) ((TextView)v).setTextColor(Color.WHITE);
-        if (v instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup)v;
-            if (v != card && !(v instanceof Expressive.Badge)) {
-                if (v.getTag() == this) {
-                    GradientDrawable bg = new GradientDrawable();
-                    int tint = Expressive.mix(0xFF131C2B, Accent.colour(), .32f);
-                    bg.setColor(Design.glass() ? (tint & 0x00FFFFFF) | 0x66000000 : tint);
-                    bg.setCornerRadius(dp(20));
-                    v.setBackground(bg);
-                } else if (v.getBackground() != null) v.setBackground(null);
-            }
-            for (int i=0;i<group.getChildCount();i++) plainRows(group.getChildAt(i));
-        }
-    }
+    private boolean compact;
     /** Material 3 by the tokens; Liquid Glass and Fluent keep their own measures. */
     private final boolean m3 = !Design.frosted();
 
@@ -138,6 +94,7 @@ final class Panel {
             if (m3) {
                 head.setTextColor(Design.m3OnSurface(skin));
                 M3Type.headlineSmall(head);
+                if (Design.margy()) Ink.head(head, 28);
                 head.setPadding(dp(4), dp(2), dp(4), dp(12));
             } else {
                 head.setTextColor(skin.text);
@@ -167,6 +124,7 @@ final class Panel {
         }
         if (head != null && m3) {
             M3Type.titleLarge(head);
+            if (Design.margy()) Ink.head(head, 25);
             head.setPadding(dp(4), 0, dp(4), dp(8));
         } else if (head != null) {
             head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -290,37 +248,7 @@ final class Panel {
         return row(icon, title, detail, null, false, true, then);
     }
 
-    private final java.util.List<LinearLayout> styles = new java.util.ArrayList<>();
-
-    private void select(LinearLayout row, boolean chosen) {
-        row.setSelected(chosen);
-        TextView mark = (TextView) row.getChildAt(0);
-        TextView name = (TextView) row.getChildAt(1);
-        mark.setText(chosen ? "✓" : "");
-        GradientDrawable ring = new GradientDrawable();
-        ring.setShape(GradientDrawable.OVAL);
-        if (chosen) {
-            int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
-            ring.setColor(accent);
-            mark.setTextColor(m3 ? Design.m3OnPrimary(skin) : onAccent(accent));
-        } else {
-            ring.setColor(0);
-            ring.setStroke(dp(2), m3 ? Design.m3OnSurfaceVariant(skin) : skin.muted());
-        }
-        mark.setBackground(ring);
-        name.setTextColor(chosen ? (m3 ? Design.m3Primary(skin) : Accent.colour()) : (m3 ? Design.m3OnSurface(skin) : skin.text));
-        name.setTypeface(Typeface.create(m3 && !chosen ? "sans-serif" : "sans-serif-medium", Typeface.NORMAL));
-    }
-
-    Panel designOption(String title, boolean chosen, Click then) {
-        return option(title, chosen, true, then, true);
-    }
-
     Panel option(String title, boolean chosen, boolean stay, Click then) {
-        return option(title, chosen, stay, then, false);
-    }
-
-    private Panel option(String title, boolean chosen, boolean stay, Click then, boolean design) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -330,15 +258,32 @@ final class Panel {
         mark.setGravity(Gravity.CENTER);
         mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         mark.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        LinearLayout.LayoutParams markWhere = new LinearLayout.LayoutParams(dp(24), dp(24));
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        if (chosen && Design.margy()) {
+            ring.setColor(Ink.rim());
+        } else if (chosen) {
+            int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
+            ring.setColor(accent);
+            mark.setText("✓");
+            mark.setTextColor(m3 ? Design.m3OnPrimary(skin) : onAccent(accent));
+        } else {
+            ring.setColor(0);
+            ring.setStroke(dp(Design.margy() ? 3 : 2), Design.margy() ? Ink.ring() : m3 ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+        }
+        mark.setBackground(ring);
+        LinearLayout.LayoutParams markWhere = new LinearLayout.LayoutParams(dp(Design.margy() ? 21 : 24), dp(Design.margy() ? 21 : 24));
         markWhere.rightMargin = dp(m3 ? 14 : 14);
+        if (Design.margy()) row.setPadding(dp(4), dp(12), dp(4), dp(12));
         row.addView(mark, markWhere);
         boolean fresh = NewChip.marked(title);
         title = NewChip.plain(title);
         TextView name = new TextView(context);
         name.setText(title);
+        name.setTextColor(chosen ? (m3 ? Design.m3Primary(skin) : Accent.colour()) : (m3 ? Design.m3OnSurface(skin) : skin.text));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         if (m3) M3Type.line(name, 16, 0.5f);
+        name.setTypeface(Typeface.create(m3 && !chosen ? "sans-serif" : "sans-serif-medium", Typeface.NORMAL));
         row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (fresh) {
             LinearLayout.LayoutParams chipWhere = new LinearLayout.LayoutParams(
@@ -348,14 +293,10 @@ final class Panel {
         }
         row.setClickable(true);
         row.setFocusable(true);
-        select(row, chosen);
-        if (design) styles.add(row);
+        row.setSelected(chosen);
         row.setContentDescription(title);
         row.setOnClickListener(v -> {
-            if (design) {
-                for (LinearLayout choice : styles) select(choice, choice == row);
-                row.postDelayed(this::close, 120L);
-            } else if (!stay) close();
+            if (!stay) go();
             if (then != null) {
                 try { then.on(); } catch (Throwable error) { Diary.note("panel: " + error); }
             }
@@ -372,7 +313,7 @@ final class Panel {
         int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
         int onAcc = m3 ? Design.m3OnPrimary(skin) : onAccent(accent);
         int tone = danger ? (m3 ? Design.m3Error(skin) : 0xFFE5484D) : accent;
-        int ink = download && !m3 ? Color.WHITE : hero ? onAcc : danger ? tone : (m3 ? Design.m3OnSurface(skin) : skin.text);
+        int ink = hero ? onAcc : danger ? tone : (m3 ? Design.m3OnSurface(skin) : skin.text);
         int badgeBg = m3
                 ? (hero ? ((onAcc & 0xFFFFFF) | 0x24000000) : danger ? Design.m3ErrorContainer(skin) : Design.m3TonalContainer(skin))
                 : (hero ? ((ink & 0xFFFFFF) | 0x2E000000) : ((tone & 0xFFFFFF) | 0x26000000));
@@ -395,13 +336,22 @@ final class Panel {
         row.setFocusable(true);
         row.setContentDescription(detail == null ? title : title + ", " + detail);
 
+        if (Design.margy()) {
+            android.widget.ImageView mark = new android.widget.ImageView(context);
+            mark.setImageDrawable(Ink.glyph(context, icon, hero ? ink : danger ? Ink.HOT : Ink.dim()));
+            LinearLayout.LayoutParams markWhere = new LinearLayout.LayoutParams(dp(24), dp(24));
+            markWhere.rightMargin = dp(16);
+            markWhere.leftMargin = dp(hero ? 4 : 0);
+            row.setPadding(dp(hero ? 16 : 4), dp(10), dp(hero ? 16 : 4), dp(10));
+            row.addView(mark, markWhere);
+        }
         Expressive.Badge badge = new Expressive.Badge(context, shapeFor(icon), SettingsGlyph.make(icon, badgeFg),
                 compact ? (hero ? 38 : 34) : (hero ? 44 : 40),
                 badgeBg, badgeBg, badgeFg, badgeFg);
         LinearLayout.LayoutParams badgeWhere = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         badgeWhere.rightMargin = dp(compact ? 10 : m3 ? 14 : 14);
-        row.addView(badge, badgeWhere);
+        if (!Design.margy()) row.addView(badge, badgeWhere);
 
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(LinearLayout.VERTICAL);
@@ -436,16 +386,16 @@ final class Panel {
         }
         row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (trailing != null) {
+        if (trailing != null && !(Design.margy() && "chevron_right".equals(trailing))) {
             android.widget.ImageView end = new android.widget.ImageView(context);
-            int endColor = download && !m3 ? Color.WHITE : hero ? ink : m3 ? Design.m3OnSurfaceVariant(skin) : skin.text;
+            int endColor = hero ? ink : m3 ? ((Design.m3OnSurfaceVariant(skin) & 0xFFFFFF) | 0xBB000000) : ((skin.text & 0xFFFFFF) | 0xAA000000);
             end.setImageDrawable(SettingsGlyph.make(trailing, endColor));
             LinearLayout.LayoutParams endWhere = new LinearLayout.LayoutParams(dp(22), dp(22));
             endWhere.leftMargin = dp(8);
             row.addView(end, endWhere);
         }
         row.setOnClickListener(v -> {
-            if (!stay) close();
+            if (!stay) go();
             if (then != null) {
                 try { then.on(); } catch (Throwable error) { Diary.note("panel: " + error); }
             }
@@ -453,7 +403,6 @@ final class Panel {
         LinearLayout.LayoutParams where = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (hero) {
-            if (download) row.setTag(this);
             row.setBackground(Expressive.tile(context, accent, 0x33FFFFFF,
                     dp(m3 ? 20 : 28), dp(m3 ? 20 : 28), dp(m3 ? 12 : 14)));
             where.topMargin = dp(compact ? 2 : 4);
@@ -520,7 +469,7 @@ final class Panel {
         b.setGravity(Gravity.CENTER);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setPadding(dp(12), dp(compact ? 8 : 10), dp(12), dp(compact ? 8 : 10));
-        float round = dp(m3 ? (main ? 24 : 23) : 24), held = dp(m3 ? (main ? 12 : 10) : 12);
+        float round = dp(Design.margy() ? 27 : m3 ? (main ? 24 : 23) : 24), held = dp(Design.margy() ? 18 : m3 ? (main ? 12 : 10) : 12);
         if (m3) {
             M3Type.line(b, 14, 0.1f);
             b.setPadding(dp(20), 0, dp(20), 0);
@@ -539,10 +488,11 @@ final class Panel {
             b.setFocusable(true);
         }
         Motion.touch(b);
-        b.setMinHeight(dp(m3 ? (main ? (compact ? 44 : 48) : (compact ? 42 : 46)) : (compact ? 40 : 48)));
+        if (Design.margy()) M3Type.line(b, 16, 0f);
+        b.setMinHeight(dp(Design.margy() ? (compact ? 48 : 54) : m3 ? (main ? (compact ? 44 : 48) : (compact ? 42 : 46)) : (compact ? 40 : 48)));
         b.setFocusable(true);
         b.setOnClickListener(v -> {
-            if (!stay) close();
+            if (!stay) go();
             if (then != null) {
                 try { then.on(); } catch (Throwable error) { Diary.note("panel: " + error); }
             }
@@ -552,6 +502,18 @@ final class Panel {
         where.topMargin = dp(compact ? 6 : 8);
         buttons.addView(b, where);
         return this;
+    }
+
+    private boolean drops;
+
+    Panel drops() {
+        drops = true;
+        return this;
+    }
+
+    void go() {
+        if (drops && dialog instanceof SheetDialog && ((SheetDialog) dialog).become()) return;
+        close();
     }
 
     void close() {
@@ -597,12 +559,11 @@ final class Panel {
             } else {
                 card.addView(buttons);
             }
-            if (download && !m3) plainRows(card);
             Fonts.applyTree(card);
             dialog.setContentView(card);
             dialog.setCanceledOnTouchOutside(true);
             dialog.show();
-            if (!((SheetDialog)dialog).plain) Design.dialog(dialog, m3 ? Design.m3SurfaceLow(skin) : skin.card);
+            Design.dialog(dialog, m3 ? Design.m3SurfaceLow(skin) : skin.card);
             Window window = dialog.getWindow();
             if (window != null && !m3) {
                 WindowManager.LayoutParams params = window.getAttributes();
@@ -610,11 +571,7 @@ final class Panel {
                         context.getResources().getDisplayMetrics().widthPixels - dp(24));
                 params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                params.y = dp(download ? 72 : 12);
-                if (download) {
-                    android.view.WindowInsets insets = window.getDecorView().getRootWindowInsets();
-                    if (insets != null) params.y += insets.getSystemWindowInsetBottom();
-                }
+                params.y = dp(12);
                 window.setAttributes(params);
             }
 

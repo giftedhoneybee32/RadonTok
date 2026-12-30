@@ -14,7 +14,7 @@ final class NativeRepostVisual {
  private static Bitmap fallback;
  private static boolean fallbackRead;
  private static int revision;
- private static final Map<View,Boolean> previews=new WeakHashMap<>();
+ private static final Map<View,Boolean> previews=new ViewMap<>();
  static void remember(Object component){Object image=NativeRead.field(component,"LLJZIJLIL");if(image instanceof ImageView&&latest.get()!=image){latest=new WeakReference<>((ImageView)image);changed();}}
  static int generation(){return revision;}
  static void watch(View view){previews.put(view,Boolean.TRUE);}

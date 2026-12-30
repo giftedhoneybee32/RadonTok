@@ -42,7 +42,7 @@ final class InkSheet implements InkWeather.Cloud {
         this.centered = centered;
         this.d = card.getResources().getDisplayMetrics().density;
         leaning.x = leaning.to = InkWeather.now() * .19f;
-        InkWeather.add(this);
+        InkWeather.add(this, card);
         card.setBackground(centered ? new Drop() : new Dome());
         if (card instanceof ViewGroup) ((ViewGroup) card).setClipChildren(true);
         if (!centered) card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {

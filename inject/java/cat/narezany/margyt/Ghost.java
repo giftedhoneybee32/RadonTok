@@ -15,11 +15,11 @@ public final class Ghost {
 
     private static GhostMode mode;
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static Activity shown;
+    private static java.lang.ref.WeakReference<Activity> shown = new java.lang.ref.WeakReference<>(null);
     private static final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (shown == null || !on(KEY)) return;
+            if (shown.get() == null || !on(KEY)) return;
             apply();
             main.postDelayed(this, 1000L);
         }
@@ -53,7 +53,7 @@ public final class Ghost {
     }
 
     static void resumed(Activity activity) {
-        shown = activity;
+        shown = new java.lang.ref.WeakReference<>(activity);
         main.removeCallbacks(tick);
         apply();
         // once a second only while the ghost is on: off, nothing needs keeping up
@@ -61,8 +61,8 @@ public final class Ghost {
     }
 
     static void paused(Activity activity) {
-        if (shown == activity) {
-            shown = null;
+        if (shown.get() == activity) {
+            shown.clear();
             main.removeCallbacks(tick);
         }
     }

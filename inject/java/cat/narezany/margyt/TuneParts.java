@@ -53,7 +53,9 @@ final class TuneParts {
         private final Path wave = new Path();
         private Listener listener;
         private float progress, dragProgress, amplitude, phase, thumbScale = 1f;
-        private boolean dragging, playing, times = true;
+        private boolean dragging, playing, times = true, edge;
+        private final Path contour = new Path(), cut = new Path();
+        private final android.graphics.PathMeasure measure = new android.graphics.PathMeasure();
         private long duration, lastFrame;
 
         Wave(Context context) {
@@ -79,6 +81,46 @@ final class TuneParts {
             inactive.setColor(off);
             time.setColor(text);
             invalidate();
+        }
+
+        void edge() {
+            edge = true;
+            time.setTypeface(Ink.text(getContext(), 600));
+            time.setTextSize(dp(getContext(), 13));
+            requestLayout();
+        }
+
+        private void rim(Canvas canvas) {
+            Context c = getContext();
+            long now = SystemClock.elapsedRealtime();
+            float dt = lastFrame == 0 ? 0 : Math.min(64, now - lastFrame), want = dragging ? 1.5f : 1f;
+            lastFrame = now;
+            if (thumbScale != want) {
+                float step = dt / 160f * .5f;
+                thumbScale = thumbScale < want ? Math.min(want, thumbScale + step) : Math.max(want, thumbScale - step);
+            }
+            float thick = dp(c, 6) * thumbScale, q = thick / 2f, r = dp(c, 44), w = getWidth(), p = dragging ? dragProgress : progress;
+            contour.reset();
+            contour.moveTo(q, r);
+            contour.arcTo(q, q, r * 2f - q, r * 2f - q, 180f, 90f, false);
+            contour.lineTo(w - r, q);
+            contour.arcTo(w - r * 2f + q, q, w - q, r * 2f - q, 270f, 90f, false);
+            measure.setPath(contour, false);
+            inactive.setStrokeWidth(dp(c, 3));
+            canvas.drawPath(contour, inactive);
+            cut.reset();
+            measure.getSegment(0, measure.getLength() * p, cut, true);
+            active.setStrokeWidth(thick);
+            if (p > 0f) canvas.drawPath(cut, active);
+            if (times && duration > 0) {
+                long at = (long) (p * duration);
+                String from = TuneViews.time(at), to = TuneViews.time(duration);
+                float baseline = dp(c, 34);
+                canvas.drawText(from, dp(c, 40), baseline, time);
+                canvas.drawText(to, w - dp(c, 40) - time.measureText(to), baseline, time);
+            }
+            if (thumbScale != want) postInvalidateOnAnimation();
+            else lastFrame = 0;
         }
 
         void showTimes(boolean value) {
@@ -116,11 +158,12 @@ final class TuneParts {
 
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
-            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(dp(getContext(), times ? 54 : 32), MeasureSpec.EXACTLY));
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(dp(getContext(), edge ? 50 : times ? 54 : 32), MeasureSpec.EXACTLY));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (edge) { rim(canvas); return; }
             Context c = getContext();
             long now = SystemClock.elapsedRealtime();
             float dt = lastFrame == 0 ? 0 : Math.min(64, now - lastFrame);
@@ -333,6 +376,11 @@ final class TuneParts {
         protected void onDraw(Canvas canvas) {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
+            if (Design.margy()) {
+                InkLoad.draw(canvas, w, h, colour, Ink.hush());
+                if (isShown()) postInvalidateOnAnimation();
+                return;
+            }
             long now = SystemClock.uptimeMillis();
             int shapes = 7;
             float along = (now % (650L * shapes)) / 650f;
@@ -677,6 +725,13 @@ final class TuneParts {
                 s.onContainer = hsl(h, sat * 0.6f, 0.14f);
             }
             s.track = Expressive.mix(bg, s.primary, dark ? 0.26f : 0.22f);
+            if (Design.margy()) {
+                s.text = Ink.milk();
+                s.gray = Ink.dim();
+                s.container = Expressive.mix(Ink.light() ? Ink.body() : Ink.BLACK, s.primary, .2f);
+                s.onContainer = Ink.milk();
+                s.track = Expressive.mix(Ink.light() ? Ink.body() : Ink.BLACK, s.primary, .26f);
+            }
             return s;
         }
 

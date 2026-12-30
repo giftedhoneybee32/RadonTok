@@ -22,7 +22,7 @@ final class InkWeather implements SensorEventListener {
     }
 
     private static final InkWeather ONE = new InkWeather();
-    private static final WeakHashMap<Cloud, Boolean> CLOUDS = new WeakHashMap<>();
+    private static final Herd<Cloud> CLOUDS = new Herd<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Random LUCK = new Random();
     private static final long BEAT = 2600L;
@@ -33,8 +33,8 @@ final class InkWeather implements SensorEventListener {
 
     private InkWeather() {}
 
-    static void add(Cloud cloud) {
-        CLOUDS.put(cloud, Boolean.TRUE);
+    static void add(Cloud cloud, android.view.View host) {
+        CLOUDS.add(cloud, host);
         MAIN.removeCallbacks(CHECK);
         MAIN.postDelayed(CHECK, 220L);
     }
@@ -57,7 +57,7 @@ final class InkWeather implements SensorEventListener {
 
     private static ArrayList<Cloud> seen() {
         ArrayList<Cloud> out = new ArrayList<>();
-        for (Cloud one : CLOUDS.keySet().toArray(new Cloud[0])) if (one != null && one.seen()) out.add(one);
+        for (Cloud one : CLOUDS.now()) if (one != null && one.seen()) out.add(one);
         return out;
     }
 
@@ -115,7 +115,7 @@ final class InkWeather implements SensorEventListener {
         float kick = Math.abs(jolt) > .07f ? Ink.clamp(jolt, -.7f, .7f) : 0f;
         if (Math.abs(lean - told) < .014f && kick == 0f) return;
         told = lean;
-        for (Cloud one : CLOUDS.keySet().toArray(new Cloud[0])) if (one != null && one.seen()) one.lean(lean, kick);
+        for (Cloud one : CLOUDS.now()) if (one != null && one.seen()) one.lean(lean, kick);
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { }

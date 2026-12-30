@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Rebuild tests/data/fixture.apk from tests/fixture/.
 #
-# Generate locally before running the tests.
+# The result is checked in, so this only has to run when the fixture itself
+# changes -- the tests need no toolchain, only Python.
 #
 #   tests/make_fixture.sh [path/to/aapt2] [path/to/android.jar]
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p data
 AAPT2="${1:-aapt2}"
 ANDROID_JAR="${2:-../tools/android.jar}"
 TMP="$(mktemp -d)"

@@ -1,4 +1,4 @@
-"""RadonTok's command line.
+"""MargyT's command line.
 
     python3 -m margyt path/to/tiktok.apk
     python3 -m margyt --badge supporter 7551880794956989495
@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="margyt",
-        description="Build RadonTok from an official TikTok apk.",
+        description="Build MargyT from an official TikTok apk.",
     )
     parser.add_argument("apk", nargs="?",
                         help="a universal TikTok apk (type APK, not BUNDLE)")
@@ -31,7 +31,7 @@ def main(argv=None) -> int:
                         help="the TikTok account ids to give it to")
     parser.add_argument("--no-push", action="store_true",
                         help="with --badge: edit badges.json but do not push it")
-    parser.add_argument("-o", "--out", default=os.path.join(ROOT, "build", "RadonTok.apk"),
+    parser.add_argument("-o", "--out", default=os.path.join(ROOT, "build", "margyt.apk"),
                         help="where the finished apk goes")
     parser.add_argument("--work", default=os.path.join(ROOT, "work"),
                         help="scratch space for the dex files being rewritten")
@@ -52,8 +52,8 @@ def main(argv=None) -> int:
                         default=os.environ.get("MARGYT_KEY_PASSWORD", "android"),
                         help="key password (default is Android's debug-key password; "
                              "or set MARGYT_KEY_PASSWORD)")
-    parser.add_argument("--accent", metavar="RRGGBB", default="38BFF8",
-                        help="default #38BFF8; bake this colour in where TikTok's pink is a picture rather "
+    parser.add_argument("--accent", metavar="RRGGBB",
+                        help="bake this colour in where TikTok's pink is a picture rather "
                              "than code: vector icons, colour resources, selectors")
     args = parser.parse_args(argv)
 
@@ -76,7 +76,7 @@ def main(argv=None) -> int:
         try:
             accent = 0xFF000000 | int(args.accent.lstrip("#"), 16)
         except ValueError:
-            parser.error("--accent wants six hex digits, like 38BFF8")
+            parser.error("--accent wants six hex digits, like 8DD1B0")
 
     tools = Toolchain(args.tools)
     build = Build(args.apk, args.out, ROOT, tools, args.work, args.keystore, accent,

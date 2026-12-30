@@ -12,7 +12,7 @@ import java.util.WeakHashMap;
 
 final class InkTide implements InkWeather.Cloud {
 
-    private static final WeakHashMap<InkTide, Boolean> ALL = new WeakHashMap<>();
+    private static final Herd<InkTide> ALL = new Herd<>();
 
     final Ink.Spring aim, lift = new Ink.Spring(0f, 170f, 9f), sway = new Ink.Spring(0f, 120f, 7f), lean = new Ink.Spring(0f, 46f, 5.2f);
     private final ArrayList<float[]> drops = new ArrayList<>();
@@ -53,9 +53,9 @@ final class InkTide implements InkWeather.Cloud {
         this.hangs = hangs;
         this.d = host.getResources().getDisplayMetrics().density;
         this.aim = new Ink.Spring(rest, 210f, 19f);
-        ALL.put(this, Boolean.TRUE);
+        ALL.add(this, host);
         lean.x = lean.to = InkWeather.now() * .17f;
-        InkWeather.add(this);
+        InkWeather.add(this, host);
     }
 
     float at() { return Ink.clamp(aim.x + lean.x, .12f, .88f); }
@@ -194,7 +194,7 @@ final class InkTide implements InkWeather.Cloud {
 
     static void touch(float rawX, float rawY, boolean down, boolean up, float speed) {
         if (ALL.isEmpty()) return;
-        for (InkTide one : ALL.keySet().toArray(new InkTide[0])) if (one != null) one.feel(rawX, rawY, down, up, speed);
+        for (InkTide one : ALL.now()) if (one != null) one.feel(rawX, rawY, down, up, speed);
     }
 
     private void feel(float rawX, float rawY, boolean down, boolean up, float speed) {

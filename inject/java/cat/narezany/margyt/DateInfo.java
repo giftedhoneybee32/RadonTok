@@ -79,7 +79,7 @@ final class DateInfo {
 
     // ------------------------------------------------------------------ words
 
-    private static final String LANGUAGE = Locale.getDefault().getLanguage();
+    private static final String LANGUAGE = Text.language();
     private static final boolean RU = "ru".equals(LANGUAGE) || "be".equals(LANGUAGE);
     private static final boolean UK = "uk".equals(LANGUAGE);
 
@@ -143,7 +143,7 @@ final class DateInfo {
         return () -> {
             try {
                 ClipboardManager board = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-                if (board != null) board.setPrimaryClip(ClipData.newPlainText("RadonTok", text));
+                if (board != null) board.setPrimaryClip(ClipData.newPlainText("MargyT", text));
                 Screen.say(Text.COPIED);
             } catch (Throwable error) {
                 Diary.note("date copy: " + error);

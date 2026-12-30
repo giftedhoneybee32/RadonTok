@@ -59,15 +59,18 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         // 2.4, from ttcuz: touches seen for the video opening out of its profile card; the feed's scroll effect
         TouchHook.hook(activity);
         Ambient.resumed(activity);
-        if (activity.getClass().getName().endsWith(".MainActivity")) { FeedScroll.attach(activity); MusicTab.attach(activity); }
+        if (activity.getClass().getName().endsWith(".MainActivity")) { FeedScroll.attach(activity); NoFeed.attach(activity); MusicTab.attach(activity); }
         MusicDetail.resumed(activity);
         TunePlayer.screen(activity);
         Plugins.onActivityResumed(activity);
         Plugins.screen(activity);
         FlagGuard.shown();
+        Rubble.resumed(activity);
+        TilcayoRun.resumed(activity);
         MotionCues.resumed(activity);
         SimpleFeed.attach(activity);
         WavySeek.attach(activity);
+        Avariyka.resumed(activity);
         // TikTok's theme is read off its own screen, and only while one is on top. Read here,
         // once the screen has drawn, so the mod's settings opened next already know it: they
         // used to come up in the old theme after a switch until a TikTok screen was looked at.
@@ -350,10 +353,10 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(Skin.GRAPHITE);
+        circle.setColor(0xFF000000);
         glyph.setBackground(circle);
         glyph.setClipToOutline(true);
-        glyph.setContentDescription("RadonTok");
+        glyph.setContentDescription("MargyT");
         row.addView(glyph, new LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)));
 
         TextView title = new TextView(activity);

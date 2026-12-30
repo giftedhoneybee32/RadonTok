@@ -209,7 +209,7 @@ final class Expressive {
             path.reset();
             path.addRoundRect(box, radii, Path.Direction.CW);
             // the Vice City theme: a card is the sunset a shade deeper, not a flat colour
-            if (!mask) {
+            if (!mask && !Design.margy()) {
                 android.graphics.Shader sky = ViceGradient.cardShader(Design.owner(this));
                 paint.setShader(sky);
                 if (sky != null) paint.setAlpha(255);
@@ -265,6 +265,17 @@ final class Expressive {
                 surface.setColor(fill); surface.setCornerRadius(outer);
                 setBackground(new Design.Surface(this, surface));
             }
+            if (Design.margy()) setBackground(pool = new InkPool(this, fill));
+        }
+
+        private InkPool pool;
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (pool == null || !(getParent() instanceof ViewGroup)) return;
+            ((ViewGroup) getParent()).setClipChildren(false);
+            ((ViewGroup) getParent()).setClipToPadding(false);
         }
 
         @Override
@@ -282,7 +293,7 @@ final class Expressive {
         private static boolean ours(View view) {
             Drawable background = view.getBackground();
             if (background == null) return true;
-            if (background instanceof RippleDrawable) return true;
+            if (background instanceof RippleDrawable || InkPool.owns(background)) return true;
             return background instanceof android.graphics.drawable.ColorDrawable
                     && Color.alpha(((android.graphics.drawable.ColorDrawable) background).getColor()) == 0;
         }
@@ -319,6 +330,7 @@ final class Expressive {
                     view.setLayoutParams(params);
                 }
                 if (!ours(view)) continue;
+                if (pool != null) { view.setBackground(pool.touch(view)); continue; }
                 if (Design.glass()) { view.setBackgroundColor(Color.TRANSPARENT); continue; }
                 if (Design.fluent() && getContext() instanceof SettingsActivity) {
                     GradientDrawable shape = new Design.FixedGradient();
@@ -449,6 +461,19 @@ final class Expressive {
 
     static void slider(SeekBar bar, int accent, int quiet) {
         Context context = bar.getContext();
+        if (Design.margy()) {
+            bar.setProgressDrawable(new InkTrack(bar));
+            android.graphics.drawable.ColorDrawable none = new android.graphics.drawable.ColorDrawable(0) {
+                @Override public int getIntrinsicWidth() { return Math.round(dp(context, 20)); }
+                @Override public int getIntrinsicHeight() { return Math.round(dp(context, 44)); }
+            };
+            bar.setThumb(none);
+            bar.setThumbOffset(Math.round(dp(context, 10)));
+            int side = Math.round(dp(context, 12));
+            bar.setPadding(side, 0, side, 0);
+            bar.setSplitTrack(false);
+            return;
+        }
         if (!Design.controlsFrosted()) {
             bar.setProgressDrawable(new SliderTrack(bar, accent, quiet));
             GradientDrawable handle = new GradientDrawable();
@@ -497,6 +522,56 @@ final class Expressive {
         int side = Math.round(dp(context, 10));
         bar.setPadding(side, 0, side, 0);
         bar.setSplitTrack(false);
+    }
+
+    private static final class InkTrack extends Drawable {
+        private final SeekBar bar;
+        private final float unit;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private float held;
+
+        InkTrack(SeekBar bar) {
+            this.bar = bar;
+            this.unit = bar.getContext().getResources().getDisplayMetrics().density;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override protected boolean onLevelChange(int level) { invalidateSelf(); return true; }
+
+        @Override public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.width() <= 0) return;
+            float cy = b.exactCenterY(), u = unit, x = b.left + b.width() * Math.max(0f, Math.min(1f, bar.getProgress() / (float) Math.max(1, bar.getMax())));
+            float want = bar.isPressed() ? 1f : 0f;
+            held += (want - held) * .28f;
+            if (Math.abs(want - held) > .01f) bar.postInvalidateOnAnimation();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(4f * u);
+            paint.setColor(Ink.wire());
+            canvas.drawLine(b.left, cy, b.right, cy, paint);
+            paint.setColor(Ink.rim());
+            canvas.drawLine(b.left, cy, x, cy, paint);
+            float r = (10f + 3f * held) * u, wide = (20f + 4f * held) * u;
+            path.reset();
+            float left = Math.max(r, Math.min(wide, x - b.left + r)), right = Math.max(r, Math.min(wide, b.right - x + r));
+            path.moveTo(x - left, cy - 2f * u);
+            path.cubicTo(x - left * .62f, cy - 2f * u, x - left * .6f, cy - r, x, cy - r);
+            path.cubicTo(x + right * .6f, cy - r, x + right * .62f, cy - 2f * u, x + right, cy - 2f * u);
+            path.lineTo(x + right, cy + 2f * u);
+            path.cubicTo(x + right * .62f, cy + 2f * u, x + right * .6f, cy + r, x, cy + r);
+            path.cubicTo(x - left * .6f, cy + r, x - left * .62f, cy + 2f * u, x - left, cy + 2f * u);
+            path.close();
+            canvas.save();
+            canvas.clipRect(b.left - r, cy - r - u, b.right + r, cy + r + u);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawPath(path, paint);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter filter) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private static final class SliderTrack extends Drawable {

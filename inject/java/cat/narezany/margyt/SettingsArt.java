@@ -22,7 +22,7 @@ import android.view.animation.PathInterpolator;
 /**
  * Pictures at the top of a setting that show what it does, the way a phone's
  * own settings do: a phone with TikTok's feed on it for the screen saver and
- * the simple feed, a conversation with RadonTok for the streak sticker, a
+ * the simple feed, a conversation with narezany for the streak sticker, a
  * profile for the avatar shape. Drawn here, so they follow the setting live
  * and need nothing from the network.
  *
@@ -154,7 +154,7 @@ final class SettingsArt {
             wantUi = m[0]; wantEye = m[1]; wantBar = m[2]; wantSimple = m[3];
             wantLiked = m[4]; wantCapsule = m[5]; wantSeek = m[6]; wantDate = m[7];
             wantRail = new float[] {m[8], m[9], m[10], m[11]};
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
             setMinimumHeight(Math.round(dp(context, 250)));
         }
 
@@ -464,10 +464,10 @@ final class SettingsArt {
 
         private void caption(Canvas canvas, float w, float h, int alpha, float s) {
             float y = h * (0.74f + 0.03f * s);
-            words(canvas, "@giftedhoneybee33", 5 * u, y, 5f * u, alpha, true, Paint.Align.LEFT);
+            words(canvas, "@narezany", 5 * u, y, 5f * u, alpha, true, Paint.Align.LEFT);
             if (date.value > 0.01f) {
                 text.setTextSize(5f * u);
-                float after = 5 * u + text.measureText("@giftedhoneybee33");
+                float after = 5 * u + text.measureText("@narezany");
                 words(canvas, " · " + Local.of("3 дня назад"), after, y, 4.2f * u, Math.round(alpha * date.value * 0.8f), false, Paint.Align.LEFT);
             }
             if (seek.value > 0.01f) {
@@ -530,7 +530,7 @@ final class SettingsArt {
 
     // ================================================================= chat
 
-    /** A conversation with RadonTok: the sticker the streak sends, sent, when the streak is on. */
+    /** A conversation with narezany: the sticker the streak sends, sent, when the streak is on. */
     static final class Chat extends View {
         private static float lastShown = 0f;
 
@@ -546,7 +546,7 @@ final class SettingsArt {
         Chat(Context context, Skin skin) {
             super(context);
             this.skin = skin;
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
         }
 
         Chat state(boolean on, Bitmap sticker) {
@@ -583,11 +583,11 @@ final class SettingsArt {
             // the head of the conversation
             float hy = top + 26 * d;
             if (avatar != null) round(canvas, avatar, left + 30 * d, hy, 14 * d, 255);
-            words(canvas, "RadonTok", left + 52 * d, hy - 1 * d, 15 * d, skin.text, true);
+            words(canvas, "narezany", left + 52 * d, hy - 1 * d, 15 * d, skin.text, true);
             words(canvas, "🔥 128", left + 52 * d, hy + 15 * d, 12 * d, skin.muted(), false);
             paint.setColor(Expressive.mix(skin.page, skin.text, 0.1f));
             canvas.drawRect(left, top + 50 * d, right, top + 50 * d + Math.max(1, d), paint);
-            // the incoming message
+            // what narezany wrote
             float by = top + 76 * d;
             String said = Local.of("продлеваем? 🔥");
             text.setTextSize(14 * d);
@@ -630,7 +630,7 @@ final class SettingsArt {
                 }
                 canvas.restore();
                 text.setTextAlign(Paint.Align.RIGHT);
-                words(canvas, "RadonTok", cx + size / 2f, cy + size / 2f + 13 * d, 10 * d,
+                words(canvas, "MargyT", cx + size / 2f, cy + size / 2f + 13 * d, 10 * d,
                         (skin.muted() & 0xFFFFFF) | (alpha << 24), false);
                 text.setTextAlign(Paint.Align.LEFT);
             }
@@ -659,7 +659,7 @@ final class SettingsArt {
 
     // ============================================================== profile
 
-    /** RadonTok profile, with the avatar in the shape that is chosen. */
+    /** narezany's profile, with the avatar in the shape that is chosen. */
     static final class Profile extends View {
         private static String lastShape;
 
@@ -675,7 +675,7 @@ final class SettingsArt {
         Profile(Context context, Skin skin) {
             super(context);
             this.skin = skin;
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
             to = AvatarShape.chosen();
             from = lastShape == null ? to : lastShape;
         }
@@ -714,8 +714,8 @@ final class SettingsArt {
             if (!from.equals(to) && settled < 1f) avatarIn(canvas, from, cx, cy, r, Math.round(255 * (1f - settled)), 1f);
             avatarIn(canvas, to, cx, cy, r, Math.round(255 * settled), 0.85f + 0.15f * t);
             text.setTextAlign(Paint.Align.CENTER);
-            words(canvas, "RadonTok", cx, cy + r + 24 * d, 17 * d, skin.text, true);
-            words(canvas, "@giftedhoneybee33", cx, cy + r + 42 * d, 13 * d, skin.muted(), false);
+            words(canvas, "narezany", cx, cy + r + 24 * d, 17 * d, skin.text, true);
+            words(canvas, "@narezany", cx, cy + r + 42 * d, 13 * d, skin.muted(), false);
             float y = cy + r + 72 * d, gap = getWidth() / 4f;
             String[][] stats = {{"17", Local.of("Подписки")}, {"4,2K", Local.of("Подписчики")}, {"52K", Local.of("Лайки")}};
             for (int i = 0; i < 3; i++) {
@@ -942,7 +942,7 @@ final class SettingsArt {
             text.setColor(Expressive.mix(skin.muted(), skin.text, 1f - t));
             canvas.drawText("TikTok", lx, cy + 46 * d, text);
             text.setColor(Expressive.mix(skin.muted(), skin.text, t));
-            canvas.drawText("RadonTok", rx, cy + 46 * d, text);
+            canvas.drawText("MargyT", rx, cy + 46 * d, text);
             // only while it can be seen: scrolled back into sight, it is drawn and starts again
             if (isShown() && getGlobalVisibleRect(seen)) postInvalidateOnAnimation();
         }

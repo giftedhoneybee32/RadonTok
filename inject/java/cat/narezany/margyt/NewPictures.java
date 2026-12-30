@@ -45,7 +45,7 @@ final class NewPictures {
         Ghosting(Context context, Skin skin, boolean on) {
             super(context, skin, 150);
             this.on = new SettingsPictures.Eased(on ? 1f : 0f);
-            avatar = Launcher.preview(Launcher.CLASSIC);
+            avatar = Launcher.preview("tilcayo");
         }
 
         void set(boolean value) {
@@ -57,9 +57,9 @@ final class NewPictures {
             float g = on.value, t = clock();
             float left = 22 * d, top = 20 * d;
             round(canvas, avatar, left + 18 * d, top + 18 * d, 18 * d, 255);
-            words(canvas, "@giftedhoneybee33", left + 46 * d, top + 13 * d, 14, skin.text, true, Paint.Align.LEFT);
+            words(canvas, "narezany", left + 46 * d, top + 13 * d, 14, skin.text, true, Paint.Align.LEFT);
             // online, or nothing to see
-            paint.setColor(faint(Skin.CYAN, 1f - g));
+            paint.setColor(faint(0xFF35C46A, 1f - g));
             canvas.drawCircle(left + 31 * d, top + 31 * d, 5 * d, paint);
             words(canvas, Local.of("в сети"), left + 46 * d, top + 31 * d, 12, faint(skin.muted(), 1f - g), false, Paint.Align.LEFT);
             words(canvas, Local.of("был(а) давно"), left + 46 * d, top + 31 * d, 12, faint(skin.muted(), g), false, Paint.Align.LEFT);

@@ -127,8 +127,7 @@ public static final String KEY = "save_stickers";
             if (url == null) return;
             latest = url;
             seenAt = android.os.SystemClock.uptimeMillis();
-            tappedAt=seenAt;
-            hunt(true);
+            offer();
         } catch (Throwable error) {
             Diary.note("sticker: " + error);
         }
@@ -149,7 +148,7 @@ public static final String KEY = "save_stickers";
     // by what it is -- a row of exactly two buttons under a picture. If no
     // such sheet turns up, the offer is made the old way.
 
-    private static final int PLACED = 0x7e0c6512;  // "Mart"
+    private static final int PLACED = 0x4D617274;  // "Mart"
     private static final long LOOK_FOR = 2500L;
     private static final android.os.Handler MAIN =
             new android.os.Handler(android.os.Looper.getMainLooper());
@@ -177,9 +176,7 @@ public static final String KEY = "save_stickers";
             final android.view.View decor = activity.getWindow().getDecorView();
             if (decor.getTag(WATCHED) != null) return;
             decor.setTag(WATCHED, Boolean.TRUE);
-            decor.getViewTreeObserver().addOnWindowFocusChangeListener(has -> {
-                if(!has && isEnabled() && looking==null)hunt(false);
-            });
+            decor.getViewTreeObserver().addOnWindowFocusChangeListener(has -> { if (!has && isEnabled()) hunt(false); });
         } catch (Throwable error) {
             Diary.note("sticker watch: " + error);
         }
@@ -258,12 +255,12 @@ public static final String KEY = "save_stickers";
             shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
             String at = Gallery.save(context, out.toByteArray(),
                     Gallery.name("sticker", String.valueOf(System.currentTimeMillis()), "png"), "image/png");
-            if (at == null) Screen.say(Text.STICKER_FAILED);
+            Screen.say(at == null ? Text.STICKER_FAILED : Text.SAVED);
         });
     }
 
     private static void offer() {
-        Screen.offerBelow(Text.SAVE_STICKER, new Runnable() {
+        Screen.offer(Text.SAVE_STICKER, 0.46f, new Runnable() {
             @Override
             public void run() {
                 save();
@@ -298,7 +295,7 @@ public static final String KEY = "save_stickers";
                 android.view.View child = around.getChildAt(i);
                 if (button(child)) buttons++;
             }
-            if (buttons >= 2 && buttons <= 4) return (android.widget.TextView) view;
+            if (buttons == 2) return (android.widget.TextView) view;
         }
         if (view instanceof android.view.ViewGroup) {
             android.view.ViewGroup group = (android.view.ViewGroup) view;
@@ -339,53 +336,32 @@ public static final String KEY = "save_stickers";
         boolean fresh = android.os.SystemClock.uptimeMillis() - tappedAt < 5000L;
         if (!known(first, second) && !(fresh && picture(window, window.getWidth(), 0, new int[] {4000}) != null)) return false;
         final android.widget.ImageView image = picture(window, window.getWidth(), 0, new int[] {4000});
-        return below(around, image, first);
-    }
-
-    private static boolean below(android.view.ViewGroup actions, android.widget.ImageView image, android.view.View sample) {
-        if (image != null) {
-            int[] img=new int[2], row=new int[2];
-            image.getLocationInWindow(img);
-            actions.getLocationInWindow(row);
-            if (row[1]<img[1]+image.getHeight())return false;
+        if (around instanceof android.widget.LinearLayout
+                && ((android.widget.LinearLayout) around).getOrientation() == android.widget.LinearLayout.HORIZONTAL) {
+            add((android.widget.LinearLayout) around, image);
+            return true;
         }
-        android.view.View anchor = actions;
-        while (anchor.getParent() instanceof android.view.ViewGroup) {
-            android.view.ViewGroup parent = (android.view.ViewGroup)anchor.getParent();
-            if (parent instanceof android.widget.LinearLayout &&
-                    ((android.widget.LinearLayout)parent).getOrientation() == android.widget.LinearLayout.VERTICAL) {
-                if (parent.getTag(PLACED) != null) return true;
-                Context c = parent.getContext();
-                float d = c.getResources().getDisplayMetrics().density;
-                int gap = Math.round(d*10);
-                android.widget.TextView button = new android.widget.TextView(c);
-                button.setText(Text.SAVE_STICKER);
-                button.setGravity(android.view.Gravity.CENTER);
-                button.setTextSize(15);
-                button.setTextColor(0xFFFFFFFF);
-                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-                bg.setColor(Themes.sheetDark(sample) ? 0xFF265678 : 0xFF075881);
-                bg.setCornerRadius(15*d);
-                button.setBackground(bg);
-                button.setOnClickListener(v -> save(image));
-                button.setMinHeight(Math.round(52*d));
-                button.setPadding(gap,gap,gap,gap);
-                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-1,-2);
-                lp.setMargins(gap,gap,gap,gap);
-                parent.addView(button,parent.indexOfChild(anchor)+1,lp);
-                parent.setTag(PLACED,Boolean.TRUE);
-                actions.setTag(PLACED,Boolean.TRUE);
-                return true;
-            }
-            if (parent == actions.getRootView()) break;
-            anchor = parent;
+        float density = around.getResources().getDisplayMetrics().density;
+        final int tall = first.getHeight();
+        int gap = Math.max(second.getLeft() - first.getRight(), Math.round(8 * density));
+        final android.widget.TextView left = first.getLeft() <= second.getLeft() ? first : second;
+        final android.widget.TextView right = left == first ? second : first;
+        if (right.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+            android.view.ViewGroup.MarginLayoutParams how = (android.view.ViewGroup.MarginLayoutParams) right.getLayoutParams();
+            how.setMarginEnd(how.getMarginEnd() + tall + gap);
+            if (how.width > 0) how.width = Math.max(tall, how.width - tall - gap);
+            right.setLayoutParams(how);
         }
-        if (actions instanceof android.widget.LinearLayout && ((android.widget.LinearLayout)actions).getOrientation()==0
-                && (image == null || underPicture(actions))) {
-            add((android.widget.LinearLayout)actions,image);
-            return actions.getTag(PLACED)!=null;
-        }
-        return false;
+        final android.widget.ImageView mine = round(around.getContext(), left, tall, image);
+        around.addView(mine, new android.view.ViewGroup.LayoutParams(tall, tall));
+        final int space = gap;
+        around.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            mine.setX(right.getRight() + space);
+            mine.setY(right.getTop());
+        });
+        around.setTag(PLACED, Boolean.TRUE);
+        around.requestLayout();
+        return true;
     }
 
     private static android.widget.ImageView round(Context context, android.widget.TextView like, int tall, final android.widget.ImageView image) {
@@ -428,7 +404,8 @@ public static final String KEY = "save_stickers";
             if (row.getTag(PLACED) != null) return true;
             // not yet measured: come back when it has a height to copy
             if (row.getChildAt(0).getHeight() <= 0) return false;
-            return below(row, picture(open.get(i), open.get(i).getWidth(), 0, new int[] {4000}),row);
+            add(row, picture(open.get(i), open.get(i).getWidth(), 0, new int[] {4000}));
+            return true;
         }
         return false;
     }
@@ -442,7 +419,7 @@ public static final String KEY = "save_stickers";
         if (group instanceof android.widget.LinearLayout
                 && ((android.widget.LinearLayout) group).getOrientation()
                         == android.widget.LinearLayout.HORIZONTAL) {
-            if (Boolean.TRUE.equals(group.getTag(PLACED))) return (android.widget.LinearLayout) group;
+            if (group.getTag(PLACED) != null) return (android.widget.LinearLayout) group;
             if (group.getChildCount() == 2 && button(group.getChildAt(0))
                     && button(group.getChildAt(1)) && underPicture(group)) {
                 return (android.widget.LinearLayout) group;
@@ -576,7 +553,7 @@ public static final String KEY = "save_stickers";
                 String at = data == null ? null : Gallery.save(context, data,
                         Gallery.name("sticker", url, webp ? "webp" : "png"),
                         webp ? "image/webp" : "image/png");
-                if (at == null) Screen.say(Text.STICKER_FAILED);
+                Screen.say(at == null ? Text.STICKER_FAILED : Text.SAVED);
             }
         });
     }

@@ -58,6 +58,7 @@ public final class DevicePerformance {
         if (context != null) context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply();
         light = on;
         limited = null;
+        Calm.forget();
     }
 
     static boolean only32() {

@@ -63,7 +63,7 @@ public class StoreActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(0, statusBar(), 0, dp(32));
+        column.setPadding(0, Design.margy() ? 0 : statusBar(), 0, dp(32));
         scroll.addView(column, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -72,7 +72,9 @@ public class StoreActivity extends Activity {
         Design.page(this,root,skin.page);
 
         try {
-            getWindow().setStatusBarColor(skin.page);
+            getWindow().setStatusBarColor(Design.margy() ? 0 : skin.page);
+            if (Design.margy()) Ink.bars(getWindow());
+            if (Design.margy()) root.addView(InkHead.cap(this, statusBar()));
             getWindow().setNavigationBarColor(skin.page);
         } catch (Throwable ignored) {
         }
@@ -143,8 +145,59 @@ public class StoreActivity extends Activity {
         });
     }
 
+    private ImageView mark(String glyph, String said, Runnable action) {
+        ImageView mark = new ImageView(this);
+        mark.setImageDrawable(Ink.glyph(this, glyph, Ink.milk()));
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mark.setPadding(dp(11), dp(11), dp(11), dp(11));
+        mark.setContentDescription(said);
+        mark.setOnClickListener(v -> action.run());
+        Motion.press(mark);
+        mark.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        return mark;
+    }
+
+    private void ink() {
+        InkHead head = new InkHead(this, statusBar(), 26, 26);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(4), dp(10), 0);
+        bar.addView(mark("arrow_back", Local.of("Настройки"), this::finish));
+        TextView name = new TextView(this);
+        name.setText(Text.STORE);
+        name.setTextColor(Ink.milk());
+        Ink.head(name, 28);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(dp(6), 0, 0, dp(2));
+        bar.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (!endpoint.isEmpty()) bar.addView(mark("sync", Local.of("Обновить"), () -> { if (!loading) { fetch(); rebuild(); } }));
+        bar.addView(mark("link", Local.of("Подключить каталог"), this::configureCatalog));
+        head.inside().addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+        column.addView(head);
+        LinearLayout list = new Expressive.Group(this, Ink.body(), Ink.ripple());
+        if (offered.isEmpty()) {
+            TextView none = quiet(trouble.length() > 0 ? trouble : loading ? Text.STORE_WAIT : Local.of("В каталоге пока пусто"));
+            none.setTextColor(Ink.dim());
+            none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            none.setPadding(dp(20), dp(22), dp(20), dp(26));
+            list.addView(none);
+        } else for (Plugin one : offered) list.addView(row(one));
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(14), 0, dp(14), 0);
+        box.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(box);
+        TextView note = quiet(Local.of("Скачанные плагины остаются выключенными, пока вы их не включите."));
+        note.setTextColor(Ink.onPageDim());
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        note.setPadding(dp(24), dp(16), dp(24), dp(8));
+        column.addView(note);
+        Ink.dress(column);
+    }
+
     private void rebuild() {
         column.removeAllViews();
+        if (Design.margy()) { ink(); return; }
         column.addView(back());
         column.addView(title(Text.STORE));
         TextView connect=new TextView(this);connect.setText(endpoint.isEmpty()?Local.of("Подключить каталог"):Local.of("Каталог · изменить адрес"));connect.setTextColor(Accent.colour());connect.setTextSize(14);connect.setPadding(skin.margin,dp(8),skin.margin,dp(16));Fonts.apply(connect);Motion.press(connect);connect.setOnClickListener(v->configureCatalog());column.addView(connect);
@@ -180,14 +233,16 @@ public class StoreActivity extends Activity {
         text.setOrientation(LinearLayout.VERTICAL);
 
         TextView name = new TextView(this);
-        name.setText(plugin.name + "  " + plugin.version);
+        name.setText(Design.margy() ? plugin.name : plugin.name + "  " + plugin.version);
+        if (Design.margy()) { Ink.head(name, 21); row.setPadding(dp(18), dp(13), dp(18), dp(13)); }
         name.setTextColor(skin.text);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        if (!Design.margy()) name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         text.addView(name);
 
         TextView under = new TextView(this);
         String said = plugin.author;
-        if (plugin.about.length() > 0) said += "  ·  " + plugin.about;
+        if (Design.margy()) said = plugin.about.length() > 0 ? plugin.about + "\n" + plugin.author + ", " + plugin.version : plugin.author + ", " + plugin.version;
+        else if (plugin.about.length() > 0) said += "  ·  " + plugin.about;
         under.setText(said);
         under.setTextColor(skin.muted());
         under.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -218,7 +273,12 @@ public class StoreActivity extends Activity {
             pill.setColor(0x00000000);
             pill.setStroke(dp(1), skin.muted());
         }
-        get.setBackground(pill);
+        if (Design.margy()) {
+            get.setTextColor(fits ? Ink.rim() : Ink.dim());
+            get.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            get.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            get.setPadding(dp(12), dp(14), dp(2), dp(14));
+        } else get.setBackground(pill);
         get.setEnabled(fits);
         Fonts.apply(name);Fonts.apply(under);Fonts.apply(get);Motion.press(get);
         get.setOnClickListener(new View.OnClickListener() {
@@ -313,7 +373,7 @@ public class StoreActivity extends Activity {
 
     private void configureCatalog(){
         android.widget.EditText field=new android.widget.EditText(this);field.setText(PluginCatalog.endpoint(this));field.setHint("https://…/catalog.json");field.setTextColor(skin.text);field.setSingleLine(true);Fonts.apply(field);
-        Panel.with(this,skin,Local.of("Каталог плагинов")).text(Local.of("Каталог RadonTok подключён по умолчанию. Можно указать другой HTTPS JSON-каталог; пустой адрес отключает магазин.")).view(field).primary(Local.of("Сохранить"),()->{
+        Panel.with(this,skin,Local.of("Каталог плагинов")).text(Local.of("Каталог MargyT подключён по умолчанию. Можно указать другой HTTPS JSON-каталог; пустой адрес отключает магазин.")).view(field).primary(Local.of("Сохранить"),()->{
             try{PluginCatalog.endpoint(this,field.getText().toString());fetch();rebuild();}catch(Exception invalid){Screen.say(invalid.getMessage());}
         }).quiet(Local.of("Назад"),null).show();
     }

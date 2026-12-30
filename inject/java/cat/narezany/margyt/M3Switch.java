@@ -85,6 +85,20 @@ public final class M3Switch extends View {
             interruptingAnimation = false;
         }
         checked = value;
+        if (Design.margy()) {
+            ink.to = flood.to = value ? 1f : 0f;
+            if (!animate || !Motion.enabled(getContext())) {
+                ink.snap();
+                flood.snap();
+                position = ink.x;
+                invalidate();
+                return;
+            }
+            ink.x = position;
+            ink.v += value ? 2.4f : -2.4f;
+            pour.wake();
+            return;
+        }
         if (!animate || !Motion.enabled(getContext())) {
             position = value ? 1f : 0f;
             invalidate();
@@ -135,6 +149,7 @@ public final class M3Switch extends View {
                         dragging=true;if(animator!=null){interruptingAnimation=true;animator.cancel();animator=null;interruptingAnimation=false;}
                         if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
                     }
+                    if(dragging&&Design.margy())pour.wake();
                     if(dragging){position=Math.max(0,Math.min(1,downPosition+delta/dp(20)*(getLayoutDirection()==LAYOUT_DIRECTION_RTL?-1:1)));invalidate();}
                 }
                 return true;
@@ -197,6 +212,7 @@ public final class M3Switch extends View {
     /** The Material 3 switch. */
     @Override
     protected void onDraw(Canvas canvas) {
+        if(Design.margy()){drawInk(canvas);return;}
         if(Design.controlsFluent()){drawFluent(canvas);return;}
         if(Design.controlsGlass()&&getContext() instanceof SettingsActivity){drawIos(canvas);return;}
         if(Design.controlsGlass()){drawGlass(canvas);return;}
@@ -264,6 +280,56 @@ public final class M3Switch extends View {
 
     private static int withAlpha(int colour, int alpha) {
         return (colour & 0x00FFFFFF) | (Math.max(0, Math.min(255, alpha)) << 24);
+    }
+
+    private final Ink.Spring ink=new Ink.Spring(0f,150f,11.5f),flood=new Ink.Spring(0f,95f,16f);
+    private final Ink.Loop pour=new Ink.Loop(){
+        @Override boolean step(float dt){
+            if(!dragging){ink.step(dt);position=ink.x;}
+            else{ink.x=position;ink.v=0f;flood.to=position;}
+            flood.step(dt);
+            boolean busy=dragging||!ink.still(.004f)||!flood.still(.004f);
+            if(!busy){ink.snap();flood.snap();position=ink.x;}
+            invalidate();
+            return busy&&isAttachedToWindow();
+        }
+    };
+
+    @Override protected void onDetachedFromWindow(){
+        super.onDetachedFromWindow();
+        if(!Design.margy())return;
+        pour.stop();
+        ink.snap();flood.snap();position=ink.x;
+    }
+
+    private float inkPress;
+    private final android.graphics.Path inkTrack=new android.graphics.Path(),inkFill=new android.graphics.Path();
+    private void drawInk(Canvas canvas){
+        float d=getResources().getDisplayMetrics().density,cy=getHeight()/2f,r=14f*d,l=(getWidth()-48f*d)/2f,right=l+48f*d;
+        float p=position,on=Math.max(0f,Math.min(1f,flood.x));
+        inkPress+=((isPressed()?1f:0f)-inkPress)*.3f;
+        float pull=Math.min(1f,Math.abs(ink.v)/6.5f);
+        boolean mirror=getLayoutDirection()==LAYOUT_DIRECTION_RTL;
+        if(mirror){canvas.save();canvas.scale(-1f,1f,getWidth()/2f,cy);}
+        float from=l-Math.max(0f,-p)*28f*d,to=right+Math.max(0f,p-1f)*28f*d,x=l+r+(right-l-r*2f)*p;
+        paint.setShader(null);paint.setStyle(Paint.Style.FILL);
+        box.set(from,cy-r,to,cy+r);
+        inkTrack.reset();inkTrack.addRoundRect(box,r,r,android.graphics.Path.Direction.CW);
+        paint.setColor(Ink.wire());canvas.drawPath(inkTrack,paint);
+        float knob=(8.2f+2f*on+1.4f*inkPress)*d,rx=knob*(1f+pull*.40f),ry=knob*(1f-pull*.26f);
+        int lit=customTrackOn!=0?customTrackOn:Ink.rim();
+        if(on>=.995f){paint.setColor(lit);canvas.drawPath(inkTrack,paint);}
+        else if(on>.01f){
+            float edge=Ink.mix(from-4f*d,to+9f*d,on);
+            inkFill.reset();inkFill.moveTo(from,cy-r-d);inkFill.lineTo(edge-9f*d,cy-r-d);
+            inkFill.cubicTo(edge+3f*d,cy-r*.8f,edge+3f*d,cy+r*.8f,edge-9f*d,cy+r+d);inkFill.lineTo(from,cy+r+d);inkFill.close();
+            inkFill.op(inkTrack,android.graphics.Path.Op.INTERSECT);
+            paint.setColor(lit);canvas.drawPath(inkFill,paint);
+        }
+        paint.setColor(blend(Ink.dim(),customThumbOn!=0?customThumbOn:0xFF000000,on*1.6f-.3f));
+        box.set(x-rx,cy-ry,x+rx,cy+ry);canvas.drawOval(box,paint);
+        if(mirror)canvas.restore();
+        if(isPressed()?inkPress<.98f:inkPress>.02f)postInvalidateOnAnimation();
     }
 
     private void drawFluent(Canvas canvas){

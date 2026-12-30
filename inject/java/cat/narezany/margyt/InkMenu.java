@@ -45,6 +45,15 @@ final class InkMenu extends Drawable {
         touched = SystemClock.uptimeMillis();
     }
 
+    private static WeakReference<View> newcomer = new WeakReference<>(null);
+
+    static void came(View view) { newcomer = new WeakReference<>(view); }
+
+    static boolean near(View root) {
+        View view = newcomer.get();
+        return view != null && view.isAttachedToWindow() && view.getRootView() == root;
+    }
+
     static void look(View root) {
         InkMenu known = open.get();
         View old = known == null ? null : known.box.get();

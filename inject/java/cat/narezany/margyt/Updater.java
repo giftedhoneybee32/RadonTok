@@ -8,27 +8,47 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
-import cat.narezany.margyt.update.ApkUpdater;
-import cat.narezany.margyt.update.UpdateManager;
-import cat.narezany.margyt.update.UpdateManifest;
-import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
 
 import java.io.File;
+import java.util.Locale;
 
-/** Settings, scheduling and the Android installer for RadonTok releases. */
+/**
+ * Telling you there is a newer MargyT, and putting it on if you say so.
+ *
+ * `version.json` in the repository says what the latest is and where its apk
+ * lives. It is read at startup and every five minutes, exactly as the badges
+ * are, so an update announces itself without anybody being told to look.
+ *
+ * Refusing is remembered for as long as the app is running and no longer: the
+ * offer comes back the next time TikTok starts, because a version worth
+ * shipping is worth mentioning twice, and it does not come back five minutes
+ * later, because that is nagging. Switching the reminders off in the settings
+ * silences it for good; the check by hand still works.
+ *
+ * Nothing installs itself. The apk is fetched only after the button is
+ * pressed, and Android asks its own question before anything is installed --
+ * the mod cannot and does not answer that one.
+ */
 public final class Updater {
 
     private Updater() {}
 
+    private static final String SOURCE =
+            "https://git.narez.xyz/narezany/MargyT/raw/branch/main/version.json";
+
     public static final String KEY_REMIND = "update_remind";
 
     /** Which version the apk sitting in files/ is, so it can be thrown away. */
-    private static final String KEY_GOT = "radontok_update_got";
+    private static final String KEY_GOT = "update_got";
 
-    private static final long EVERY = 6 * 60 * 60 * 1000L;
+    private static final long EVERY = 5 * 60 * 1000L;
 
-    private static volatile UpdateManifest available;
-    private static final AtomicBoolean checking = new AtomicBoolean();
+    private static volatile String latest;
+    private static volatile String where;
+    private static volatile String notes;
+    /** Updates have names now: what this one is called, if it is called anything. */
+    private static volatile String title;
 
     /** Refused in this run of the app, so it is not asked again until a restart. */
     private static volatile boolean refused;
@@ -37,7 +57,7 @@ public final class Updater {
     // -------------------------------------------------------------- knowing
 
     public static synchronized void start(final Context context) {
-
+        if (SOURCE.length() == 0) return;
         if (started) return;
         started = true;
         tidy(context);
@@ -60,19 +80,47 @@ public final class Updater {
      * where the automatic check says nothing unless there is news.
      */
     public static void check(final Context context, final boolean byHand) {
-        Release.check(context, byHand);
+        if (SOURCE.length() == 0) {
+            if (byHand) Screen.say(Text.UPDATE_UNAVAILABLE);
+            return;
+        }
+        Net.away("update", new Runnable() {
+            @Override
+            public void run() {
+                String json = Net.text(SOURCE);
+                if (json == null) {
+                    if (byHand) Screen.say(Text.UPDATE_NO_ANSWER);
+                    return;
+                }
+                try {
+                    JSONObject root = new JSONObject(json);
+                    latest = root.optString("version", "");
+                    where = root.optString("url", "");
+                    notes = localised(root, "notes");
+                    title = localised(root, "title");
+                } catch (Throwable error) {
+                    Diary.note("update: " + error);
+                    if (byHand) Screen.say(Text.UPDATE_NO_ANSWER);
+                    return;
+                }
 
+                if (!newer()) {
+                    if (byHand) Screen.say(Text.UPDATE_NONE);
+                    return;
+                }
+                if (!byHand && (refused || !remind(context))) return;
+                offer(context);
+            }
+        });
     }
 
     /** Whether what the repository has is ahead of what is installed. */
     public static boolean newer() {
-        UpdateManifest release = available;
-        return release != null && release.hasApk() && compare(release.version, Version.MOD) > 0;
+        return compare(latest, Version.MOD) > 0 && where != null && where.length() > 0;
     }
 
     public static String latest() {
-        UpdateManifest release = available;
-        return release == null ? "" : release.version;
+        return latest;
     }
 
     /**
@@ -103,6 +151,12 @@ public final class Updater {
         }
     }
 
+    private static String localised(JSONObject root, String field) {
+        String language = Text.language();
+        String translated = root.optString(field + "_" + language, "");
+        return translated.length() > 0 ? translated : root.optString(field, "");
+    }
+
     // --------------------------------------------------------------- asking
 
     public static boolean remind(Context context) {
@@ -124,16 +178,27 @@ public final class Updater {
         return context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE);
     }
 
-    private static void offer(final Context context, final UpdateManifest release) {
+    public static void offer(final Context context) {
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             @Override
             public void run() {
                 android.app.Activity activity = Screen.now();
                 if (activity == null || activity.isFinishing()) return;
-                String name = release.title.isEmpty() ? "" : " «" + release.title + "»";
-                String message = Text.UPDATE_THERE_IS + " " + release.version + name
-                        + (release.notes.isEmpty() ? "" : "\n\n" + release.notes);
-                Popup.askUpdate(activity, Text.UPDATE, message, Text.UPDATE_GET, () -> fetch(context, release),
+                // From 2.1.0 the mod no longer fetches and installs itself: new versions come as
+                // patches in Margy Store, which builds the mod on the phone. The window is the
+                // same; its button opens the store on MargyT's page, or fetches the store first.
+                final boolean store = storeInstalled(activity);
+                String named = title == null || title.length() == 0 ? "" : " «" + title + "»";
+                String message = Text.UPDATE_THERE_IS + " " + latest + named + ". " + Text.UPDATE_IN_STORE
+                        + (store ? "" : " " + Text.UPDATE_GET_STORE)
+                        + (notes == null || notes.length() == 0 ? "" : "\n\n" + notes);
+                Popup.askUpdate(activity, Text.UPDATE, message,
+                        store ? Text.UPDATE_OPEN_STORE : Text.UPDATE_DOWNLOAD_STORE, new Runnable() {
+                            @Override
+                            public void run() {
+                                if (store) openStore(activity); else downloadStore(activity);
+                            }
+                        },
                         Text.UPDATE_LATER, new Runnable() {
                             @Override
                             public void run() {
@@ -150,6 +215,60 @@ public final class Updater {
         });
     }
 
+    // ----------------------------------------------------------- Margy Store
+
+    /** The store as it is called now, then as it was until 2.1, when it moved to its own key. */
+    static final String[] STORE_PACKAGES = {"cat.narezany.store", "cat.narezany.patcher"};
+    private static final String STORE_PAGE = "https://margy.narez.xyz/app/margyt";
+    private static final String STORE_APK = "https://margy.narez.xyz/get";
+
+    /** Which of the store's names is on the phone, or null. */
+    static String storePackage(Context context) {
+        for (String name : STORE_PACKAGES) {
+            try {
+                context.getPackageManager().getPackageInfo(name, 0);
+                return name;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    static boolean storeInstalled(Context context) {
+        return storePackage(context) != null;
+    }
+
+    /** The store, open on MargyT's own page, where the update is one button. */
+    static void openStore(Context context) {
+        String store = storePackage(context);
+        if (store == null) { downloadStore(context); return; }
+        try {
+            android.content.Intent page = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(STORE_PAGE));
+            page.setPackage(store);
+            page.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(page);
+            return;
+        } catch (Throwable ignored) {
+        }
+        try {
+            android.content.Intent launch = context.getPackageManager().getLaunchIntentForPackage(store);
+            if (launch != null) { launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(launch); return; }
+        } catch (Throwable ignored) {
+        }
+        downloadStore(context);
+    }
+
+    /** The store's apk, in the browser. */
+    static void downloadStore(Context context) {
+        try {
+            android.content.Intent get = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(STORE_APK));
+            get.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(get);
+        } catch (Throwable error) {
+            Screen.say(Text.NO_BROWSER);
+        }
+    }
+
     // ------------------------------------------------------------- fetching
 
     /** Where the downloaded apk waits. Inside the app's own files, not the card. */
@@ -157,21 +276,20 @@ public final class Updater {
         return new File(context.getFilesDir(), "margyt/update.apk");
     }
 
-    private static final AtomicBoolean fetching = new AtomicBoolean();
-    private static void fetch(Context caller, UpdateManifest release) {
+    private static final java.util.concurrent.atomic.AtomicBoolean fetching=new java.util.concurrent.atomic.AtomicBoolean();
+    public static void fetch(Context caller) {
         if(!fetching.compareAndSet(false,true))return;
         final Context context=caller.getApplicationContext();
-
+        final String url=where;
         final File apk = file(context);
-        final DownloadTasks.Control control=DownloadTasks.begin("update",Local.of("Обновление RadonTok"),Local.of("Мод"),()->fetch(context, release));
-        control.limit = 512L * 1024 * 1024;
+        final DownloadTasks.Control control=DownloadTasks.begin("update",Local.of("Обновление MargyT"),Local.of("Мод"),()->fetch(context));
         Net.away("update apk", new Runnable() {
             @Override
             public void run() {
                 boolean downloaded=false;
                 try {
                 Screen.progress("update",Text.UPDATE_GETTING, 0);
-                boolean done = ApkUpdater.download(context, release, apk, new Net.Along() {
+                boolean done = Net.download(url, apk, new Net.Along() {
                     @Override
                     public void at(int percent, long got, long total) {
                         DownloadTasks.progress("update",percent);Screen.progress("update",Text.UPDATE_GETTING, percent);
@@ -179,18 +297,16 @@ public final class Updater {
                 },control);
                 if (!done) {
                     if(!control.cancelled())Screen.say(Text.UPDATE_FAILED);
+                    apk.delete();
                     return;
                 }
                 downloaded=true;
                 try {
                     context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE)
-                            .edit().putString(KEY_GOT, release.version).apply();
+                            .edit().putString(KEY_GOT, latest()).apply();
                 } catch (Throwable ignored) {
                 }
                 install(context);
-                } catch (Exception error) {
-                    Diary.note("update download: " + error);
-                    Screen.say(Text.UPDATE_FAILED);
                 } finally {fetching.set(false);DownloadTasks.finish("update",downloaded);if(downloaded)Screen.progressDone("update");else Screen.progressGone("update");}
             }
         });

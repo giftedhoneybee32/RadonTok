@@ -43,7 +43,7 @@ public final class Loading {
     }
 
     public static boolean isEnabled() {
-        if (Version.LITE) return false;
+        if (Version.LITE || Design.plain()) return false;
         Boolean known = cached;
         if (known != null) return known;
         try {
@@ -90,7 +90,8 @@ public final class Loading {
             if (width <= 0 || height <= 0) return false;
 
             if (!wouldDraw(view, width, height)) return true;
-            if(Design.controlsFluent())fluent(canvas,width,height);
+            if(Design.margy())InkLoad.draw(canvas,width,height,Ink.rim(),Ink.light()?Ink.hush():Ink.BLACK);
+            else if(Design.controlsFluent())fluent(canvas,width,height);
             else if(Design.controlsGlass())glass(canvas,width,height);
             else shape(canvas, width, height);
             // TikTok asks for its next frame some milliseconds on; a shape
@@ -108,7 +109,8 @@ public final class Loading {
 
     /** The indicator as the settings picture shows it, whatever the switch says. */
     static void preview(Canvas canvas, int width, int height) {
-        if (Design.controlsFluent()) fluent(canvas, width, height);
+        if (Design.margy()) InkLoad.draw(canvas, width, height, Ink.rim(), Ink.hush());
+        else if (Design.controlsFluent()) fluent(canvas, width, height);
         else if (Design.controlsGlass()) glass(canvas, width, height);
         else shape(canvas, width, height);
     }

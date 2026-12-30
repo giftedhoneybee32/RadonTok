@@ -2,8 +2,9 @@ package cat.narezany.margyt;
 /** Only the native double-tap heart host is routed here. */
 public final class Heart {
     private Heart(){}
-    private static final java.util.Map<android.view.View,Integer> views=new java.util.WeakHashMap<android.view.View,Integer>();
+    private static final java.util.Map<android.view.View,Integer> views=new ViewMap<>();
     private static void tint(android.view.View view) {
+        if(view instanceof android.widget.ImageView&&OwnLike.heart((android.widget.ImageView)view))return;
         int colour=LikeColors.colour();
         synchronized(views){Integer known=views.get(view);if(known!=null&&known.intValue()==colour)return;views.put(view,colour);}
         // A view-level filter also covers bitmap frames whose drawable filter is reset by the host.
@@ -13,7 +14,7 @@ public final class Heart {
         java.util.List<android.view.View> all;
         synchronized(views){all=new java.util.ArrayList<android.view.View>(views.keySet());}
         for(android.view.View view:all)if(view!=null && view.isAttachedToWindow())view.post(()->{
-            if(view instanceof com.bytedance.tux.icon.TuxIconView)((com.bytedance.tux.icon.TuxIconView)view).setTintColor(LikeColors.colour());
+            if(!OwnLike.on()&&view instanceof com.bytedance.tux.icon.TuxIconView)((com.bytedance.tux.icon.TuxIconView)view).setTintColor(LikeColors.colour());
             tint(view);
         });
     }
@@ -21,7 +22,7 @@ public final class Heart {
         if(view==null)return;
         view.setTag(0x54544C48,Boolean.TRUE);
         view.setIconRes(resource);
-        view.setTintColor(LikeColors.colour());
+        if(!OwnLike.on())view.setTintColor(LikeColors.colour());
         tint(view);
     }
 
@@ -68,6 +69,8 @@ public final class Heart {
     /** Called on every native use, including hearts reused without a new drawable. */
     public static void shown(android.widget.ImageView heart){
         if(heart==null)return;
+        OwnLike.heart(heart);
+        Glyphs.flash();
         try{
             Object previous=heart.getTag(FLOWN);
             if(previous instanceof Flight)((Flight)previous).dispose();
@@ -162,7 +165,7 @@ public final class Heart {
     public static void setTintColor(com.bytedance.tux.icon.TuxIconView view,int ignored) {
         if(view==null)return;
         view.setTag(0x54544C48,Boolean.TRUE);
-        view.setTintColor(LikeColors.colour());
+        if(!OwnLike.on())view.setTintColor(LikeColors.colour());
         tint(view);
     }
     public static void setImageDrawable(android.widget.ImageView view,android.graphics.drawable.Drawable image) {

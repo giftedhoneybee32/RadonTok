@@ -99,6 +99,7 @@ public static void main(String[] a){
    'cat/narezany/margyt/NativeRead.java':(ROOT/'inject/java/cat/narezany/margyt/NativeRead.java').read_text(encoding='utf-8'),
    'kotlin/jvm/functions/Function0.java':'package kotlin.jvm.functions;public interface Function0<R>{R invoke();}',
    'X/NativeAction.java':'package X;public class NativeAction{public String LIZIZ,LIZLLL;public Integer LIZJ;public kotlin.jvm.functions.Function0 LJ;}','cat/narezany/margyt/Text.java':source,
+   'cat/narezany/margyt/Voice.java':'package cat.narezany.margyt;final class Voice{static String said(String s){return s;}static String language(){return java.util.Locale.getDefault().getLanguage();}}',
    'Test.java':'''public class Test{public static void main(String[] a)throws Exception{Class<?> type=Class.forName("cat.narezany.margyt.Text");java.lang.reflect.Field field=type.getDeclaredField("COMMENT_COPY_SELECTED");field.setAccessible(true);String value=(String)field.get(null);String language=java.util.Locale.getDefault().getLanguage();if(!value.equals(language.equals("ru")?"Копировать выделенное":language.equals("uk")?"Копіювати виділене":"Copy selection"))throw new AssertionError(value);}}'''}
   with tempfile.TemporaryDirectory() as folder:
    files=[]

@@ -27,7 +27,8 @@ import java.util.Locale;
 final class UiMotion {
     private UiMotion() {}
 
-    static final String KEY_PRESS = "fx_press", KEY_FOLLOW = "fx_follow", KEY_LISTS = "fx_lists", KEY_STRENGTH = "fx_strength";
+    static final String KEY_PRESS = "fx_press", KEY_FOLLOW = "fx_follow", KEY_LISTS = "fx_lists", KEY_STRENGTH = "fx_strength", KEY_STYLE = "fx_press_style";
+    static final String[] STYLES = {"Капля", "Сжатие"};
     static final String[] STRENGTHS = {"Мягко", "Обычно", "Сильно"};
     private static final float[] DEPTH = {0.94f, 0.90f, 0.84f};
     private static final int LISTENING = 0x7e0c0372;
@@ -52,6 +53,76 @@ final class UiMotion {
         return p == null ? 1 : Math.max(0, Math.min(2, p.getInt(KEY_STRENGTH, 1)));
     }
 
+    static int style() {
+        SharedPreferences p = prefs();
+        return p == null ? 1 : Math.max(0, Math.min(1, p.getInt(KEY_STYLE, Design.margy() ? 0 : 1)));
+    }
+
+    static void setStyle(int value) {
+        SharedPreferences p = prefs();
+        if (p != null) p.edit().putInt(KEY_STYLE, Math.max(0, Math.min(1, value))).apply();
+    }
+
+    private static WeakReference<View> pressed = new WeakReference<>(null);
+    private static float downX, downY;
+    private static boolean wet, waits, rolling, cutting;
+    private static final android.os.Handler LATER = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable START = () -> {
+        waits = false;
+        View target = pressed.get();
+        if (target != null && wet && target.isAttachedToWindow()) InkPress.down(target, downX, downY);
+    }, LET = () -> {
+        if (pressed.get() == null || !wet) return;
+        cutting = true;
+        drop(false);
+        cutting = false;
+        pressed = new WeakReference<>(null);
+    };
+
+    private static void hold(View root, View target) {
+        LATER.removeCallbacks(START);
+        LATER.removeCallbacks(LET);
+        rolling = false;
+        boolean held = target.isLongClickable();
+        Object up = target.getParent();
+        for (int i = 0; i < 40 && up instanceof ViewGroup && up != root; i++) {
+            ViewGroup group = (ViewGroup) up;
+            if (group.shouldDelayChildPressedState()) rolling = true;
+            if (i < 4 && group.isLongClickable()) held = true;
+            up = group.getParent();
+        }
+        float d = target.getResources().getDisplayMetrics().density;
+        waits = rolling;
+        if (rolling) LATER.postDelayed(START, 95L);
+        else InkPress.down(target, downX, downY);
+        if (held || target.getHeight() > 110f * d && target.getWidth() > 80f * d) LATER.postDelayed(LET, Math.max(200L, android.view.ViewConfiguration.getLongPressTimeout() - 150L));
+    }
+
+    private static void drop(boolean tapped) {
+        LATER.removeCallbacks(START);
+        LATER.removeCallbacks(LET);
+        if (waits && tapped) {
+            View target = pressing.get();
+            if (target != null && target.isAttachedToWindow()) InkPress.down(target, downX, downY);
+        }
+        if (!waits && !tapped && (rolling || cutting)) InkPress.cut();
+        else if (!waits || tapped) InkPress.up(tapped);
+        waits = false;
+    }
+
+    private static WeakReference<View> pressing = new WeakReference<>(null);
+
+    private static int doors(View view, int depth) {
+        if (!(view instanceof ViewGroup) || depth > 5) return 0;
+        int many = 0;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount() && many < 3; i++) {
+            View child = ((ViewGroup) view).getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            many += child.isClickable() ? 1 : doors(child, depth + 1);
+        }
+        return many;
+    }
+
     static void setStrength(int value) {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putInt(KEY_STRENGTH, Math.max(0, Math.min(2, value))).apply();
@@ -59,7 +130,6 @@ final class UiMotion {
 
     /** The phone's own "remove animations": then nothing moves here either. */
     private static boolean systemAllows(Context c) {
-        if (RadonStyle.get().speed == 3) return false;
         try {
             return android.provider.Settings.Global.getFloat(c.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
         } catch (Throwable ignored) {
@@ -67,13 +137,12 @@ final class UiMotion {
         }
     }
 
-    private static WeakReference<View> pressed = new WeakReference<>(null);
-    private static float downX, downY;
 
     /** Every touch of a TikTok screen, before TikTok sees it (TouchHook). */
     static void touch(Activity activity, MotionEvent event) {
+        Glyphs.touched(event);
         boolean press = on(KEY_PRESS), follow = on(KEY_FOLLOW), lists = on(KEY_LISTS);
-        if (!press && !follow && !lists) return;
+        if (!press && !follow && !lists || activity.getClass().getName().startsWith("cat.narezany.")) return;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 if (!systemAllows(activity)) return;
@@ -85,21 +154,29 @@ final class UiMotion {
                 if (target == null) return;
                 if (lists) listen(target);
                 if (press && springy(root, target)) {
-                    pressed = new WeakReference<>(target);
+                    pressed = pressing = new WeakReference<>(target);
+                    wet = style() == 0 && !Version.LITE;
+                    if (wet) {
+                        hold(root, target);
+                        break;
+                    }
                     float depth = DEPTH[strength()];
                     target.animate().cancel();
-                    target.animate().scaleX(depth).scaleY(depth).setDuration(Motion.time(110L))
+                    target.animate().scaleX(depth).scaleY(depth).setDuration(110L)
                             .setInterpolator(Motion.OUT).start();
                 } else {
+                    wet = false;
                     pressed = new WeakReference<>(follow && isFollow(target) ? target : null);
                 }
                 break;
             }
             case MotionEvent.ACTION_MOVE: {
                 View target = pressed.get();
+                if (target != null && wet && !waits) InkPress.move(event.getRawX(), event.getRawY());
                 // a scroll is not a press: the button goes back at once
-                if (target != null && Math.hypot(event.getRawX() - downX, event.getRawY() - downY) > 24 * target.getResources().getDisplayMetrics().density) {
-                    release(target, false);
+                if (target != null && Math.hypot(event.getRawX() - downX, event.getRawY() - downY) > (wet ? waits || rolling ? 8 : 46 : 24) * target.getResources().getDisplayMetrics().density) {
+                    if (wet) drop(false);
+                    else release(target, false);
                     pressed = new WeakReference<>(null);
                 }
                 break;
@@ -108,7 +185,10 @@ final class UiMotion {
             case MotionEvent.ACTION_CANCEL: {
                 View target = pressed.get();
                 pressed = new WeakReference<>(null);
-                if (target != null) release(target, event.getActionMasked() == MotionEvent.ACTION_UP && follow && isFollow(target));
+                if (target != null && wet) {
+                    drop(event.getActionMasked() == MotionEvent.ACTION_UP);
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP && follow && isFollow(target)) target.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                } else if (target != null) release(target, event.getActionMasked() == MotionEvent.ACTION_UP && follow && isFollow(target));
                 break;
             }
             default:
@@ -121,18 +201,20 @@ final class UiMotion {
         target.animate().cancel();
         if (pop) {
             target.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            target.animate().scaleX(1.14f).scaleY(1.14f).setDuration(Motion.time(130L)).setInterpolator(Motion.OUT)
-                    .withEndAction(() -> target.animate().scaleX(1f).scaleY(1f).setDuration(Motion.time(260L))
+            target.animate().scaleX(1.14f).scaleY(1.14f).setDuration(130L).setInterpolator(Motion.OUT)
+                    .withEndAction(() -> target.animate().scaleX(1f).scaleY(1f).setDuration(260L)
                             .setInterpolator(new OvershootInterpolator(2.4f)).start()).start();
             return;
         }
-        target.animate().scaleX(1f).scaleY(1f).setDuration(Motion.time(320L)).setInterpolator(new OvershootInterpolator(2.2f + strength())).start();
+        target.animate().scaleX(1f).scaleY(1f).setDuration(320L).setInterpolator(new OvershootInterpolator(2.2f + strength())).start();
     }
 
     /** A button worth springing: clickable, not huge, not a field or a slider, and not scaled by TikTok already. */
     private static boolean springy(View root, View view) {
+        if (InkRow.holds(view) || view instanceof InkPlayer) return false;
         if (view instanceof EditText || view instanceof SeekBar || view instanceof CompoundButton) return false;
         if (view.getScaleX() != 1f || view.getScaleY() != 1f) return false;
+        if (recycler(view) || view instanceof android.widget.HorizontalScrollView || doors(view, 0) > 2) return false;
         long area = (long) view.getWidth() * view.getHeight(), screen = (long) root.getWidth() * root.getHeight();
         return area > 0 && area < screen / 6;
     }
@@ -195,11 +277,11 @@ final class UiMotion {
     }
 
     private static void easeIn(ViewGroup list, View row) {
-        if (!on(KEY_LISTS) || row.getWidth() > 0 && row.getWidth() < list.getWidth() * 0.8f) return;
+        if (!on(KEY_LISTS) || InkRow.of(row) != null || row.getWidth() > 0 && row.getWidth() < list.getWidth() * 0.8f) return;
         float rise = 14 * row.getResources().getDisplayMetrics().density * (strength() + 1) / 2f;
         row.setAlpha(0f);
         row.setTranslationY(rise);
-        row.animate().alpha(1f).translationY(0f).setDuration(Motion.time(260L)).setInterpolator(Motion.OUT).start();
+        row.animate().alpha(1f).translationY(0f).setDuration(260L).setInterpolator(Motion.OUT).start();
     }
 
     private static boolean recycler(View view) {

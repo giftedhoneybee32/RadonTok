@@ -231,6 +231,7 @@ public final class Flags {
             made.put("camera_teleprompter_mode", one);
             made.put("fyp_auto_scroll", one);
             made.put("enable_pip_feed", one);
+            made.put("dm_customize_message_bubble", one);
             made.put("feed_pip_show_condition_exp", Boolean.FALSE);
             // The front "flash" that lights the face from the screen, with its colour and
             // brightness to choose instead of plain white.

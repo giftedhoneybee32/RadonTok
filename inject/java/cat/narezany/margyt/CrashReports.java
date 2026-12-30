@@ -35,6 +35,7 @@ final class CrashReports {
  static synchronized void start(Context c){app=c.getApplicationContext();if(installed)return;installed=true;
   Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
   Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+   try{Tongue.fell(app);}catch(Throwable ignored){}
    try{if(capturing.compareAndSet(false,true)&&enabled(app))save(error);}catch(Throwable ignored){}
    finally{if(previous!=null)previous.uncaughtException(thread,error);else{android.os.Process.killProcess(android.os.Process.myPid());System.exit(10);}}});
   flush();
@@ -116,6 +117,8 @@ final class CrashReports {
   byte[] bytes=payload(body,stack).getBytes("UTF-8");
   write(body.getString("id"),bytes,extra);
  }
+
+ static void keep(String id,JSONObject body,String trace)throws Exception{write(id,payload(body,trace).getBytes("UTF-8"),true);}
 
  static boolean recorded(String id) {
   return new File(directory(),id+".json").isFile() || new File(directory(),"extra-"+id+".json").isFile();

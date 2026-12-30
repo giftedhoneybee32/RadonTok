@@ -11,7 +11,7 @@ final class DownloadIsland {
     boolean expanded(){return expanded;}
     private int dp(int n){return Math.round(n*owner.getResources().getDisplayMetrics().density);}
     void toggle(){if(disposed)return;if(expanded){collapse(null);return;}if(motion!=null)motion.cancel();
-        expanded=true;if(list!=null){animate(true,null);surface.removeCallbacks(refresh);surface.postDelayed(refresh,250L);return;}compactHeight=Math.max(dp(56),surface.getHeight());keys=null;rows=new LinearLayout(owner);rows.setClickable(true);rows.setOrientation(LinearLayout.VERTICAL);
+        expanded=true;touchable(true);Screen.updateStop();if(list!=null){animate(true,null);surface.removeCallbacks(refresh);surface.postDelayed(refresh,250L);return;}compactHeight=Math.max(dp(56),surface.getHeight());keys=null;rows=new LinearLayout(owner);rows.setClickable(true);rows.setOrientation(LinearLayout.VERTICAL);
         list=new ScrollView(owner);list.setFillViewport(false);list.addView(rows);list.setAlpha(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(220));p.topMargin=dp(12);surface.addView(list,p);
         update();animate(true,null);surface.removeCallbacks(refresh);surface.postDelayed(refresh,250L);
@@ -30,7 +30,8 @@ final class DownloadIsland {
         motion.addListener(new android.animation.AnimatorListenerAdapter(){boolean cancelled;@Override public void onAnimationCancel(android.animation.Animator a){cancelled=true;}@Override public void onAnimationEnd(android.animation.Animator a){if(!cancelled&&!disposed)end(opening,after);}});motion.start();
     }
     private void resize(int width,int height,float alpha){Window window=dialog.getWindow();if(window==null)return;WindowManager.LayoutParams p=window.getAttributes();if(p.width!=width||p.height!=height){p.width=width;p.height=height;window.setAttributes(p);}if(list!=null){list.setAlpha(alpha);list.setTranslationY(dp(6)*(1-alpha));}}
-    private void end(boolean opening,Runnable after){motion=null;if(!opening){if(list!=null)surface.removeView(list);list=null;rows=null;rendered.clear();}if(after!=null)after.run();else if(!opening)Screen.tasksCollapsed();}
+    private void touchable(boolean on){Window window=dialog.getWindow();if(window==null)return;if(on)window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);else window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);}
+    private void end(boolean opening,Runnable after){motion=null;if(!opening){touchable(false);Screen.updateStop();if(list!=null)surface.removeView(list);list=null;rows=null;rendered.clear();}if(after!=null)after.run();else if(!opening)Screen.tasksCollapsed();}
     void dispose(){disposed=true;surface.removeCallbacks(refresh);if(motion!=null){motion.cancel();motion=null;}}
     private TextView text(String s,int size){TextView v=new TextView(owner);v.setText(s);v.setTextSize(size);v.setTextColor(0xfff2f0f5);v.setIncludeFontPadding(false);Fonts.apply(v);return v;}
     private static final class Row {TextView state,action;ProgressBar progress;}

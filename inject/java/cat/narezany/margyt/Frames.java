@@ -74,7 +74,7 @@ public final class Frames {
     /** The picture's own name (what stays the same across sizes) -> whose it is. */
     private static final Map<String, String> pictures = new ConcurrentHashMap<>();
     /** Every view with a frame on, so that a change shows at once. Main thread only. */
-    private static final java.util.Set<View> hanging = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<View, Boolean>());
+    private static final java.util.Set<View> hanging = java.util.Collections.newSetFromMap(new ViewMap<View, Boolean>());
     private static java.lang.ref.WeakReference<LinearLayout> lastBlock;
     private static String lastUid;
     private static int lastInk;
@@ -142,7 +142,7 @@ public final class Frames {
     }
 
     private static String localised(JSONObject one, String field) {
-        String translated = one.optString(field + "_" + Locale.getDefault().getLanguage(), "");
+        String translated = one.optString(field + "_" + Text.language(), "");
         return translated.length() > 0 ? translated : one.optString(field, "");
     }
 
@@ -450,7 +450,7 @@ public final class Frames {
         }
     }
 
-    private static final java.util.Set<ViewGroup> ROLLS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final java.util.Set<ViewGroup> ROLLS = java.util.Collections.newSetFromMap(new ViewMap<ViewGroup, Boolean>());
     private static final int[] HERE = new int[2], THERE = new int[2];
 
     static void frame() {

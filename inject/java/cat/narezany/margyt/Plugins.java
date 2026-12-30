@@ -374,7 +374,7 @@ public final class Plugins {
                     folder);
             if (!info.entry.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")) info.trouble = "manifest has no valid entry class";
             if (info.minApi > MargyPlugin.API) {
-                info.trouble = "wants RadonTok plugin api " + info.minApi
+                info.trouble = "wants MargyT plugin api " + info.minApi
                         + ", this one is " + MargyPlugin.API;
             }
             // a plugin that names the TikTok it was written against is not run
@@ -395,7 +395,7 @@ public final class Plugins {
 
     /** `name_ru` before `name`, so a plugin can speak the phone's language. */
     private static String localised(JSONObject json, String field, String fallback) {
-        String language = Locale.getDefault().getLanguage();
+        String language = Text.language();
         String translated = json.optString(field + "_" + language, "");
         if (!translated.isEmpty()) return translated;
         return json.optString(field, fallback);
@@ -744,7 +744,7 @@ public final class Plugins {
             if(info.trouble!=null)throw new Exception(info.trouble);
             if (info.minApi > MargyPlugin.API) {
                 throw new Exception("the plugin wants api " + info.minApi
-                        + " and this RadonTok has " + MargyPlugin.API);
+                        + " and this MargyT has " + MargyPlugin.API);
             }
             if (info.tiktok.length() > 0 && !info.tiktok.equals(Version.TIKTOK)) {
                 throw new Exception("the plugin was written for TikTok " + info.tiktok

@@ -59,15 +59,13 @@ final class Visits implements Application.ActivityLifecycleCallbacks {
     }
 
     @Override public void onActivityStarted(Activity activity) {
-        if (visible++ > 0) { AppLock.starting(activity); return; }
+        if (visible++ > 0) return;
         AppLock.came();
-        AppLock.starting(activity);
         VideoResume.came();
         BeatHaptics.update();
     }
 
     @Override public void onActivityResumed(Activity activity) {
-        AppLock.resumed(activity);
         if (!framed && activity.getWindow() != null) {
             final android.view.View decor = activity.getWindow().getDecorView();
             final android.view.ViewTreeObserver.OnDrawListener[] once = new android.view.ViewTreeObserver.OnDrawListener[1];
@@ -77,6 +75,7 @@ final class Visits implements Application.ActivityLifecycleCallbacks {
             };
             decor.getViewTreeObserver().addOnDrawListener(once[0]);
         }
+        AppLock.resumed(activity);
         BeatHaptics.screen(activity);
     }
 

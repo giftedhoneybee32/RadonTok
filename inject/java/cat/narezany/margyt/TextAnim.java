@@ -11,7 +11,7 @@ import cat.narezany.margyt.textanim.Main;
  * ttcuz plugin, built into MargyT in place of the old TypingAnim. The switch stays the old
  * one (typing_anim); everything else is the animation's own settings screen.
  *
- * Bind existing fields on resume and newly added fields through the view and focus hooks.
+ * Fields are picked up when the focus comes to them, never by walking the screen.
  */
 final class TextAnim {
 
@@ -25,9 +25,8 @@ final class TextAnim {
 
     private static Main main() {
         if (main == null) {
-            Main created = new Main();
-            created.onStart();
-            main = created;
+            main = new Main();
+            main.onStart();
         }
         return main;
     }
@@ -38,19 +37,11 @@ final class TextAnim {
             Main plugin = main();
             Main.enabled = true;
             plugin.onActivityResumed(activity);
-            View content = activity.findViewById(android.R.id.content);
-            if (content instanceof android.view.ViewGroup)
-                plugin.onScreen(activity, (android.view.ViewGroup) content);
             View focused = activity.getCurrentFocus();
             if (focused instanceof EditText) plugin.onView(focused);
         } catch (Throwable error) {
             Diary.note("text animation: " + error);
         }
-    }
-
-    static void field(View view) {
-        if (!(view instanceof EditText) || main == null || !Main.enabled) return;
-        try { main.onView(view); } catch (RuntimeException ignored) {}
     }
 
     static void destroyed(Activity activity) {
@@ -62,12 +53,9 @@ final class TextAnim {
     static void set(boolean on) {
         TypingAnim.set(TypingAnim.ON, on);
         Main.enabled = on;
-        if (on) {
-            Activity activity = Watch.here();
-            if (activity != null) resumed(activity);
-        } else if (main != null) {
-            try { main.onStop(); } catch (RuntimeException error) { Diary.note("text animation stop: " + error); } finally { main = null; }
-        }
+        if (main == null) return;
+        // the same instance throughout: the focus watchers already on screens belong to it
+        try { if (on) main.onStart(); else main.onStop(); } catch (Throwable ignored) {}
     }
 
     static boolean openSettings(Activity activity) {

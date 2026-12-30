@@ -32,7 +32,7 @@ final class ShareFolders {
 
     private static final int TAG_STRIP = 0x7e0c0430, TAG_KEPT = 0x7e0c0431;
 
-    private static int nameId = -1, listId = -1, actionLabelId, actionCellId, actionRowId;
+    private static int nameId = -1, listId = -1, actionLabelId, actionIconId, actionRowId, appLabelId;
     /** The folder the sheet's row is narrowed to; none for all of it. */
     private static String chosen;
     private static WeakReference<ViewGroup> hooked = new WeakReference<ViewGroup>(null);
@@ -42,10 +42,10 @@ final class ShareFolders {
         String pack = context.getPackageName();
         nameId = context.getResources().getIdentifier("q34", "id", pack);
         listId = context.getResources().getIdentifier("vfx", "id", pack);
-        // TikTok 47.9.3, res/b/d06.xml. The vertical variant also uses win.
-        actionLabelId = context.getResources().getIdentifier("win", "id", pack);
-        actionCellId = context.getResources().getIdentifier("wij", "id", pack);
-        actionRowId = context.getResources().getIdentifier("a9m", "id", pack);
+        actionLabelId = context.getResources().getIdentifier("w51", "id", pack);
+        actionIconId = context.getResources().getIdentifier("w4y", "id", pack);
+        actionRowId = context.getResources().getIdentifier("a5x", "id", pack);
+        appLabelId = context.getResources().getIdentifier("wj7", "id", pack);
     }
 
     /** A name was written: if it is on a person of the share sheet, the sheet gets its chips. */
@@ -75,39 +75,47 @@ final class ShareFolders {
 
     // ------------------------------------------------------------ the row of actions
 
-    private static final int TAG_ACTIONS = 0x7e0c0433;
+    private static final int TAG_ACTIONS = 0x7e0c0433, TAG_PAINTED = 0x7e0c0434;
 
-    // Run after binding, once per label, without walking a RecyclerView every frame.
-    private static void actions(TextView label) {
-        if (label.getTag(TAG_ACTIONS) != null) return;
-        label.setTag(TAG_ACTIONS, Boolean.TRUE);
-        label.post(() -> {
-            label.setTag(TAG_ACTIONS, null);
-            if (!(label.getParent() instanceof ViewGroup)) return;
-            ViewGroup cell = (ViewGroup) label.getParent();
-            if (actionCellId == 0 || cell.getId() != actionCellId) return;
-            ViewGroup row = rowAbove(label, actionRowId);
-            if (row == null) return;
-            int ink = Themes.sheetDark(row) ? 0xFFF4F6FA : 0xFF1A202C;
-            if (label.getCurrentTextColor() != ink) label.setTextColor(ink);
-            if (label.getVisibility() != View.VISIBLE) label.setVisibility(View.VISIBLE);
-            if (label.getAlpha() != 1f) label.setAlpha(1f);
-            if (label.getMaxLines() != 2) label.setMaxLines(2);
-            int lines = 2 * label.getLineHeight() + label.getPaddingTop() + label.getPaddingBottom();
-            if (label.getMinimumHeight() < lines) label.setMinimumHeight(lines);
-            int height = Math.round(56 * label.getResources().getDisplayMetrics().density) + lines;
-            ensureHeight(label, lines);
-            ensureHeight(cell, height);
-            ensureHeight(row, height + row.getPaddingTop() + row.getPaddingBottom());
+    /**
+     * The sheet's last row (Жалоба, Неинтересно, Скачать...) comes out with its words in a colour
+     * with nothing of it left (alpha 0) and its pictures under a near-black filter, under a dark
+     * theme of the mod. Its words are given the colour of the words of the row of apps above it,
+     * which come out right, and its pictures the same colour. Only a word that cannot be seen is
+     * touched, so a light theme, where all is well, is left alone.
+     */
+    private static void actions(final TextView label) {
+        label.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    final ViewGroup row = rowAbove(label, actionRowId);
+                    if (row == null || row.getTag(TAG_ACTIONS) != null) return;
+                    row.setTag(TAG_ACTIONS, Boolean.TRUE);
+                    final ViewTreeObserver.OnPreDrawListener keep = new ViewTreeObserver.OnPreDrawListener() {
+                        @Override public boolean onPreDraw() {
+                            try {
+                                paint(row);
+                            } catch (Throwable ignored) {
+                            }
+                            return true;
+                        }
+                    };
+                    row.getViewTreeObserver().addOnPreDrawListener(keep);
+                    row.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                        @Override public void onViewAttachedToWindow(View v) {}
+
+                        @Override public void onViewDetachedFromWindow(View v) {
+                            v.getViewTreeObserver().removeOnPreDrawListener(keep);
+                            v.removeOnAttachStateChangeListener(this);
+                            v.setTag(TAG_ACTIONS, null);
+                        }
+                    });
+                    paint(row);
+                } catch (Throwable error) {
+                    Diary.detail("share actions: " + error);
+                }
+            }
         });
-    }
-
-    private static void ensureHeight(View view, int min) {
-        ViewGroup.LayoutParams lp = view.getLayoutParams();
-        if (lp != null && lp.height > 0 && lp.height < min) {
-            lp.height = min;
-            view.setLayoutParams(lp);
-        }
     }
 
     private static ViewGroup rowAbove(View view, int id) {
@@ -118,6 +126,31 @@ final class ShareFolders {
             up = candidate.getParent();
         }
         return null;
+    }
+
+    private static void paint(ViewGroup row) {
+        int ink = 0;
+        View apps = appLabelId == 0 ? null : row.getRootView().findViewById(appLabelId);
+        if (apps instanceof TextView) ink = ((TextView) apps).getCurrentTextColor();
+        if ((ink >>> 24) < 0x80) ink = Themes.text();
+        if ((ink >>> 24) < 0x80) return;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View cell = row.getChildAt(i);
+            View label = cell.findViewById(actionLabelId);
+            boolean broken = label instanceof TextView && (((TextView) label).getCurrentTextColor() >>> 24) < 0x40;
+            if (broken) ((TextView) label).setTextColor(ink);
+            if (broken || cell.getTag(TAG_PAINTED) != null) {
+                View icon = cell.findViewById(actionIconId);
+                if (icon instanceof android.widget.ImageView && !InkShare.own((android.widget.ImageView) icon)) {
+                    Object painted = cell.getTag(TAG_PAINTED);
+                    android.widget.ImageView picture = (android.widget.ImageView) icon;
+                    if (!(painted instanceof Integer) || (Integer) painted != ink || picture.getColorFilter() == null) {
+                        picture.setColorFilter(ink, android.graphics.PorterDuff.Mode.SRC_IN);
+                        cell.setTag(TAG_PAINTED, ink);
+                    }
+                }
+            }
+        }
     }
 
     private static ViewGroup listAbove(View view) {
@@ -210,6 +243,18 @@ final class ShareFolders {
     /** Chips in Material 3's way: the chosen one filled with the accent, the others outlined. */
     private static void dress(LinearLayout row, int ink) {
         int accent = Accent.colour() | 0xFF000000;
+        if (Design.margy()) {
+            View picked = null;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (!(child instanceof TextView)) continue;
+                boolean on = chosen == null ? "".equals(child.getTag()) : chosen.equals(child.getTag());
+                if (on) picked = child;
+                ((TextView) child).setTextColor(on ? 0xFFFFFFFF : Ink.dim());
+            }
+            if (picked != null) InkTab.folders(row, picked, Ink.hush());
+            return;
+        }
         for (int i = 0; i < row.getChildCount(); i++) {
             View child = row.getChildAt(i);
             if (!(child instanceof TextView)) continue;

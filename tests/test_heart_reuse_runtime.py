@@ -45,9 +45,11 @@ class HeartReuseRuntimeTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'JDK required')
     def test_pool_reuse_cancellation_and_missing_target(self):
         sources = dict(STUBS)
+        sources['cat/narezany/margyt/ViewMap.java'] = 'package cat.narezany.margyt; final class ViewMap<K, V> extends java.util.WeakHashMap<K, V> {}'
         sources['cat/narezany/margyt/Heart.java'] = (ROOT / 'inject/java/cat/narezany/margyt/Heart.java').read_text()
         sources['cat/narezany/margyt/HeartReuseCheck.java'] = HARNESS
         sources['cat/narezany/margyt/Glyphs.java'] = 'package cat.narezany.margyt;final class Glyphs{static void flash(){}}'
+        sources['cat/narezany/margyt/OwnLike.java'] = 'package cat.narezany.margyt;final class OwnLike{static boolean on(){return false;}static boolean heart(android.widget.ImageView v){return false;}}'
         with tempfile.TemporaryDirectory() as folder:
             paths = []
             for name, content in sources.items():

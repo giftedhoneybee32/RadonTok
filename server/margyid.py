@@ -61,6 +61,11 @@ def _check_key(provided):
     return bool(expected and provided and hmac.compare_digest(provided.strip(), expected))
 
 
+def lang(uid, body):
+    payload = {k: body[k] for k in ("do", "id", "target", "base", "rid", "key", "text") if k in body}
+    return _call_id("/internal/lang", payload | {"uid": uid})
+
+
 def _call_id(path, payload):
     secret = _key()
     if not secret:

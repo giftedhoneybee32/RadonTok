@@ -424,12 +424,15 @@ class DimRuntimeTest(unittest.TestCase):
             sources['cat/narezany/margyt/Coins.java'] = 'package cat.narezany.margyt; class Coins{static void commentsSeen(){}}'
             from test_archive_features_runtime import method
             sources['cat/narezany/margyt/Safely.java'] = 'package cat.narezany.margyt; class Safely{' + method('Safely.java','public static Object getTag(') + '}'
+            sources['cat/narezany/margyt/ViewMap.java'] = 'package cat.narezany.margyt; final class ViewMap<K, V> extends java.util.WeakHashMap<K, V> {}'
             sources['cat/narezany/margyt/Dim.java'] = (
                 ROOT / 'inject/java/cat/narezany/margyt/Dim.java').read_text(encoding='utf-8')
             for name in ('BottomChrome',):
                 sources['cat/narezany/margyt/' + name + '.java'] = (
                     ROOT / ('inject/java/cat/narezany/margyt/' + name + '.java')).read_text(encoding='utf-8')
             sources['cat/narezany/margyt/DimHarness.java'] = HARNESS
+            sources['cat/narezany/margyt/SystemBars.java'] = 'package cat.narezany.margyt; final class SystemBars { static boolean is(android.view.View v) { return false; } }'
+            sources['cat/narezany/margyt/Pace.java'] = 'package cat.narezany.margyt; final class Pace { final long least; long next = Long.MIN_VALUE; Pace(long l, int s) { least = l; } boolean ready() { return android.os.SystemClock.uptimeMillis() >= next; } long start() { return android.os.SystemClock.uptimeMillis(); } void done(long at) { next = at + least; } }'
             __import__("android_doubles").with_mod(sources)
             for name, content in sources.items():
                 path = work / name

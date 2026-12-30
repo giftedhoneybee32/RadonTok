@@ -138,7 +138,7 @@ final class NotInterested {
         }
     }
 
-    private static final java.util.Map<View, Boolean> buttons = new java.util.WeakHashMap<>();
+    private static final java.util.Map<View, Boolean> buttons = new ViewMap<>();
     private static final java.util.Map<android.view.Window, Boolean> guarded = new java.util.WeakHashMap<>();
 
     private static View heartOf(View view, int width, int depth) {

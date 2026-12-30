@@ -403,7 +403,7 @@ public final class InkSay extends InkTok.Shape {
         }
     }
 
-    private static final ArrayList<WeakReference<Foot>> FEET = new ArrayList<>();
+    private static final Herd<Foot> FEET = new Herd<>();
 
     static void foot(View slot) {
         if (!(slot.getParent() instanceof ViewGroup)) return;
@@ -417,7 +417,7 @@ public final class InkSay extends InkTok.Shape {
         Foot foot = held instanceof Foot ? (Foot) held : new Foot(view, chips);
         if (held == null) {
             view.setTag(FOOT, foot);
-            FEET.add(new WeakReference<>(foot));
+            FEET.add(foot, view);
             InkTok.open(view, 2);
             if (view instanceof ViewGroup) ((ViewGroup) view).setClipChildren(false);
         }
@@ -425,10 +425,11 @@ public final class InkSay extends InkTok.Shape {
     }
 
     static void frame() {
-        for (int i = FEET.size() - 1; i >= 0; i--) {
-            Foot foot = FEET.get(i).get();
+        java.util.ArrayList<Foot> here = FEET.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            Foot foot = here.get(i);
             View view = foot == null ? null : foot.host.get();
-            if (view == null) { FEET.remove(i); continue; }
+            if (view == null) continue;
             if (view.isAttachedToWindow() && view.isShown()) foot.check((ViewGroup) view);
         }
     }

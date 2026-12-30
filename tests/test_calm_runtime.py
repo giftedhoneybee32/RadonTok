@@ -131,6 +131,7 @@ class CalmTest(unittest.TestCase):
         files = dict(STUBS)
         files["cat/narezany/margyt/InkCrest.java"] = crest
         files["cat/narezany/margyt/Ink.java"] = INK % between("Ink.java", "    static final class Spring {", "    abstract static class Loop")
+        files["cat/narezany/margyt/SponsorBlock.java"] = "package cat.narezany.margyt; final class SponsorBlock { static final class Span { float from, to; int colour; } }"
         files["cat/narezany/margyt/Thick.java"] = "package cat.narezany.margyt; final class Thick { static float drag(float k, float c) { return c; } }"
         files["cat/narezany/margyt/Run.java"] = MAIN
         got = run(files, "Run")

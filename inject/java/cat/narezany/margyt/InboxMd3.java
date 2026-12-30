@@ -32,7 +32,7 @@ final class InboxMd3 {
     private static final int SESSION = 0x7e0c0630, SAVED = 0x7e0c0631, HEADER = 0x7e0c0632,
             NATIVE_INK = 0x7e0c0633, PAINTED_INK = 0x7e0c0634,
             NATIVE_BG = 0x7e0c0635, PAINTED_BG = 0x7e0c0636, STORY_RING = 0x7e0c0637;
-    private static final Map<ViewGroup, WeakReference<Session>> sessions = new WeakHashMap<>();
+    private static final Map<ViewGroup, WeakReference<Session>> sessions = new ViewMap<>();
     private static final String[] LABELS = {"Подписчики", "Активность", "Система", "Монетизация"};
     private static final String[] GLYPHS = {"people", "bolt", "inbox", "link"};
     private static final int[] COLOURS = {0xff5865f2, 0xfff13674, 0xff3b3840, 0xff6d38ed};
@@ -217,6 +217,23 @@ final class InboxMd3 {
             Saved saved = keep(row);
             if (!(row.getBackground() instanceof FlatRipple)) row.setBackground(new FlatRipple(Accent.colour()));
             size(row, null, dp(row, 76));
+            if (Design.glass()) {
+                if (!(row.getForeground() instanceof Face.Separator)) row.setForeground(new Face.Separator(dp(row, 86)));
+            } else if (Design.fluent()) {
+                boolean unread = false;
+                View counter = named(row, "gl8");
+                if (counter instanceof ViewGroup && counter.isShown()) {
+                    ViewGroup slot = (ViewGroup) counter;
+                    for (int i = 0; i < slot.getChildCount() && !unread; i++) {
+                        View badge = slot.getChildAt(i);
+                        unread = badge.getVisibility() == View.VISIBLE && badge.getWidth() > 0 && !unreadCount(badge).isEmpty();
+                    }
+                }
+                boolean marked = row.getForeground() instanceof Face.Unread;
+                if (unread != marked) row.setForeground(unread ? new Face.Unread() : null);
+            } else if (row.getForeground() instanceof Face.Separator || row.getForeground() instanceof Face.Unread) {
+                row.setForeground(null);
+            }
             View nickname = named(row, "user_name");
             // Use the same role colour as native binding and the theme sweep.
             // Otherwise those passes and MD3 alternate the name's foreground.
@@ -644,8 +661,8 @@ final class InboxMd3 {
     private static String words(View view){if(view instanceof TextView){CharSequence text=((TextView)view).getText();return text==null?"":text.toString().trim();}if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++){String text=words(group.getChildAt(i));if(!text.isEmpty())return text;}}return "";}
     private static HorizontalScrollView scroller(View view,int depth){if(view instanceof HorizontalScrollView)return(HorizontalScrollView)view;if(depth<5&&view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++){HorizontalScrollView found=scroller(group.getChildAt(i),depth+1);if(found!=null)return found;}}return null;}
     private static TextView label(Context context,String words,float sp){TextView text=new TextView(context);text.setText(words);text.setTextSize(TypedValue.COMPLEX_UNIT_SP,sp);Fonts.apply(text);return text;}
-    private static GradientDrawable shape(int colour,float radius){GradientDrawable shape=new GradientDrawable();shape.setColor(colour);shape.setCornerRadius(radius);return shape;}
-    private static void background(View view,int colour,float radius){Drawable drawable=view.getBackground();if(drawable instanceof RippleDrawable){android.graphics.drawable.LayerDrawable layers=(android.graphics.drawable.LayerDrawable)drawable;for(int i=0;i<layers.getNumberOfLayers();i++)if(layers.getId(i)!=android.R.id.mask){if(layers.getDrawable(i)instanceof GradientDrawable){GradientDrawable shape=(GradientDrawable)layers.getDrawable(i);shape.setColor(colour);shape.setCornerRadius(radius);}else layers.setDrawable(i,shape(colour,radius));return;}}if(drawable instanceof GradientDrawable){GradientDrawable shape=(GradientDrawable)drawable;shape.setColor(colour);shape.setCornerRadius(radius);}else view.setBackground(shape(colour,radius));}
+    private static GradientDrawable shape(int colour,float radius){return Face.control(colour,radius);}
+    private static void background(View view,int colour,float radius){Drawable drawable=view.getBackground();if(drawable instanceof RippleDrawable){android.graphics.drawable.LayerDrawable layers=(android.graphics.drawable.LayerDrawable)drawable;for(int i=0;i<layers.getNumberOfLayers();i++)if(layers.getId(i)!=android.R.id.mask){if(layers.getDrawable(i)instanceof GradientDrawable&&(layers.getDrawable(i)instanceof Face||!Design.frosted())){GradientDrawable shape=(GradientDrawable)layers.getDrawable(i);shape.setColor(colour);shape.setCornerRadius(radius);}else layers.setDrawable(i,shape(colour,radius));return;}}if(drawable instanceof GradientDrawable&&(drawable instanceof Face||!Design.frosted())){GradientDrawable shape=(GradientDrawable)drawable;shape.setColor(colour);shape.setCornerRadius(radius);}else view.setBackground(shape(colour,radius));}
 
     /** Keep TikTok's selection colour available to ChatFolders after painting its chips. */
     static int nativeInk(TextView text){
@@ -663,7 +680,7 @@ final class InboxMd3 {
     /** Native tabs may reset their text colours after the slower folder scan.
      * Repair them before that frame is drawn, retaining the native selection signal. */
     static void folderFrame(ViewGroup list){
-        if(list==null||!enabled()||!visible(list))return;
+        if(list==null||!enabled()||!visible(list)||Design.margy()&&!Version.LITE)return;
         Object held=list.getTag(SESSION);if(!(held instanceof Session))return;
         Session session=(Session)held;
         for(Map.Entry<View,Boolean> entry:session.folders.entrySet()){
@@ -683,7 +700,7 @@ final class InboxMd3 {
     }
 
     static void folder(View chip,boolean selected){
-        if(!enabled())return;
+        if(!enabled()||Design.margy()&&!Version.LITE)return;
         if(!(chip instanceof ViewGroup))return;
         Session session=null;View ancestor=chip;
         for(int i=0;i<12&&ancestor!=null;i++){Object held=ancestor.getTag(SESSION);if(held instanceof Session){session=(Session)held;break;}ancestor=ancestor.getParent() instanceof View?(View)ancestor.getParent():null;}
@@ -692,20 +709,20 @@ final class InboxMd3 {
         session.keep(chip);nativeBackground(chip);
         ViewGroup group=(ViewGroup)chip;
         int page=Md3.behind(chip);boolean dark=NavBar.bright(page)<.5f;
-        int ink=selected?Design.m3OnTonalContainer(dark):Design.m3OnSurfaceVariant(dark);
-        int fill=selected?Design.m3TonalContainer(dark):Color.TRANSPARENT;
+        int ink=selected?(Design.glass()?0xFFFFFFFF:Design.fluent()?Design.m3OnSurface(dark):Design.m3OnTonalContainer(dark)):Design.m3OnSurfaceVariant(dark);
+        int fill=Design.fluent()?Color.TRANSPARENT:selected?(Design.glass()?Accent.colour()|0xFF000000:Design.m3TonalContainer(dark)):(Design.glass()?Design.m3SurfaceContainer(dark):Color.TRANSPARENT);
         if(chip.getBackground()!=chip.getTag(PAINTED_BG))chip.setBackground(shape(fill,dp(chip,8)));
         background(chip,fill,dp(chip,8));
         chip.setTag(PAINTED_BG,chip.getBackground());
-        Drawable background=chip.getBackground();if(background instanceof GradientDrawable)((GradientDrawable)background).setStroke(selected?0:Math.max(1,dp(chip,1)),Design.m3Outline(dark));
+        Drawable background=chip.getBackground();if(background instanceof GradientDrawable&&!Design.frosted())((GradientDrawable)background).setStroke(selected?0:Math.max(1,dp(chip,1)),Design.m3Outline(dark));if(Design.fluent())chip.setForeground(selected?new Face.Underline():null);
         boolean first=true;
         for(int i=0;i<group.getChildCount();i++){
             View child=group.getChildAt(i);if(!(child instanceof TextView))continue;
             TextView text=(TextView)child;session.keep(text);nativeInk(text);
             int colour=ink;
             if(!first&&!text.getText().toString().trim().isEmpty()){
-                int badgeBg=Design.m3Error(dark);
-                background(text,badgeBg,dp(chip,8));colour=Design.m3OnError(dark);
+                int badgeBg=Accent.colour()|0xFF000000;
+                if(Design.frosted()){if(!(text.getBackground() instanceof GradientDrawable)||text.getBackground() instanceof Face){GradientDrawable pill=new GradientDrawable();pill.setCornerRadius(dp(chip,8));text.setBackground(pill);}((GradientDrawable)text.getBackground()).setColor(badgeBg);}else background(text,badgeBg,dp(chip,8));colour=NavBar.bright(badgeBg)<.6f?0xFFFFFFFF:0xFF161823;
                 text.setTag(PAINTED_BG,text.getBackground());
                 size(text,ViewGroup.LayoutParams.WRAP_CONTENT,dp(chip,16));
                 text.setMinimumHeight(0);text.setMinimumWidth(dp(chip,16));

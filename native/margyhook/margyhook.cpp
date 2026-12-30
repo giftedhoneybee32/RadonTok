@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -37,16 +38,24 @@ errno_fn sh_errno = nullptr;
 
 std::mutex stubs_lock;
 std::unordered_map<void *, void *> stubs;
+std::deque<void *> originals;
 void *art = nullptr;
 int state = 0;
 
+void **lasting() {
+    std::lock_guard<std::mutex> hold(stubs_lock);
+    originals.push_back(nullptr);
+    return &originals.back();
+}
+
 void *inline_hook(void *target, void *replacement) {
-    void *original = nullptr;
-    void *stub = sh_hook(target, replacement, &original, multi_mode);
+    void **original = lasting();
+    void *stub = sh_hook(target, replacement, original, multi_mode);
     if (stub == nullptr) return nullptr;
+    void *entry = __atomic_load_n(original, __ATOMIC_ACQUIRE);
     std::lock_guard<std::mutex> hold(stubs_lock);
     stubs[target] = stub;
-    return original;
+    return entry;
 }
 
 bool inline_unhook(void *target) {
@@ -89,8 +98,7 @@ bool bind_shadowhook() {
 }
 
 int probe_shadowhook() {
-    void *original = nullptr;
-    void *stub = sh_hook(reinterpret_cast<void *>(margyhook_probe), reinterpret_cast<void *>(margyhook_probe_proxy), &original, multi_mode);
+    void *stub = sh_hook(reinterpret_cast<void *>(margyhook_probe), reinterpret_cast<void *>(margyhook_probe_proxy), lasting(), multi_mode);
     if (stub == nullptr) return sh_errno();
     sh_unhook(stub);
     return 0;

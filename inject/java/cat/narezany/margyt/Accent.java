@@ -20,7 +20,6 @@ import com.bytedance.tux.icon.TuxIconView;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -58,8 +57,7 @@ public final class Accent {
     public static final int TIKTOK = 0xFFFE2C55;
 
     /** What this apk was built with: the colour before anyone chooses another. */
-    public static final int DEFAULT_ACCENT = 0xFF38BFF8;
-    public static final int BUILT_WITH = Baked.ACCENT == 0 ? DEFAULT_ACCENT : Baked.ACCENT;
+    public static final int BUILT_WITH = Baked.ACCENT;
 
     public static final String KEY = "accent";
 
@@ -123,7 +121,7 @@ public final class Accent {
     }
 
     private static boolean follows(SharedPreferences prefs) {
-        return prefs.getBoolean(KEY_MATERIAL, false);
+        return prefs.getBoolean(KEY_MATERIAL, !prefs.contains(KEY));
     }
 
     /** Whether the accent in use is the wallpaper's. False on a phone that has none. */
@@ -652,6 +650,7 @@ public final class Accent {
     }
 
     private static void paintViews(View view, int depth, int[] seen) {
+        if (SystemBars.is(view)) return;
         if (view == null || depth > 40 || ++seen[0] > 12000) return;
         look(view);
         if (view instanceof android.view.ViewGroup) {
@@ -849,7 +848,7 @@ public final class Accent {
     }
 
     public static void setNavigationBarColor(android.view.Window window, int colour) {
-        window.setNavigationBarColor(sourced(colour));
+        window.setNavigationBarColor(SystemBars.asked(window, colour, sourced(colour)));
     }
 
     public static void setHintTextColor(TextView view, int colour) {
@@ -1051,21 +1050,9 @@ public final class Accent {
     private static InputStream recolourLottie(InputStream source, boolean like,
                                              boolean doubleTap, boolean gradientsMapped) {
         if (like && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return source;
-        ByteArrayOutputStream held = new ByteArrayOutputStream();
-        byte[] block = new byte[8192];
-        try {
-            for (int read; (read = source.read(block)) != -1;) {
-                held.write(block, 0, read);
-                if (held.size() > LOTTIE_MAX_BYTES) {
-                    return new SequenceInputStream(
-                            new ByteArrayInputStream(held.toByteArray()), source);
-                }
-            }
-        } catch (Throwable ignored) {
-            return new SequenceInputStream(new ByteArrayInputStream(held.toByteArray()), source);
-        }
-
-        byte[] data = held.toByteArray();
+        AssetBytes asset = AssetBytes.read(source, LOTTIE_MAX_BYTES);
+        if (asset.remainder != null) return asset.original();
+        byte[] data = asset.bytes;
         int first = 0;
         while (first < data.length && Character.isWhitespace((char) data[first])) first++;
         if (first == data.length || (data[first] != '{' && data[first] != '[')) {
@@ -1523,6 +1510,14 @@ public final class Accent {
     }
 
     /** Drop everything recoloured: a texture pack or the source art changed. */
+    static void trimMemory() {
+        recolouredBitmaps.clear();
+        recolouredVectors.clear();
+        synchronized (likeTemplates) { likeTemplates.clear(); }
+        synchronized (likeFrames) { likeFrames.clear(); }
+        likeJson.clear();
+    }
+
     static void dropLikeCache() {
         likeGeneration++;
         Runnable pending = pendingLikePrewarm;
@@ -1605,10 +1600,7 @@ public final class Accent {
                 try {
                     source = context.getAssets().open(path);
                     tinted = LikeColors.colour() == TIKTOK ? source : recolourLikePng(source);
-                    if (tinted != source) {
-                        try { source.close(); } catch (Throwable ignoredClose) { }
-                        source = null;
-                    }
+                    source = null;
                     ByteArrayOutputStream png = new ByteArrayOutputStream();
                     byte[] block = new byte[8192];
                     for (int read; (read = tinted.read(block)) != -1;) {
@@ -1665,23 +1657,16 @@ public final class Accent {
     private static final java.util.LinkedHashMap<String, LikeFrame> likeFrames =
             new java.util.LinkedHashMap<String, LikeFrame>(32, .75f, true) {
                 @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, LikeFrame> entry) {
-                    return size() > 48;
+                    return size() > 16;
                 }
             };
 
     /** Recolour the PNG assets used by TikTok's feed heart buttons. */
     private static InputStream recolourLikePng(InputStream source) {
+        AssetBytes asset = AssetBytes.read(source, 2 * 1024 * 1024);
+        if (asset.remainder != null) return asset.original();
+        byte[] raw = asset.bytes;
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] block = new byte[8192];
-            for (int read; (read = source.read(block)) != -1;) {
-                if (bytes.size() + read > 2 * 1024 * 1024) {
-                    return new SequenceInputStream(
-                            new ByteArrayInputStream(bytes.toByteArray()), source);
-                }
-                bytes.write(block, 0, read);
-            }
-            byte[] raw = bytes.toByteArray();
             long generation = likeGeneration;
             String sourceKey = RecolourCache.hash(raw);
             String diskKey = "png|" + Integer.toHexString(LikeColors.colour() & 0xFFFFFF)
@@ -1694,6 +1679,10 @@ public final class Accent {
             LikeFrame frame;
             synchronized (likeFrames) { frame = likeFrames.get(sourceKey); }
             if (frame == null) {
+                android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, bounds);
+                if ((long) bounds.outWidth * bounds.outHeight > 512L * 512L) return asset.original();
                 Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
                 if (bitmap == null) return new ByteArrayInputStream(raw);
                 int[] original = new int[bitmap.getWidth() * bitmap.getHeight()];
@@ -1701,7 +1690,9 @@ public final class Accent {
                         bitmap.getWidth(), bitmap.getHeight());
                 frame = new LikeFrame(bitmap.getWidth(), bitmap.getHeight(), original);
                 bitmap.recycle();
-                synchronized (likeFrames) { likeFrames.put(sourceKey, frame); }
+                if (frame.pixels.length <= 256 * 256) {
+                    synchronized (likeFrames) { likeFrames.put(sourceKey, frame); }
+                }
             }
             int width = frame.width, height = frame.height;
             int[] pixels = frame.pixels.clone();
@@ -1722,11 +1713,12 @@ public final class Accent {
             ByteArrayOutputStream encoded = new ByteArrayOutputStream();
             recoloured.compress(Bitmap.CompressFormat.PNG, 100, encoded);
             recoloured.recycle();
+            byte[] result = encoded.toByteArray();
             if (generation == likeGeneration && target == LikeColors.colour())
-                RecolourCache.put(diskKey, encoded.toByteArray());
-            return new ByteArrayInputStream(encoded.toByteArray());
+                RecolourCache.put(diskKey, result);
+            return new ByteArrayInputStream(result);
         } catch (Throwable ignored) {
-            return source;
+            return asset.original();
         }
     }
 
@@ -1790,6 +1782,7 @@ public final class Accent {
         int mapped = LikeColors.forView(icon, colour, swap(colour));
         icon.setColor(AppearanceColors.forView(icon, mapped));
         LikeColors.syncCount(icon, LikeColors.liked(colour));
+        LikeCake.painted(icon, LikeColors.liked(colour));
     }
 
     private static void paintColorFilter(ImageView view, int colour, PorterDuff.Mode mode) {
@@ -1800,6 +1793,7 @@ public final class Accent {
         if (mode == null) view.setColorFilter(chosen);
         else view.setColorFilter(chosen, mode);
         LikeColors.syncCount(view, LikeColors.liked(colour));
+        LikeCake.painted(view, LikeColors.liked(colour));
     }
 
     /** Repaint visible likes after their chosen accent changes. */
@@ -2032,13 +2026,5 @@ public final class Accent {
         int moved = swap(colour);
         if (moved != colour) return moved;
         return Themes.recolour(colour, true);
-    }
-
-    static void trimMemory() {
-        recolouredBitmaps.clear();
-        recolouredVectors.clear();
-        synchronized (likeTemplates) { likeTemplates.clear(); }
-        synchronized (likeFrames) { likeFrames.clear(); }
-        likeJson.clear();
     }
 }

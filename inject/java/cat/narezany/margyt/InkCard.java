@@ -535,11 +535,25 @@ final class InkCard extends InkTok.Shape {
         }
 
         private final int[] at = new int[2];
+        private WeakReference<View> strip = new WeakReference<>(null);
+        private long sought;
+
+        private View strip(View panel) {
+            View had = strip.get();
+            if (had != null && had.isAttachedToWindow()) return had;
+            if (!panel.isShown()) return null;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - sought < 600L) return null;
+            sought = now;
+            View found = panel.isShown() ? panel.getRootView().findViewById(InkTok.id(panel, "gzp")) : null;
+            strip = new WeakReference<>(found);
+            return found;
+        }
 
         void check() {
             View panel = host.get();
             if (panel == null || !panel.isAttachedToWindow()) return;
-            View strip = panel.getRootView().findViewById(InkTok.id(panel, "gzp"));
+            View strip = strip(panel);
             if (strip == null) return;
             panel.getLocationInWindow(at);
             float want = panel.isShown() ? Math.min(0f, at[0] - strip.getWidth()) : 0f;

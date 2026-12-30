@@ -154,20 +154,10 @@ public final class VideoActions {
    if(control.cancelled())return null;
    try{
     temporary.delete();
-    if(!Net.download(address,temporary,(percent,got,size)->{int overall=(slot*100+percent)/count;DownloadTasks.progress(key,overall);Screen.progress(key,Text.DOWNLOADING,overall);},control)){last=new java.io.IOException("Download failed or cancelled");continue;}
+    if(!Net.download(address,temporary,(percent,got,size)->{InkIsland.size(count==1?got:0L,count==1?size:0L);int overall=(slot*100+percent)/count;DownloadTasks.progress(key,overall);Screen.progress(key,Text.DOWNLOADING,overall);},control)){last=new java.io.IOException("Download failed or cancelled");continue;}
     String[] format=audio?DownloadQuality.audioFormat(temporary):image?DownloadQuality.imageFormat(temporary):DownloadQuality.videoFormat(temporary);
     String base=aid==null||aid.length()==0?"post":aid.replaceAll("[^A-Za-z0-9_-]","_");
-    if(image && "webp".equals(format[0])){
-     android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(temporary.getAbsolutePath());
-     if(bitmap==null)throw new java.io.IOException("WebP decode failed");
-     try(java.io.OutputStream out=new java.io.FileOutputStream(temporary)){
-      if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException("PNG conversion failed");
-     }finally{bitmap.recycle();}
-     format=new String[]{"png","image/png"};
-    }
-    String result=MediaFiles.save(c,temporary,"radontok_"+base+suffix+"_"+java.util.UUID.randomUUID()+"."+format[0],format[1],control);
-    if(image && total==1 && result!=null)Gallery.toast(c);
-    return result;
+    return MediaFiles.save(c,temporary,"margyt_"+base+suffix+"_"+java.util.UUID.randomUUID()+"."+format[0],format[1],control);
    }catch(Throwable error){last=error;Diary.note("media source failed: "+error);}
   }
   if(last instanceof Exception)throw (Exception)last;
@@ -192,7 +182,7 @@ public final class VideoActions {
    }finally{
     boolean success=saved>0;
     DownloadTasks.finish(key,success);
-    if(success){if(list.size()>1)Gallery.toast(c);if(saved<list.size()&&!control.cancelled())Screen.say(Text.photosSaved(saved,list.size()));Screen.progressDone(key,where);}
+    if(success){if(saved<list.size()&&!control.cancelled())Screen.say(Text.photosSaved(saved,list.size()));Screen.progressDone(key,where);}
     else{Screen.progressGone(key);if(!control.cancelled())Screen.say(Text.MEDIA_FAILED);}
    }
   });

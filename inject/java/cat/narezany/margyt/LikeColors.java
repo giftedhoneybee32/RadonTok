@@ -202,7 +202,7 @@ public final class LikeColors {
             boolean ours = mine != null && text.getCurrentTextColor() == mine.colour;
             if (isLiked) {
                 if (!ours && !originals.containsKey(text)) originals.put(text, text.getTextColors());
-                text.setTextColor(commentColour());
+                text.setTextColor(countColour(text));
                 Mark mark = new Mark(text.getCurrentTextColor(),
                         android.os.SystemClock.uptimeMillis() + GUARD_MS);
                 painted.put(text, mark);
@@ -235,7 +235,7 @@ public final class LikeColors {
                     return true;
                 }
                 if (text.getCurrentTextColor() != mark.colour) {
-                    text.setTextColor(commentColour());
+                    text.setTextColor(countColour(text));
                     mark.colour = text.getCurrentTextColor();
                 }
                 return true;

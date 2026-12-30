@@ -1,10 +1,9 @@
 {
-  "version": "1.0",
-  "title": "RadonTok 1.0 Open Beta",
-  "codename": "CytokinesisRTok 1.0 (BetaRTok)",
-  "versionCode": 2024709034,
-  "url": "",
-  "notes": "RadonTok Open Beta based on MargyT 3.0.",
-  "notes_ru": "Открытая бета RadonTok на базе MargyT 3.0.",
-  "notes_uk": "Відкрита бета RadonTok на основі MargyT 3.0."
+  "_comment": "What the app checks to know whether it is out of date. It reads this from the project's own git server at startup and every five minutes; the badges come from the same box.",
+  "version": "3.1",
+  "title": "Margy And The Ink Machine",
+  "url": "https://git.narez.xyz/narezany/MargyT/releases/download/v3.1/margyt.apk",
+  "notes": "Margy chat bubbles: six of them right in TikTok's picker, with a spare one for people without MargyT. A new camera: our own shutter, 1080p asked of the phone, and the 0.6 ultra-wide where there is one. Your own picture for the like. A TikTok look with the usual shapes that keeps your colours. A new typing animation. Glyphs light the real ones on Nothing phones. Custom TikTok languages by ID. Less lag: recent Android compiles the mod while installing, and closed screens no longer pile up in memory. Fixed a crash on Sony phones, the doubled bottom bar, buttons without a background, a sponsor block that is wrong less often, and lots of small things.",
+  "notes_ru": "Пузыри сообщений Margy: шесть видов прямо в выборе TikTok и запасной для тех, у кого нет MargyT. Новая камера: своя кнопка съёмки, запрос 1080p и ширик 0,6, где он есть. Свой лайк картинкой. Стиль «TikTok» с обычными формами, цвета остаются вашими. Новая анимация печати. Глифы зажигают настоящие огни на Nothing. Свои языки TikTok по ID. Меньше лагов: новые Android компилируют мод при установке, закрытые экраны не копятся в памяти. Исправлены вылет на Sony, двойная нижняя панель, кнопки без фона, спонсор-блок реже ошибается, и много мелочей.",
+  "notes_uk": "Бульбашки повідомлень Margy: шість видів просто у виборі TikTok і запасна для тих, у кого немає MargyT. Нова камера: своя кнопка зйомки, запит 1080p і ширик 0,6, де він є. Свій лайк картинкою. Стиль «TikTok» зі звичайними формами, кольори лишаються вашими. Нова анімація друку. Гліфи запалюють справжні вогні на Nothing. Свої мови TikTok за ID. Менше лагів: нові Android компілюють мод під час встановлення, закриті екрани не накопичуються в пам’яті. Виправлено виліт на Sony, подвійну нижню панель, кнопки без фону, спонсор-блок рідше помиляється, і багато дрібниць."
 }

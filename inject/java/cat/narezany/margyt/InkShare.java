@@ -13,7 +13,7 @@ import java.util.ArrayList;
 final class InkShare {
 
     private static final int BLOB = 0x7e0c0861;
-    private static final ArrayList<WeakReference<Blob>> BLOBS = new ArrayList<>();
+    private static final Herd<Blob> BLOBS = new Herd<>();
 
     private InkShare() {}
 
@@ -136,13 +136,14 @@ final class InkShare {
         item.setTag(BLOB, made);
         item.setBackground(made);
         InkTok.open(holder, 5);
-        BLOBS.add(new WeakReference<>(made));
+        BLOBS.add(made, item);
     }
 
     static void touch(float rawX, float rawY, int action) {
-        for (int i = BLOBS.size() - 1; i >= 0; i--) {
-            Blob one = BLOBS.get(i).get();
-            if (one == null) { BLOBS.remove(i); continue; }
+        java.util.ArrayList<Blob> here = BLOBS.now();
+        for (int i = here.size() - 1; i >= 0; i--) {
+            Blob one = here.get(i);
+            if (one == null) continue;
             one.touch(rawX, rawY, action);
         }
     }

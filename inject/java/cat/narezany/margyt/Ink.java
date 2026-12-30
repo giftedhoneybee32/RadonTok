@@ -107,6 +107,33 @@ final class Ink {
         abstract boolean step(float dt);
     }
 
+    private interface Shade { int make(); }
+
+    private static final int SHADES = 11;
+    private static final int[] kept = new int[SHADES];
+    private static final long[] keptAt = new long[SHADES];
+    private static final Thread MAIN = android.os.Looper.getMainLooper() == null ? null : android.os.Looper.getMainLooper().getThread();
+    private static boolean told;
+    private static final android.content.SharedPreferences.OnSharedPreferenceChangeListener CHANGED = (prefs, key) -> forget();
+
+    static void forget() { java.util.Arrays.fill(keptAt, 0L); }
+
+    private static int kept(int slot, Shade shade) {
+        if (Thread.currentThread() != MAIN) return shade.make();
+        long now = (android.os.SystemClock.uptimeMillis() >> 5) + 1L;
+        if (keptAt[slot] == now && told) return kept[slot];
+        if (!told) {
+            Context c = Margy.context();
+            if (c == null) return shade.make();
+            told = true;
+            c.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(CHANGED);
+        }
+        int made = shade.make();
+        kept[slot] = made;
+        keptAt[slot] = now;
+        return made;
+    }
+
     static int tint(float saturation, float value) {
         float[] hsv = new float[3];
         Color.colorToHSV(Design.m3Seed(), hsv);
@@ -123,7 +150,9 @@ final class Ink {
         try { return Themes.isAmoled(); } catch (Throwable early) { return false; }
     }
 
-    static int page() {
+    static int page() { return kept(0, Ink::makePage); }
+
+    private static int makePage() {
         int custom = AppearanceColors.get(AppearanceColors.BACKGROUND);
         if (custom != 0) return custom;
         if (amoled()) return BLACK;
@@ -165,7 +194,13 @@ final class Ink {
     private static Boolean blackOil;
 
     static boolean blackOil() {
-        return false;
+        Boolean known = blackOil;
+        if (known != null) return known;
+        Context c = Margy.context();
+        if (c == null) return false;
+        boolean now = c.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getBoolean(OIL, false);
+        blackOil = now;
+        return now;
     }
 
     static void blackOil(boolean on) {
@@ -174,7 +209,9 @@ final class Ink {
         if (c != null) c.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).edit().putBoolean(OIL, on).apply();
     }
 
-    static int body() {
+    static int body() { return kept(1, Ink::makeBody); }
+
+    private static int makeBody() {
         int custom = AppearanceColors.get(AppearanceColors.SURFACE);
         if (custom != 0) return custom;
         if (!dark()) return NavBar.bright(page()) > .945f ? tint(.07f, .93f) : tint(.016f, .992f);
@@ -186,21 +223,37 @@ final class Ink {
         return Color.HSVToColor(hsv);
     }
 
-    static int milk() { return light() ? tint(.45f, .13f) : nightMilk(); }
+    static int milk() { return kept(2, Ink::makeMilk); }
 
-    static int dim() { return light() ? tint(.22f, .43f) : nightDim(); }
+    private static int makeMilk() { return light() ? tint(.45f, .13f) : nightMilk(); }
 
-    static int hush() { return light() ? tint(.055f, .895f) : deepPage() ? tint(.26f, .19f) : nightHush(); }
+    static int dim() { return kept(3, Ink::makeDim); }
 
-    static int wire() { return light() ? tint(.09f, .80f) : nightWire(); }
+    private static int makeDim() { return light() ? tint(.22f, .43f) : nightDim(); }
 
-    static int ring() { return light() ? tint(.10f, .72f) : nightRing(); }
+    static int hush() { return kept(4, Ink::makeHush); }
 
-    static int onPage() { return NavBar.bright(page()) < .5f ? nightMilk() : tint(.45f, .13f); }
+    private static int makeHush() { return light() ? tint(.055f, .895f) : deepPage() ? tint(.26f, .19f) : nightHush(); }
 
-    static int onPageDim() { return NavBar.bright(page()) < .5f ? tint(.136f, .75f) : tint(.33f, .38f); }
+    static int wire() { return kept(5, Ink::makeWire); }
 
-    static int rim() {
+    private static int makeWire() { return light() ? tint(.09f, .80f) : nightWire(); }
+
+    static int ring() { return kept(6, Ink::makeRing); }
+
+    private static int makeRing() { return light() ? tint(.10f, .72f) : nightRing(); }
+
+    static int onPage() { return kept(7, Ink::makeOnPage); }
+
+    private static int makeOnPage() { return NavBar.bright(page()) < .5f ? nightMilk() : tint(.45f, .13f); }
+
+    static int onPageDim() { return kept(8, Ink::makeOnPageDim); }
+
+    private static int makeOnPageDim() { return NavBar.bright(page()) < .5f ? tint(.136f, .75f) : tint(.33f, .38f); }
+
+    static int rim() { return kept(9, Ink::makeRim); }
+
+    private static int makeRim() {
         int colour = Design.m3Seed() | 0xFF000000;
         if (light()) {
             for (int i = 0; i < 6 && NavBar.bright(colour) > .60f; i++) colour = NavBar.mix(colour, BLACK, .16f);
@@ -210,7 +263,9 @@ final class Ink {
         return colour;
     }
 
-    static int onRim() { return NavBar.bright(rim()) > .5f ? NavBar.mix(rim(), BLACK, .9f) : 0xFFFFFFFF; }
+    static int onRim() { return kept(10, Ink::makeOnRim); }
+
+    private static int makeOnRim() { return NavBar.bright(rim()) > .5f ? NavBar.mix(rim(), BLACK, .9f) : 0xFFFFFFFF; }
 
     static int ripple() { return (rim() & 0xFFFFFF) | 0x33000000; }
 

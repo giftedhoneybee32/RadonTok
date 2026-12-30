@@ -159,7 +159,7 @@ public final class Cats {
         try {
             JSONArray list = new JSONArray(new String(json, "UTF-8"));
             List<Cat> built = new ArrayList<Cat>();
-            String language = Locale.getDefault().getLanguage();
+            String language = Text.language();
             for (int i = 0; i < list.length(); i++) {
                 JSONObject one = list.optJSONObject(i);
                 if (one == null) continue;

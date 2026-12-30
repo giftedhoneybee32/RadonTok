@@ -17,7 +17,7 @@ import shutil
 import time
 from typing import Dict, List, Optional
 
-from . import accent as accent_module, artwork, prerecolour, dexcache, dexpatch, icon as icon_module, manifest as manifest_module, nightly, resadd
+from . import accent as accent_module, artwork, prerecolour, dexcache, dexpatch, hotlist, icon as icon_module, manifest as manifest_module, nightly, resadd, widget
 from .apkzip import Apk, STORED
 from .arsc import Arsc
 from . import axml as axml_module
@@ -53,12 +53,12 @@ ALARM_ACTIONS = [
 # builds the list -- but the screen has to still be called this for the mod to
 # recognise it, so the build checks rather than hopes.
 TIKTOK_SETTINGS = "com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity"
-LABEL = "RadonTok 1.0 Open Beta"
+LABEL = "MargyT"
 
 # The screen has no launcher entry of its own -- it is opened from the row in
 # TikTok's settings -- but an activity still wants a label: it is what the
 # recents card and any "open with" list show.
-SETTINGS_LABEL = "RadonTok settings"
+SETTINGS_LABEL = "MargyT settings"
 SETTINGS_THEME = "Theme_DeviceDefault_Light_NoActionBar"
 
 # what a renamed provider authority ends in, so two mods of the same app can
@@ -167,7 +167,7 @@ class Build:
         self.key_password = key_password
         self.test = test
         self.lite = False
-        self.accent = 0xFF38BFF8 if accent is None else accent
+        self.accent = dexpatch.TIKTOK_PINK if accent is None else accent
         self.started = time.time()
         self.patched_dex_count = 0
         self.total_dex_count = 0
@@ -265,13 +265,21 @@ class Build:
             self.detail("%s declared, reached from TikTok's own settings" % SETTINGS_ACTIVITY)
         manifest_module.add_activity(manifest, STORE_ACTIVITY, SETTINGS_LABEL, theme)
         manifest_module.add_activity(manifest, PACKAGE + ".PluginEditorActivity", SETTINGS_LABEL, theme)
+        # the birthday game (2.3.1): sideways (6 = sensorLandscape), and a turn or a keyboard does not restart it
+        if not NO_PARTY:
+            manifest_module.add_activity(manifest, PACKAGE + ".PartyActivity", SETTINGS_LABEL,
+                                         self.tools.framework_constant("Theme_Black_NoTitleBar_Fullscreen"),
+                                         orientation=6, config_changes=0x0DA0)
+        manifest_module.add_activity(manifest, PACKAGE + ".SeasonActivity", SETTINGS_LABEL,
+                                     self.tools.framework_constant("Theme_Black_NoTitleBar_Fullscreen"),
+                                     orientation=6, config_changes=0x0DA0)
         # where MargyCode asks to be let in: a window over whatever's on screen, 0x01030010 is Theme.Translucent.NoTitleBar
         manifest_module.add_activity(manifest, PACKAGE + ".DevLinkActivity", SETTINGS_LABEL, 0x01030010)
         # a .mtp opened from a file manager comes to the mod (Theme.NoDisplay: it only hands the file on)
-        manifest_module.add_file_opener(manifest, PACKAGE + ".PluginOpenActivity", "Плагин RadonTok", 0x01030055, "mtp", ["application/octet-stream", "application/zip", "application/x-zip-compressed"])
+        manifest_module.add_file_opener(manifest, PACKAGE + ".PluginOpenActivity", "Плагин MargyT", 0x01030055, "mtp", ["application/octet-stream", "application/zip", "application/x-zip-compressed"])
         # Margy Store under its new name and its old one: without this Android 11
         # and later will not tell the mod whether the store is there at all
-        manifest_module.add_queries(manifest, ["cat.narezany.store", "cat.narezany.patcher", "cat.narezany.margycode"])
+        manifest_module.add_queries(manifest, ["cat.narezany.store", "cat.narezany.patcher", "cat.narezany.margycode", "com.nothing.thirdparty"])
         self.detail("%s declared, the plugin store" % STORE_ACTIVITY)
 
         if not self.lite and not manifest_module.has_activity(manifest, TIKTOK_SETTINGS):
@@ -304,6 +312,9 @@ class Build:
         manifest_module.add_meta_data(manifest, "cat.narezany.margyt.mod",
                                       "margyt-lite" if self.lite else "margyt")
         manifest_module.add_meta_data(manifest, "cat.narezany.margyt.version", self.mod_version())
+        if not self.lite:
+            manifest_module.add_permission(manifest, "com.nothing.ketchum.permission.ENABLE")
+            manifest_module.add_meta_data(manifest, "NothingKey", "test")
         manifest_module.add_provider(
             manifest, STARTUP_PROVIDER, "%s.margyt" % package)
         self.detail("%s declared: the mod starts with the app" % STARTUP_PROVIDER)
@@ -321,18 +332,16 @@ class Build:
         else:
             self.detail("every authority is spelled with the package name, nothing to do")
 
-        if not self.lite and manifest_module.version_name(manifest) == "47.9.3":
-            icon_module.replace_splash(apk)
         master = open(self._default_icon_png(), "rb").read()
         for line in icon_module.replace_everywhere(apk, arsc, manifest, master, self._default_icon_layers()):
             self.detail(line.strip())
 
         self.say("Icons to choose from")
         extended = self.add_icon_choices(apk, arsc, manifest)
+        extended = self.add_widget(apk, extended, manifest)
         self.add_assets(apk)
         self.add_prerecoloured(apk)
 
-        manifest_module.set_version_code(manifest, max(2024709034, manifest_module.version_code(manifest)))
         apk.replace("AndroidManifest.xml", manifest.build())
         if extended is not None:
             apk.replace("resources.arsc", extended, STORED)
@@ -363,12 +372,14 @@ class Build:
         self.detail("the mod's classes go in as %s" % name)
 
         self.say("Writing the apk")
-        # TikTok's shipped ART profile describes the original dex checksums.
-        # After patching it is invalid; let ART profile the installed mod normally.
         for profile in ("assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm"):
             if apk.has(profile):
                 apk.remove(profile)
                 self.detail("dropped stale %s" % profile)
+        hot, classes, methods, asked = hotlist.for_apk(apk)
+        if methods:
+            apk.add(hotlist.ENTRY, hot, STORED)
+        self.detail("startup profile: %d classes, %d of %d hot methods" % (classes, methods, asked))
         slimmed = 0
         for entry in list(apk.names()):
             if entry.startswith("assets/microblink/") or (entry.startswith("lib/") and entry.rsplit("/", 1)[-1] in SLIM_LIBS):
@@ -521,28 +532,20 @@ class Build:
             return handle.read().strip().replace("\\", "").replace('"', "")
 
     def java_sources(self) -> str:
-        """Keep optional upstream screens and their assets out of the RadonTok APK."""
+        """The mod's sources. A beta for testers (MARGYT_NO_PARTY=1) leaves the birthday out entirely: no Party*
+        class, no game, no letter, no sprite goes in, only an empty Party (inject/beta) for the few calls to it."""
         full = os.path.join(self.root, "inject", "java")
-        target = os.path.join(self.workspace, "java-radon")
-        shutil.rmtree(target, ignore_errors=True)
-        skip = shutil.ignore_patterns(
-            "Ink*.java", "Party*.java", "Chess*.java", "Coins*.java", "Season*.java",
-            "AssetBytes.java", "Avariyka.java", "BioProof.java", "Bubbles.java", "Calm.java",
-            "CatWidget.java", "Cats.java", "ChannelBanner.java",
-            "CoinGlyph.java",
-            "CommentProof.java", "Envelope.java", "Face.java", "FakeLag.java",
-            "GiftCode.java", "GiftMarket.java", "GlassMotion.java", "GlassRail.java", "GlassStrip.java",
-            "Glyphs.java", "Goodies.java",
-            "LikeCake.java", "MargyId.java", "MaterialSlop.java", "NoFeed.java",
-            "Oilify.java",
-            "PauseIcon.java", "Rubble.java", "Screamer.java",
-            "StopCross.java", "TabLens.java",
-            "Thick.java", "TilcayoRun.java",
-        )
-        def ignore(folder, names):
-            return set(skip(folder, names)) - {"InkVolume.java"}
-        shutil.copytree(full, target, ignore=ignore)
-        return target
+        if not NO_PARTY:
+            return full
+        beta = os.path.join(self.workspace, "java-beta")
+        shutil.rmtree(beta, ignore_errors=True)
+        shutil.copytree(full, beta)
+        mod = os.path.join(beta, "cat", "narezany", "margyt")
+        for name in os.listdir(mod):
+            if name.startswith("Party") and name.endswith(".java"):
+                os.remove(os.path.join(mod, name))
+        shutil.copy(os.path.join(self.root, "inject", "beta", "Party.java"), os.path.join(mod, "Party.java"))
+        return beta
 
     def write_version(self, tiktok: str, test: bool = False) -> None:
         """Both versions, so the app can say what it is and what it patched."""
@@ -583,12 +586,14 @@ class Build:
                 "    /** A beta for testers (MARGYT_NO_PARTY=1): no game and no letter, the cake on show all the time. */\n"
                 "    static final boolean BETA = %s;\n"
                 "    static final boolean ART = %s;\n"
+                "    static final boolean DIAG = %s;\n"
                 "}\n" % (mod, name, tiktok, "true" if test else "false",
                            "true" if os.environ.get("MARGYT_PROFILE") == "1" else "false",
                            "true" if self.lite else "false",
                            "true" if os.environ.get("MARGYT_PARTY_PREVIEW") == "1" else "false",
                            "true" if NO_PARTY else "false",
-                           "true" if ART else "false")
+                           "true" if ART else "false",
+                           "true" if os.environ.get("MARGYT_PROFILEABLE") == "1" else "false")
             )
         self.detail("MargyT %s%s%s on TikTok %s%s"
                     % ("Lite " if self.lite else "", mod, " «%s»" % name if name else "", tiktok, ", a test build" if test else ""))
@@ -652,29 +657,53 @@ class Build:
             handle.write("}\n")
 
     def add_assets(self, apk: Apk) -> None:
-        """Pack runtime resources into the application."""
+        """Files the mod reads at runtime, put in the apk beside TikTok's own.
+
+        An asset rather than a download: the emoji font is a megabyte and a
+        half and the cat's meow is twenty kilobytes, and a setting that says
+        "trust me, it is coming" is not a setting. They are read straight out
+        of the apk with no network involved.
+        """
         asset_root = os.path.join(self.root, "assets")
         entries = emoji_asset_entries(asset_root)
-        entries.append(("assets/margyt/tilcayo_run.png", os.path.join(asset_root, "tilcayo_run.png")))
-        entries.append(("assets/radontok/badges.json", os.path.join(asset_root, "radontok", "badges.json")))
-        for name in ("countries.json", "holidays.json", "config.json"):
-            entries.append(("assets/radontok/" + name, os.path.join(asset_root, "radontok", name)))
+        entries.append(("assets/margyt/meow.ogg", os.path.join(asset_root, "meow.ogg")))
         entries.append(("assets/margyt/licenses/liquid-glass-MIT.txt",
                         os.path.join(self.root, "third_party", "liquid-glass", "LICENSE")))
         # the anti-burn eye: two small transparent PNGs, drawn as they are
         for eye in ("burn_eye_open.png", "burn_eye_closed.png"):
             entries.append(("assets/margyt/" + eye, os.path.join(asset_root, eye)))
+        # the fat tilcayo cut out of its background, for the running cats (TilcayoRun)
+        entries.append(("assets/margyt/chess_mittens.webp", os.path.join(asset_root, "chess_mittens.webp")))
+        entries.append(("assets/margyt/chess_player.png", os.path.join(self.root, "server", "icons", "chess_player.png")))
+        entries.append(("assets/margyt/tilcayo_run.png", os.path.join(asset_root, "tilcayo_run.png")))
+        # its skins: alien, gold for supporters and crowned (assets/make_tilcayo_skins.py), and the
+        # ones people sent in, cut out of their photos
+        for skin in ("alien", "gold", "crown", "anime", "taco", "watermelon", "sausage", "santa", "rapper", "snow"):
+            entries.append(("assets/margyt/tilcayo_run_%s.png" % skin, os.path.join(asset_root, "tilcayo_run_%s.png" % skin)))
         # the default font (Nunito, rounded, with Cyrillic) and the chalk hand of the thanks page (Caveat),
         # both from Google Fonts under the OFL, which travels with them
-        for font in ("nunito.ttf", "nunito-OFL.txt", "caveat.ttf", "caveat-OFL.txt"):
+        for font in ("nunito.ttf", "nunito-OFL.txt", "caveat.ttf", "caveat-OFL.txt",
+                     "ink_head.ttf", "ink_head-OFL.txt", "ink_text.ttf", "ink_text-OFL.txt", "ink_icons.ttf"):
             entries.append(("assets/margyt/fonts/" + font, os.path.join(asset_root, "fonts", font)))
         for nick in ("mono", "poster", "lilita", "minecraft", "lobster", "russo"):
             for part in ("nick_%s.ttf" % nick, "nick_%s-OFL.txt" % nick):
                 entries.append(("assets/margyt/fonts/" + part, os.path.join(asset_root, "fonts", part)))
+        # the birthday game (2.3.1): its sprites, its font, its music; music is opened as a file
+        # descriptor straight out of the apk, which only works because assets here are stored
+        # the cake on his like button (LikeCake): apart from the game, so a beta has it too
+        for name in ("cake", "cake_lit_0", "cake_lit_1"):
+            entries.append(("assets/margyt/cake/%s.png" % name, os.path.join(asset_root, "party", name + ".png")))
+        party_root = os.path.join(asset_root, "party")
+        for folder, _, names in ([] if NO_PARTY else os.walk(party_root)):
+            for name in sorted(names):
+                path = os.path.join(folder, name)
+                relative = os.path.relpath(path, party_root).replace(os.sep, "/")
+                entries.append(("assets/margyt/party/" + relative, path))
         for destination, path in entries:
             with open(path, "rb") as handle:
                 raw = handle.read()
-            # Fonts are loaded directly from uncompressed assets.
+            # stored rather than deflated: a font and a sound are both read
+            # straight out of the apk, and neither can be read compressed
             apk.add(destination, raw, STORED)
             self.detail("%s: %d kB" % (destination, len(raw) // 1024))
 
@@ -715,16 +744,72 @@ class Build:
     # --------------------------------------------------------- the icons
 
     #: what ships, in the order the settings show them
-    ICONS = [(key, style[0]) for key, style in artwork.STYLES.items()]
+    ICONS = [
+        ("grafiti", "Графити"),
+        ("shine", "Блестящий"),
+        ("tiktok", "Косплей на ТикТок"),
+        ("materialyou", "Margyrial You"),
+        ("material3", "Margyrial 3"),
+        ("doodle", "Doodle"),
+        ("glitch", "Глитч"),
+        ("google", "Google"),
+        ("dotted", "Точечная"),
+        ("terminal", "Терминал"),
+        ("yaai", "You are an idiot!"),
+        ("deltamargyt", "Deltamargyt"),
+        ("mteam", "Mteam"),
+        ("deled", "сиводня йа нарисават картино"),
+        ("margytcraft", "MargyTcraft"),
+        ("tigr", "айй тигрр"),
+        ("govno", "че за говно"),
+        ("glamour", "Гламурная"),
+        ("tilcayo", "Толстый тилкайо"),
+        # redrawn in 2.1.0. New ones go at the end: a launcher entry is named
+        # by its place here, and a place that changed would change the icon of
+        # whoever had picked it. The old two stay as they were, under Legacy
+        ("margyrialyou", "Margyrial You"),
+        ("margyrial3", "Margyrial 3"),
+        # 2.3.0: the default is the Vice City picture now, so the mint note is a choice like the others
+        ("classic", "Обычный MargyT"),
+        # 2.3.1: the party hat is the default now, so Vice City is a choice like the others
+        ("vicecity", "Вайс-Сити"),
+        ("party", "Праздничная"),
+        ("meitok", "МейТок"),
+        ("margyblox", "МаргиБлокс"),
+        ("backrooms", "Бекрумс пытаются вспомнить MargyT"),
+        ("okoshko", "Окошко"),
+    ]
 
     ICON_PACKAGE = 0x30
     ICON_ALIAS = "cat.narezany.margyt.Icon"
 
     def _default_icon_png(self) -> str:
+        """The bitmap the default icon's sizes are made from: the picture default when there is one."""
+        if artwork.DEFAULT_RASTER:
+            full = os.path.join(self.root, artwork.DEFAULT_RASTER, "full.png")
+            if os.path.exists(full):
+                return full
         return os.path.join(self.root, artwork.MASTER_PNG)
 
     def _default_icon_layers(self):
-        return {"monochrome_id": self._icon_id(self._mono_index())}
+        """The picture default's adaptive layers, 432 px (108 dp at xxxhdpi), or None for the vector note."""
+        if not artwork.DEFAULT_RASTER:
+            return None
+        folder = os.path.join(self.root, artwork.DEFAULT_RASTER)
+        if not all(os.path.exists(os.path.join(folder, n + ".png")) for n in ("background", "foreground", "full")):
+            return None
+        from PIL import Image
+        import io as _io
+        layers = {}
+        for key, name in (("background", "background"), ("foreground", "foreground"), (None, "full")):
+            with Image.open(os.path.join(folder, name + ".png")) as picture:
+                out = _io.BytesIO()
+                picture.convert("RGBA").resize((432, 432), Image.LANCZOS).save(out, "PNG", optimize=True)
+                layers[key] = out.getvalue()
+        # themed icons (Android 13): the default's own one-colour layer, added with the choices (add_icon_choices)
+        if os.path.exists(os.path.join(folder, "monochrome.png")):
+            layers["monochrome_id"] = self._icon_id(self._mono_index(default=True))
+        return layers
 
     def _icon_files(self) -> List[str]:
         return [os.path.join(self.root, "icons", "launcher", key + ".png")
@@ -780,17 +865,74 @@ class Build:
     def _icon_id(self, index: int) -> int:
         return (self.ICON_PACKAGE << 24) | (1 << 16) | index
 
-    def _mono_index(self) -> int:
+    def _mono_index(self, default: bool = False) -> int:
         """Where the one-colour layers sit in the icons' package: after the icons, their backgrounds and foregrounds."""
-        return 3 * len(self.ICONS)
+        return 3 * len(self.ICONS) + (1 if default else 0)
 
-    def _icon_layers(self, key: str):
-        _, bg, fg = artwork.STYLES[key]
-        return (artwork.render(432, bg, fg, layer="background"),
-                artwork.render(432, bg, fg, layer="foreground"))
+    def _icon_layers(self, key: str, raw: bytes):
+        """A choice's two adaptive layers at 432 px (108 dp at xxxhdpi), as PNG bytes.
+
+        Its own layers when it has a folder of them (icons/<key>/background.png and foreground.png). Otherwise the
+        square picture itself, scaled to fill the middle 72 dp a launcher shows, over a blur of itself reaching to the
+        edges, and an empty foreground: a launcher then masks it to its shape like any other icon. As a plain picture
+        it was put inside a square with margins on most launchers.
+        """
+        from PIL import Image, ImageFilter
+        import io as _io
+
+        def encoded(im):
+            out = _io.BytesIO()
+            im.save(out, "PNG", optimize=True)
+            return out.getvalue()
+
+        folder = os.path.join(self.root, "icons", key)
+        if all(os.path.exists(os.path.join(folder, n + ".png")) for n in ("background", "foreground")):
+            with Image.open(os.path.join(folder, "background.png")) as bg, Image.open(os.path.join(folder, "foreground.png")) as fg:
+                return (encoded(bg.convert("RGBA").resize((432, 432), Image.LANCZOS)),
+                        encoded(fg.convert("RGBA").resize((432, 432), Image.LANCZOS)))
+        if key == "classic":
+            mint = Image.new("RGBA", (432, 432), (0x8D, 0xD1, 0xB0, 255))
+            with Image.open(os.path.join(self.root, "icon_out", "margyt-1024-glyph.png")) as glyph:
+                return encoded(mint), encoded(glyph.convert("RGBA").resize((432, 432), Image.LANCZOS))
+        with Image.open(_io.BytesIO(raw)) as picture:
+            picture = picture.convert("RGBA")
+            average = picture.resize((1, 1), Image.LANCZOS).getpixel((0, 0))
+            back = Image.new("RGBA", (432, 432), average[:3] + (255,))
+            back.alpha_composite(picture.resize((432, 432), Image.LANCZOS).filter(ImageFilter.GaussianBlur(18)))
+            middle = picture.resize((300, 300), Image.LANCZOS)
+            back.alpha_composite(middle, (66, 66))
+        clear = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+        return encoded(back), encoded(clear)
 
     def _note_monochrome(self) -> bytes:
-        return artwork.render(432, fg="FFFFFF", layer="foreground")
+        """The note alone, white: what the choices show when the phone tints icons to its own colours."""
+        from PIL import Image
+        import io as _io
+        with Image.open(os.path.join(self.root, "icon_out", "margyt-1024-glyph.png")) as glyph:
+            alpha = glyph.convert("RGBA").resize((432, 432), Image.LANCZOS).split()[3]
+        mono = Image.new("RGBA", (432, 432), (255, 255, 255, 0))
+        mono.putalpha(alpha)
+        out = _io.BytesIO()
+        mono.save(out, "PNG", optimize=True)
+        return out.getvalue()
+
+    @staticmethod
+    def _rounded_legacy(raw: bytes) -> bytes:
+        from PIL import Image, ImageDraw
+        import io as _io
+        with Image.open(_io.BytesIO(raw)) as picture:
+            picture = picture.convert("RGBA")
+            size = picture.size
+            scale = 4
+            mask = Image.new("L", (size[0] * scale, size[1] * scale), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] * scale - 1, size[1] * scale - 1),
+                                                   radius=int(min(size) * scale * 0.23), fill=255)
+            mask = mask.resize(size, Image.LANCZOS)
+            alpha = Image.composite(picture.getchannel("A"), Image.new("L", size, 0), mask)
+            picture.putalpha(alpha)
+            out = _io.BytesIO()
+            picture.save(out, "PNG", optimize=True)
+            return out.getvalue()
 
     def add_icon_choices(self, apk: Apk, arsc: Arsc, manifest: Axml):
         """Put the icons in the apk, in the table, and in the manifest.
@@ -813,8 +955,8 @@ class Build:
             with open(self._icon_files()[index], "rb") as handle:
                 raw = handle.read()
             legacy = "res/margyt/%s.png" % key
-            apk.add(legacy, raw)
-            back, front = self._icon_layers(key)
+            apk.add(legacy, self._rounded_legacy(raw))
+            back, front = self._icon_layers(key, raw)
             back_path, front_path = "res/margyt/%s_b.png" % key, "res/margyt/%s_f.png" % key
             apk.add(back_path, back)
             apk.add(front_path, front)
@@ -826,6 +968,15 @@ class Build:
         mono_path = "res/margyt/note_mono.png"
         apk.add(mono_path, self._note_monochrome())
         layers = [("note_mono", mono_path, mono_path)]
+        party_mono = os.path.join(self.root, artwork.DEFAULT_RASTER or "", "monochrome.png")
+        if artwork.DEFAULT_RASTER and os.path.exists(party_mono):
+            from PIL import Image
+            import io as _io
+            out = _io.BytesIO()
+            with Image.open(party_mono) as picture:
+                picture.convert("RGBA").resize((432, 432), Image.LANCZOS).save(out, "PNG", optimize=True)
+            apk.add("res/margyt/default_mono.png", out.getvalue())
+            layers.append(("default_mono", "res/margyt/default_mono.png", "res/margyt/default_mono.png"))
 
         extended = resadd.add_adaptive_icons(arsc.build(), self.ICON_PACKAGE, rows + backs + fronts + layers)
         self.detail("%d icons added to the resource table as package 0x%02X, adaptive with a themed layer from Android 8"
@@ -845,6 +996,20 @@ class Build:
         self.detail("%d launcher entries declared, all off but %s"
                     % (len(self.ICONS), entry.rsplit(".", 1)[-1]))
         return extended
+
+    WIDGET = PACKAGE + ".CatWidget"
+
+    def add_widget(self, apk: Apk, table: bytes, manifest: Axml) -> bytes:
+        """The widget's two files, in the apk, in the table, and in the manifest."""
+        apk.add(widget.LAYOUT_PATH, widget.layout_xml())
+        apk.add(widget.XML_PATH, widget.info_xml())
+        table = resadd.add_files(table, widget.LAYOUT_PACKAGE, "layout",
+                                 [("margyt_widget", widget.LAYOUT_PATH)], "margyt.layout")
+        table = resadd.add_files(table, widget.XML_PACKAGE, "xml",
+                                 [("margyt_widget_info", widget.XML_PATH)], "margyt.xml")
+        manifest_module.add_widget(manifest, self.WIDGET, widget.XML_ID)
+        self.detail("a home-screen widget declared, its layout 0x%08X" % widget.LAYOUT_ID)
+        return table
 
     def find_anchors(self, apk: Apk) -> None:
         """Find the methods whose signature is known and whose name is not."""
@@ -1062,8 +1227,6 @@ class Build:
             got = ported_hits.get(feature, 0)
             if got != wanted:
                 missing.append("%s (matched %d places, expected exactly %d)" % (feature, got, wanted))
-        if not self.lite and not any(counts.get("region common parameters") for _, counts in results.values()):
-            missing.append("region common parameters")
         if missing:
             dexpatch.port_fail("Required feature hooks did not match: "+", ".join(missing)
                                +". This APK is unsupported; no silent feature omissions.")
@@ -1114,10 +1277,14 @@ def _chunked(encoded: str) -> str:
 
 def _thumbnail(path: str) -> str:
     """A small png of a big one, as base64, for the settings to show."""
-    from . import png
-    with open(path, "rb") as handle:
-        image = png.decode(handle.read()).resized(192)
-    return base64.b64encode(png.encode(image)).decode("ascii")
+    from PIL import Image
+
+    image = Image.open(path).convert("RGBA")
+    image.thumbnail((192, 192), Image.LANCZOS)
+    from io import BytesIO
+    out = BytesIO()
+    image.save(out, "PNG", optimize=True)
+    return base64.b64encode(out.getvalue()).decode("ascii")
 
 
 def _signed(value: int) -> int:

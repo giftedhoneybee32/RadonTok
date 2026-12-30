@@ -31,6 +31,8 @@ public final class MotionBlur {
     static final String KEY = "motion_blur", STRENGTH = "motion_blur_strength";
     private static final int TAG = 0x7e0d0442;
 
+    private static final float CROSS = .28f;
+
     private static Boolean on;
     private static int strength = -1;
 
@@ -70,7 +72,7 @@ public final class MotionBlur {
      */
     public static boolean textureVideo() {
         try {
-            return on();
+            return on() || Ambient.on();
         } catch (Throwable ignored) {
             return false;
         }
@@ -113,12 +115,55 @@ public final class MotionBlur {
     private static final class Mover {
         int x, y;
         float blurX, blurY, shownX = -1, shownY = -1;
-        boolean known;
+        boolean known, rows;
+        int many;
+        int[] ids = new int[24], lefts = new int[24], tops = new int[24], freshIds = new int[24], freshLefts = new int[24], freshTops = new int[24], gapsX = new int[24], gapsY = new int[24];
+        int movedX, movedY, calm, skipped;
+
+        boolean naps(int beat) {
+            if (calm < 10 || blurX > 0 || blurY > 0 || (beat & 3) == 0) return false;
+            skipped++;
+            return true;
+        }
+
+        void measure(ViewGroup list) {
+            int now = Math.min(24, list.getChildCount()), both = 0;
+            for (int i = 0; i < now; i++) {
+                View child = list.getChildAt(i);
+                int id = System.identityHashCode(child);
+                freshIds[i] = id;
+                freshLefts[i] = child.getLeft();
+                freshTops[i] = child.getTop();
+                for (int k = 0; k < many; k++) if (ids[k] == id) {
+                    gapsX[both] = freshLefts[i] - lefts[k];
+                    gapsY[both++] = freshTops[i] - tops[k];
+                    break;
+                }
+            }
+            int[] spare = ids;
+            ids = freshIds;
+            freshIds = spare;
+            spare = lefts;
+            lefts = freshLefts;
+            freshLefts = spare;
+            spare = tops;
+            tops = freshTops;
+            freshTops = spare;
+            many = now;
+            movedX = middle(gapsX, both);
+            movedY = middle(gapsY, both);
+        }
+
+        private static int middle(int[] of, int count) {
+            if (count == 0) return 0;
+            java.util.Arrays.sort(of, 0, count);
+            return of[count / 2];
+        }
     }
 
     private static final class Watcher implements ViewTreeObserver.OnGlobalLayoutListener, ViewTreeObserver.OnPreDrawListener {
         final java.lang.ref.WeakReference<View> root;
-        final WeakHashMap<View, Mover> movers = new WeakHashMap<>();
+        final java.util.Map<View, Mover> movers = new ViewMap<>();
         long found;
 
         Watcher(View root) {
@@ -136,12 +181,26 @@ public final class MotionBlur {
 
         private void find(View view, int[] budget) {
             if (budget[0]-- <= 0 || view.getVisibility() != View.VISIBLE) return;
-            if (scrolls(view) && !movers.containsKey(view)) movers.put(view, new Mover());
+            if (scrolls(view) && !movers.containsKey(view)) {
+                Mover made = new Mover();
+                made.rows = rows(view);
+                movers.put(view, made);
+            }
             if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) view;
                 for (int i = 0; i < group.getChildCount(); i++) find(group.getChildAt(i), budget);
             }
         }
+
+        private boolean rows(View view) {
+            if (!(view instanceof ViewGroup)) return false;
+            for (Class<?> c = view.getClass(); c != null && c != View.class; c = c.getSuperclass()) if (c.getName().equals("androidx.recyclerview.widget.RecyclerView")) return true;
+            return view instanceof android.widget.AbsListView;
+        }
+
+        private long framed, asked;
+        private int beats;
+        private float rate = 1000f / 60f;
 
         private boolean scrolls(View view) {
             if (view instanceof android.widget.ScrollView || view instanceof android.widget.HorizontalScrollView
@@ -164,23 +223,47 @@ public final class MotionBlur {
             float density = 1f;
             View top = root.get();
             if (top != null) density = top.getResources().getDisplayMetrics().density;
-            // a full speed swipe moves some 40 dp a frame; at the middle strength that is 12 dp of blur
-            float gain = 0.15f + 0.45f * strength() / 100f, most = 28f * density;
+            float gain = 0.15f + 0.45f * strength() / 100f, most = 28f * density, still = 2.2f * density;
+            long time = System.nanoTime();
+            float beat = 1000f / 60f;
+            try { if (time - asked > 1_000_000_000L) { asked = time; if (top != null && top.getDisplay() != null) rate = 1000f / Math.max(30f, top.getDisplay().getRefreshRate()); } beat = rate; } catch (Throwable ignored) { }
+            float passed = framed == 0L ? beat : Math.max(beat * .6f, Math.min(50f, (time - framed) / 1e6f));
+            framed = time;
+            float up = 1f - (float) Math.exp(-passed / 26f), down = 1f - (float) Math.exp(-passed / 70f);
+            if (movers.isEmpty()) return true;
+            beats++;
             for (java.util.Map.Entry<View, Mover> entry : new ArrayList<>(movers.entrySet())) {
                 View view = entry.getKey();
                 Mover m = entry.getValue();
-                if (view == null) continue;
-                if (!view.isAttachedToWindow() || !view.isShown()) { m.known = false; clear(view, m); continue; }
-                int x = offset(view, false), y = offset(view, true);
-                if (!m.known) { m.x = x; m.y = y; m.known = true; continue; }
-                float dx = Math.abs(x - m.x), dy = Math.abs(y - m.y);
-                m.x = x; m.y = y;
-                // up at once with the speed, down softly as it stops
-                m.blurX = Math.max(Math.min(most, dx * gain), m.blurX * 0.72f);
-                m.blurY = Math.max(Math.min(most, dy * gain), m.blurY * 0.72f);
-                if (m.blurX < 0.6f) m.blurX = 0;
-                if (m.blurY < 0.6f) m.blurY = 0;
-                if (Math.abs(m.blurX - m.shownX) < 0.4f && Math.abs(m.blurY - m.shownY) < 0.4f) continue;
+                if (view == null || m.naps(beats)) continue;
+                int over = m.skipped + 1;
+                m.skipped = 0;
+                if (!view.isAttachedToWindow() || !view.isShown()) { m.known = false; m.many = 0; m.calm++; clear(view, m); continue; }
+                float dx, dy;
+                if (m.rows) {
+                    m.measure((ViewGroup) view);
+                    if (!m.known) { m.known = true; continue; }
+                    dx = Math.abs(m.movedX);
+                    dy = Math.abs(m.movedY);
+                } else {
+                    int x = offset(view, false), y = offset(view, true);
+                    if (!m.known) { m.x = x; m.y = y; m.known = true; continue; }
+                    dx = Math.abs(x - m.x);
+                    dy = Math.abs(y - m.y);
+                    m.x = x;
+                    m.y = y;
+                }
+                if (dx == 0f && dy == 0f) m.calm++;
+                else m.calm = 0;
+                dx /= over;
+                dy /= over;
+                float along = Math.min(most, Math.max(0f, dy * beat / passed - still) * gain), across = Math.min(most, Math.max(0f, dx * beat / passed - still) * gain);
+                float wantX = Math.max(across, along * CROSS), wantY = Math.max(along, across * CROSS);
+                m.blurX += (wantX - m.blurX) * (wantX > m.blurX ? up : down);
+                m.blurY += (wantY - m.blurY) * (wantY > m.blurY ? up : down);
+                if (wantX < 0.3f && m.blurX < 0.6f) m.blurX = 0;
+                if (wantY < 0.3f && m.blurY < 0.6f) m.blurY = 0;
+                if (Math.abs(m.blurX - m.shownX) < 0.2f && Math.abs(m.blurY - m.shownY) < 0.2f && (m.blurX > 0 || m.blurY > 0 || m.shownX == 0 && m.shownY == 0)) { if (m.blurX > 0 || m.blurY > 0) view.postInvalidateOnAnimation(); continue; }
                 m.shownX = m.blurX;
                 m.shownY = m.blurY;
                 if (m.blurX == 0 && m.blurY == 0) view.setRenderEffect(null);

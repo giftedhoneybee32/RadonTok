@@ -16,12 +16,13 @@ public final class PlayerTools {
   try{
    Object playing=NativeRead.get(controller,"LLJJLIIIJLLLLLLLZ");String next=NativeRead.aid(playing);if(next.length()==0 || eventAid==null || !next.equals(eventAid))return;
    post=new WeakReference<Object>(playing);
+   try{Coins.video(next,playing);}catch(Throwable ignored){}
    Object manager=NativeRead.get(controller,"getPlayerManager");if(manager==null)return;
    current=new WeakReference<Object>(manager);
    VideoResume.playing(next,manager);
    AdWords.playing(controller,playing,next,manager);
    if(next.equals(aid)){SponsorBlock.playing(next);return;}
-   aid=next;cancelSmooth(); Playback.next();
+   aid=next;cancelSmooth();
    VideoStats.report(playing);
    SponsorBlock.playing(next);
   }catch(Throwable error){Diary.note("default speed: "+error);}

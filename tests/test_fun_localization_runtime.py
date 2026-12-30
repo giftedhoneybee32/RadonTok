@@ -36,6 +36,7 @@ public class Check{
             paths = []
             for name, content in {
                 'Local.java': (JAVA / 'Local.java').read_text(),
+                'Voice.java': 'package cat.narezany.margyt;final class Voice{static String said(String s){return s;}}',
                 'Text.java': 'package cat.narezany.margyt;class Text{static int language;static int language3(){return language;}}',
                 'Check.java': harness,
             }.items():

@@ -73,12 +73,13 @@ public final class Screen {
 
     /** A word on the current screen, from any thread. */
     public static void say(String said) {
-        final String message = Mine.PROVE.equals(said) ? "Действие недоступно" : said;
+        final String message = Mine.PROVE.equals(said) ? Local.of("Сначала подтверди аккаунт: настройки MargyT, раздел «Профиль»") : said;
         MAIN.post(new Runnable() {
             @Override
             public void run() {
                 Activity activity = current.get();
                 if (activity == null || activity.isFinishing()) return;
+                if (Design.margy() && message != null && InkIsland.say(activity, message, Math.min(6500L, 1500L + message.length() * 45L))) return;
                 Popup.show(activity, null, message, null);
             }
         });
@@ -107,15 +108,7 @@ public final class Screen {
      * beat later -- which then covers anything already showing. Waiting lets
      * that window open first, so this one lands on top of it.
      */
-    static void offerBelow(String label,Runnable action) {
-        offer(label,0f,true,action);
-    }
-
     public static void offer(final String label, final float where, final Runnable action) {
-        offer(label,where,false,action);
-    }
-
-    private static void offer(final String label, final float where, final boolean below, final Runnable action) {
         MAIN.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -138,7 +131,7 @@ public final class Screen {
                             // is how it knows the screen under it has been left
                             | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
 
-                    View actionView = pill(activity, label, new Runnable() {
+                    dialog.setContentView(pill(activity, label, new Runnable() {
                         @Override
                         public void run() {
                             close(dialog);
@@ -148,9 +141,7 @@ public final class Screen {
                                 Diary.note("offer: " + error);
                             }
                         }
-                    });
-                    if (below) actionView.setMinimumHeight(dp(activity, 48));
-                    dialog.setContentView(actionView);
+                    }));
                     dialog.setCanceledOnTouchOutside(false);
                     dialog.getWindow().getDecorView().setOnTouchListener(
                             new View.OnTouchListener() {
@@ -168,8 +159,11 @@ public final class Screen {
                     WindowManager.LayoutParams params = window.getAttributes();
                     params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
                     params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                    params.gravity = (below ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
-                    params.y = below ? dp(activity, 24) : (int)(activity.getResources().getDisplayMetrics().heightPixels * where);
+                    // a little below the middle: clear of the picture itself
+                    // and well clear of everything the screen keeps at its foot
+                    params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                    params.y = (int) (activity.getResources().getDisplayMetrics()
+                            .heightPixels * where);
                     window.setAttributes(params);
 
                     MAIN.postDelayed(new Runnable() {
@@ -225,12 +219,15 @@ public final class Screen {
     private static android.animation.ValueAnimator completionMotion;
     private static String progressLine;
     private static Dialog noteDialog;
+    private static Dialog stopDialog;
     private static volatile String doneNote;
     private static final ProgressJobs progressJobs = new ProgressJobs();
     private static WeakReference<Activity> barOwner = new WeakReference<Activity>(null);
 
     private static void hideProgressWindow() {
+        InkIsland.hide();
         if(noteDialog!=null){Dialog n=noteDialog;noteDialog=null;close(n);}
+        hideStop();
         if(barIsland!=null){barIsland.dispose();barIsland=null;}
         if(completionMotion!=null){completionMotion.cancel();completionMotion=null;}
         Dialog old=bar; bar=null; barText=null;barProgress=null;barSurface=null;
@@ -252,8 +249,10 @@ public final class Screen {
         MAIN.post(new Runnable() {
             @Override
             public void run() {
+                if(DownloadTasks.cancelled(job))return;
                 DownloadTasks.observe(job,what,percent);
                 progressJobs.update(job,what,percent);
+                Glyphs.progress(percent);
                 progressLine = progressJobs.line();
                 progressWindow();
             }
@@ -267,6 +266,7 @@ public final class Screen {
                     if(line==null)return;
                     Activity activity = current.get();
                     if (activity == null || activity.isFinishing()) return;
+                    if (Design.margy()) { barOwner = new WeakReference<Activity>(activity); InkIsland.progress(activity, line, progressJobs.percent()); return; }
                     TextView already = barText;
                     if (already != null && bar != null && barOwner.get()==activity && bar.isShowing()) {
                         if(!line.equals(already.getContentDescription()))already.setContentDescription(line);
@@ -282,7 +282,8 @@ public final class Screen {
                     window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                     window.setDimAmount(0f);
                     window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
 
                     DownloadMark content=new DownloadMark(activity,onAccent());
                     content.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -315,17 +316,61 @@ public final class Screen {
                     barProgress=progress;updateProgress();
                     barIsland=new DownloadIsland(activity,dialog,content);text.setOnClickListener(v->{if(barIsland!=null)barIsland.toggle();});
                     barOwner = new WeakReference<Activity>(activity);
+                    content.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(b-t!=ob-ot)v.post(Screen::placeStop);});
+                    updateStop();
                 } catch (Throwable error) {
                     Diary.note("progress: " + error);
                 }
     }
 
-    public static void showTasks(){MAIN.post(()->{if(bar!=null&&barText==null)hideProgressWindow();if(bar==null){progressLine=Local.of("Задачи");progressWindow();progressLine=progressJobs.line();if(barSurface!=null)barSurface.progress(100);}if(barIsland!=null&&!barIsland.expanded())barIsland.toggle();});}
+    public static void showTasks(){MAIN.post(()->{if(Design.margy()){InkIsland.tasks(current.get());return;}if(bar!=null&&barText==null)hideProgressWindow();if(bar==null){progressLine=Local.of("Задачи");progressWindow();progressLine=progressJobs.line();if(barSurface!=null)barSurface.progress(100);}if(barIsland!=null&&!barIsland.expanded())barIsland.toggle();});}
     static void tasksCollapsed(){if(progressLine==null)hideProgressWindow();}
     public static void progressGone() {
         progressGone("default");
     }
-    private static void updateProgress(){android.widget.ProgressBar meter=barProgress;if(meter==null)return;int percent=progressJobs.percent();meter.setIndeterminate(false);if(percent>=0)meter.setProgress(percent);DownloadMark surface=barSurface;if(surface!=null)surface.progress(percent);}
+    private static void updateProgress(){android.widget.ProgressBar meter=barProgress;if(meter==null)return;int percent=progressJobs.percent();meter.setIndeterminate(false);if(percent>=0)meter.setProgress(percent);DownloadMark surface=barSurface;if(surface!=null)surface.progress(percent);updateStop();}
+
+    static void updateStop(){
+        Activity owner=barOwner.get();DownloadMark surface=barSurface;TextView text=barText;
+        boolean wanted=bar!=null&&owner!=null&&!owner.isFinishing()&&surface!=null&&text!=null&&progressLine!=null
+                &&barIsland!=null&&!barIsland.expanded()&&!DownloadTasks.cancellable().isEmpty();
+        if(owner!=null&&surface!=null&&text!=null){int inset=wanted?dp(owner,36):0;if(surface.inset()!=inset){surface.inset(inset);text.setPadding(0,0,inset,0);}}
+        if(!wanted){hideStop();return;}
+        if(stopDialog==null)showStop(owner);
+    }
+
+    private static void hideStop(){Dialog old=stopDialog;stopDialog=null;if(old!=null)close(old);}
+
+    private static void showStop(Activity owner){
+        try{
+            Dialog dialog=new Dialog(owner);Window window=dialog.getWindow();if(window==null)return;
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setDimAmount(0f);
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            window.setWindowAnimations(0);
+            StopCross cross=new StopCross(owner);cross.setContentDescription(Local.of("Отменить"));cross.setOnClickListener(v->stop());
+            dialog.setContentView(cross);dialog.setCanceledOnTouchOutside(false);
+            stopDialog=dialog;dialog.show();placeStop();
+        }catch(Throwable error){Diary.note("stop: "+error);}
+    }
+
+    private static void placeStop(){
+        Dialog dialog=stopDialog;Activity owner=barOwner.get();DownloadMark surface=barSurface;Dialog host=bar;
+        if(dialog==null||owner==null||surface==null||host==null||host.getWindow()==null)return;
+        Window window=dialog.getWindow();if(window==null)return;
+        int side=dp(owner,40),tall=surface.getHeight()>0?surface.getHeight():dp(owner,58);
+        WindowManager.LayoutParams params=window.getAttributes();params.width=side;params.height=side;
+        params.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;params.x=host.getWindow().getAttributes().width/2-dp(owner,8)-side/2;
+        params.y=dp(owner,56)+(tall-side)/2;window.setAttributes(params);
+    }
+
+    static void stop(){
+        java.util.List<String> keys=DownloadTasks.cancellable();
+        if(keys.isEmpty()){hideStop();return;}
+        if(keys.size()>1&&Design.margy()){InkIsland.tasks(current.get());return;}
+        if(keys.size()>1){if(barIsland!=null&&!barIsland.expanded())barIsland.toggle();return;}
+        DownloadTasks.cancel(keys.get(0));progressGone(keys.get(0));say(Local.of("Отменено"));
+    }
     public static void progressGone(final String job) {
         endProgress(job,false);
     }
@@ -341,7 +386,8 @@ public final class Screen {
                 DownloadTasks.endObserved(job,completed);
                 progressJobs.remove(job);
                 progressLine = progressJobs.line();
-                if(progressLine==null){if(!completed)doneNote=null;if(completed)finishProgress();else hideProgressWindow();}else{doneNote=null;progressWindow();}
+                if(progressLine==null)Glyphs.finished(completed);
+                if(progressLine==null){if(!completed)doneNote=null;if(Design.margy()){if(completed){InkIsland.done(doneNote);doneNote=null;}else InkIsland.gone();}else if(completed)finishProgress();else hideProgressWindow();}else{doneNote=null;progressWindow();}
             }
         });
     }
@@ -354,7 +400,7 @@ public final class Screen {
         if(mark==null || barText==null || barProgress==null){hideProgressWindow();return;}
         Window window=finished.getWindow();if(window==null){hideProgressWindow();return;}
         WindowManager.LayoutParams params=window.getAttributes();final int width=params.width;
-        if(barIsland!=null){barIsland.dispose();barIsland=null;}mark.setOnClickListener(null);
+        if(barIsland!=null){barIsland.dispose();barIsland=null;}hideStop();window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);mark.setOnClickListener(null);
         mark.begin(width,barText,barProgress);final int height=mark.initialHeight();barText=null;barProgress=null;
         if(Motion.enabled(owner)){
             android.animation.ValueAnimator morph=android.animation.ValueAnimator.ofFloat(0,1);completionMotion=morph;morph.setDuration(620L);

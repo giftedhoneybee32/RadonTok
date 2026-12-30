@@ -2,80 +2,118 @@ package cat.narezany.margyt;
 
 import android.graphics.Color;
 
-import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
-/** A single local palette for all names. An empty preference disables it. */
+/**
+ * Your own gradient: what it is, and telling the server about it.
+ *
+ * Who may have one is the server's decision, not this file's. The mod is an
+ * apk anybody can edit, so the badge is checked where editing the apk does
+ * not help, and so is the wait between changes.
+ */
 public final class Gradient {
-    public static final int FEWEST = 2, MOST = 5;
-    private static final String KEY = "radontok_name_gradient";
-    private static final int[] DEFAULT = {Skin.CYAN, 0xFF7C4DFF};
-    private static volatile int[] palette;
-    private static volatile boolean loaded;
+
+    /** How many colours a gradient may have, matching the server. */
+    public static final int FEWEST = 2;
+    public static final int MOST = 5;
+
+    /** What is offered before anybody has chosen anything. */
+    private static final int[] SUGGESTED = {0xFFFF6FA5, 0xFF7B61FF};
 
     private Gradient() {}
 
-    static int[] current() {
-        if (loaded) return palette;
-        synchronized (Gradient.class) {
-            if (loaded) return palette;
-            Context context = Margy.context();
-            if (context == null) return null;
-            String value = context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getString(KEY, null);
-            if (value == null) palette = null;
-            else if (!value.isEmpty()) {
-                try {
-                    String[] parts = value.split(",");
-                    if (parts.length >= FEWEST && parts.length <= MOST) {
-                        int[] colours = new int[parts.length];
-                        for (int i = 0; i < parts.length; i++) colours[i] = Integer.parseInt(parts[i]);
-                        palette = colours;
-                    }
-                } catch (NumberFormatException ignored) { palette = null; }
-            }
-            loaded = true;
-            return palette;
-        }
+    public interface Said {
+        void said(boolean ok, String trouble);
     }
 
+    /** The colours the server currently has for this account. */
+    public static int[] mine() {
+        String uid = Account.id();
+        int[] have = uid == null ? null : Looks.of(uid);
+        return have == null ? null : have.clone();
+    }
+
+    /** What the picker starts from. */
     public static List<Integer> starting() {
-        int[] selected = current();
-        List<Integer> out = new ArrayList<>();
-        for (int colour : selected == null ? DEFAULT : selected) out.add(colour);
+        List<Integer> out = new ArrayList<Integer>();
+        int[] have = mine();
+        if (have != null) {
+            for (int colour : have) out.add(colour);
+        } else {
+            for (int colour : SUGGESTED) out.add(colour);
+        }
         return out;
     }
 
-    static boolean rainbowOn(){
-        return current()!=null && rainbow().equals(starting());
-    }
-
-    static List<Integer> rainbow() {
-        return new ArrayList<>(java.util.Arrays.asList(
-                0xFFFF507A, 0xFFFFB535, 0xFF41D689, Skin.CYAN, 0xFFA478FF));
-    }
-
-    static synchronized void save(List<Integer> colours) {
-        Context context = Margy.context();
-        if (context == null) return;
-        int[] next = null;
-        StringBuilder value = new StringBuilder();
-        if (colours != null) {
-            if (colours.size() < FEWEST || colours.size() > MOST) return;
-            next = new int[colours.size()];
-            for (int i = 0; i < next.length; i++) {
-                next[i] = colours.get(i);
-                if (i > 0) value.append(',');
-                value.append(next[i]);
-            }
+    public static void save(final List<Integer> colours, final Said then) {
+        final String uid = Account.id();
+        final String token = Mine.token();
+        if (uid == null || token.length() == 0) {
+            if (then != null) then.said(false, Mine.PROVE);
+            return;
         }
-        context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY, value.toString()).apply();
-        palette = next;
-        loaded = true;
+        Net.away("gradient: save", new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String trouble = "";
+                try {
+                    JSONArray list = new JSONArray();
+                    for (Integer colour : colours) list.put(hex(colour));
+                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
+                            new JSONObject().put("uid", uid).put("token", token)
+                                    .put("colours", list).toString());
+                    if (said.ok()) {
+                        ok = true;
+                        Badges.refresh();
+                    } else {
+                        trouble = Mine.asksForProof(said)
+                                ? Mine.PROVE : Text.GRADIENT_REFUSED;
+                    }
+                } catch (Throwable error) {
+                    trouble = String.valueOf(error);
+                    Diary.note("gradient: " + error);
+                }
+                answer(then, ok, trouble);
+            }
+        });
     }
 
-    static void drop() { save(null); }
+    /** Stop having one. */
+    public static void drop(final Said then) {
+        final String uid = Account.id();
+        final String token = Mine.token();
+        if (uid == null || token.length() == 0) {
+            if (then != null) then.said(false, Mine.PROVE);
+            return;
+        }
+        Net.away("gradient: drop", new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String trouble = Text.GRADIENT_REFUSED;
+                try {
+                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
+                            new JSONObject().put("uid", uid).put("token", token)
+                                    .toString());
+                    ok = said.ok();
+                    if (ok) Badges.refresh();
+                    else if (Mine.asksForProof(said)) trouble = Mine.PROVE;
+                } catch (Throwable error) {
+                    Diary.note("gradient: " + error);
+                }
+                answer(then, ok, ok ? "" : trouble);
+            }
+        });
+    }
+
+    static String hex(int colour) {
+        return String.format("%06X", colour & 0xFFFFFF);
+    }
 
     /** One colour from hue, saturation and value, which is what the picker holds. */
     public static int from(int hue, int saturation, int value) {
@@ -86,5 +124,15 @@ public final class Gradient {
         float[] out = new float[3];
         Color.colorToHSV(colour, out);
         return new int[]{(int) out[0], Math.round(out[1] * 100), Math.round(out[2] * 100)};
+    }
+
+    private static void answer(final Said then, final boolean ok, final String trouble) {
+        if (then == null) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                then.said(ok, trouble);
+            }
+        });
     }
 }

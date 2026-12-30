@@ -30,6 +30,7 @@ final class Skin {
     final int margin;   // px from the screen edge to the card
     final int radius;   // px
     final boolean measured;
+    boolean ink;
 
     private Skin(int page, int card, int text, int margin, int radius, boolean measured) {
         this.page = page;
@@ -46,6 +47,7 @@ final class Skin {
     }
 
     boolean dark() {
+        if (ink) return true;
         return (0.299f * android.graphics.Color.red(page)
                 + 0.587f * android.graphics.Color.green(page)
                 + 0.114f * android.graphics.Color.blue(page)) / 255f < 0.5f;
@@ -59,6 +61,17 @@ final class Skin {
      * the row measured is kept instead, and used again here.
      */
     static Skin remembered(Context context) {
+        return Design.margy() ? inked(context) : theirs(context);
+    }
+
+    private static Skin inked(Context context) {
+        float d = context.getResources().getDisplayMetrics().density;
+        Skin made = new Skin(Ink.page(), Ink.body(), Ink.milk(), Math.round(14 * d), Math.round(20 * d), false);
+        made.ink = true;
+        return made;
+    }
+
+    static Skin theirs(Context context) {
         try {
             SharedPreferences prefs =
                     context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE);
@@ -87,28 +100,24 @@ final class Skin {
      * above it in the same neutral (surface container), not the lighter card TikTok
      * draws. Glass and Fluent keep the measured one.
      */
-    static final int GRAPHITE = 0xFF0F172A;
-    static final int CARD = 0xFF1E293B;
-    static final int CYAN = 0xFF38BFF8;
-
     static Skin forSettings(Context context) {
-        return radon(context, cat.narezany.margyt.holiday.HolidayManager.active(context));
-    }
-
-    static Skin radon(Context context, cat.narezany.margyt.holiday.HolidayTheme event) {
-        int page = GRAPHITE, card = CARD;
-
-        if (event != null) {
-            page = NavBar.mix(page, event.tint, 0.12f);
-            card = NavBar.mix(card, event.tint, 0.08f);
+        Skin kept = remembered(context);
+        if (kept.ink) return kept;
+        if (Design.glass()) {
+            boolean own = Themes.isEnabled() || AppearanceColors.get(AppearanceColors.BACKGROUND) != 0;
+            int page = own ? Design.pageColour(context) : kept.dark() ? 0xFF000000 : 0xFFF2F2F7;
+            int card = own || AppearanceColors.get(AppearanceColors.SURFACE) != 0 ? Design.cardColour(context) : kept.dark() ? 0xFF1C1C1E : 0xFFFFFFFF;
+            return new Skin(page, card, kept.text, kept.margin, kept.radius, false);
         }
-        float density = context.getResources().getDisplayMetrics().density;
-        return new Skin(page, card, 0xFFF1F5F9, Math.round(16*density), Math.round(22*density), false);
+        if (Design.glass()) return kept;
+        int page = Design.pageColour(context);
+        int card = Design.cardColour(context);
+        return new Skin(page, card, kept.text, kept.margin, kept.radius, false);
     }
 
     /** A detail window follows the actual page below its anchor, including TikTok's own theme choice. */
     static Skin onPage(Context context, int page) {
-        Skin kept = remembered(context);
+        Skin kept = theirs(context);
         boolean dark = NavBar.bright(page) < .5f;
         if (kept.dark() == dark) return kept;
         float d = context.getResources().getDisplayMetrics().density;

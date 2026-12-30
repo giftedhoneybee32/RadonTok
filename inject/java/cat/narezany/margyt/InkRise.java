@@ -12,7 +12,7 @@ final class InkRise {
 
     static final int RISE = 0, SLIDE = 1, POP = 2;
     private static final int STATE = 0x7e0c08b1, SEEN = 0x7e0c08b2;
-    private static final WeakHashMap<View, Item> ITEMS = new WeakHashMap<>();
+    private static final java.util.Map<View, Item> ITEMS = new ViewMap<>();
     private static final ArrayList<WeakReference<ViewGroup>> LISTS = new ArrayList<>();
     private static int epochs, tabDir;
     private static long tabAt;

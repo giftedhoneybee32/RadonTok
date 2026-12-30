@@ -86,7 +86,7 @@ public final class ViewEditor {
     private static final Map<String, Rule> rules = new LinkedHashMap<String, Rule>();
     private static final Set<String> leads = new HashSet<String>();
     private static boolean loaded;
-    private static final Map<View, Rule> tracked = new WeakHashMap<View, Rule>();
+    private static final Map<View, Rule> tracked = new ViewMap<>();
     private static volatile boolean editing;
 
     private static SharedPreferences prefs() {

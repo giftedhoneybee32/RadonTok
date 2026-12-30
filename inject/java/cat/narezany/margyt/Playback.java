@@ -23,61 +23,6 @@ public final class Playback {
         return AccountAppearance.prefs(Margy.context());
     }
 
-    static final float[] RATES={.5f,1f,1.5f,2f,3f};
-    static final String[] LABELS={"0.5×","1×","1.5×","2×","3×"};
-    static String label(float rate){
-        for(int i=0;i<RATES.length;i++)if(RATES[i]==rate)return LABELS[i];
-        return "1×";
-    }
-    static float hold(boolean left){
-        return prefs().getFloat(left?"rt_left":"rt_right",2f);
-    }
-    static void chooseHold(boolean left,int index){
-        prefs().edit().putFloat(left?"rt_left":"rt_right",RATES[index]).apply();
-    }
-    static boolean remember(){return prefs().getBoolean("rt_keep_speed",false);}
-    static void remember(boolean value){
-        prefs().edit().putBoolean("rt_keep_speed",value).apply();
-    }
-    static volatile float selected=1f;
-    static boolean applyRate(float rate){
-        try {
-            Object manager=Class.forName("X.04B5").getMethod("LJIIL").invoke(null);
-            NativeRead.floating(manager,"LIZ",rate);
-            return true;
-        }catch(Exception e){
-            try { NativeRead.floating(PlayerTools.manager(),"LIZ",rate);return true; }
-            catch(Exception ignored){return false;}
-        }
-    }
-    static void next(){
-        float rate=remember()?prefs().getFloat("rt_rate",1f):1f;
-        boolean reset=selected!=1f;
-        selected=rate;
-        if(reset||rate!=1f)applyRate(rate);
-    }
-    static boolean select(float rate){
-        if(!applyRate(rate))return false;
-        selected=rate;
-        prefs().edit().putFloat("rt_rate",rate).apply();
-        return true;
-    }
-    static int transparency(){return prefs().getInt("rt_opacity",0);}
-    private static final java.util.WeakHashMap<android.view.View,float[]> overlays=new java.util.WeakHashMap<>();
-    static void transparency(int value){
-        prefs().edit().putInt("rt_opacity",value).apply();
-        for(android.view.View v:new ArrayList<>(overlays.keySet()))overlay(v);
-    }
-    static void overlay(android.view.View v){
-        if(v==null)return;
-        float[] state=overlays.get(v);
-        if(state==null){state=new float[]{v.getAlpha(),v.getAlpha()};overlays.put(v,state);}
-        if(Dim.isEnabled())return;
-        if(v.getAlpha()!=state[1])state[0]=v.getAlpha();
-        state[1]=state[0]*(1f-transparency()/100f);
-        if(v.getAlpha()!=state[1])v.setAlpha(state[1]);
-    }
-
     static int quality() {
         int now = quality;
         if (now < 0) {

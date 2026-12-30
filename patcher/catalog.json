@@ -25,6 +25,36 @@
       },
       "releases": [
         {
+          "version": "3.1",
+          "beta": false,
+          "base": {
+            "name": "TikTok 47.9.3",
+            "sha256": "7321ae3537572004956e2308c7eb5b1d82e6eb536c2c2fac432f3d8a1801ff70",
+            "size": 483027063,
+            "sources": [
+              {
+                "name": "margy.narez.xyz",
+                "url": "https://margy.narez.xyz/original/tiktok-47-9-3.apk",
+                "direct": true
+              }
+            ]
+          },
+          "patch": {
+            "url": "https://git.narez.xyz/narezany/MargyT/releases/download/v3.1/margyt-3.1.mpatch",
+            "sha256": "3569d6fc6e880c7c7a2a7764b39dddbaae8adf428ca51c6d2e5386b928223196",
+            "size": 97728780
+          },
+          "result": {
+            "sha256": "95fc87149eb417c632abf31f55e5feadd55b28ad5d349faa21fe5a6c0121a2ab",
+            "size": 507329173
+          },
+          "notes": {
+            "ru": "Пузыри сообщений Margy: шесть видов прямо в выборе TikTok и запасной для тех, у кого нет MargyT. Новая камера: своя кнопка съёмки, запрос 1080p и ширик 0,6, где он есть. Свой лайк картинкой. Стиль «TikTok» с обычными формами, цвета остаются вашими. Новая анимация печати. Глифы зажигают настоящие огни на Nothing. Свои языки TikTok по ID. Меньше лагов: новые Android компилируют мод при установке, закрытые экраны не копятся в памяти. Исправлены вылет на Sony, двойная нижняя панель, кнопки без фона, спонсор-блок реже ошибается, и много мелочей.",
+            "uk": "Бульбашки повідомлень Margy: шість видів просто у виборі TikTok і запасна для тих, у кого немає MargyT. Нова камера: своя кнопка зйомки, запит 1080p і ширик 0,6, де він є. Свій лайк картинкою. Стиль «TikTok» зі звичайними формами, кольори лишаються вашими. Нова анімація друку. Гліфи запалюють справжні вогні на Nothing. Свої мови TikTok за ID. Менше лагів: нові Android компілюють мод під час встановлення, закриті екрани не накопичуються в пам’яті. Виправлено виліт на Sony, подвійну нижню панель, кнопки без фону, спонсор-блок рідше помиляється, і багато дрібниць.",
+            "en": "Margy chat bubbles: six of them right in TikTok's picker, with a spare one for people without MargyT. A new camera: our own shutter, 1080p asked of the phone, and the 0.6 ultra-wide where there is one. Your own picture for the like. A TikTok look with the usual shapes that keeps your colours. A new typing animation. Glyphs light the real ones on Nothing phones. Custom TikTok languages by ID. Less lag: recent Android compiles the mod while installing, and closed screens no longer pile up in memory. Fixed a crash on Sony phones, the doubled bottom bar, buttons without a background, a sponsor block that is wrong less often, and lots of small things."
+          }
+        },
+        {
           "version": "3.0",
           "beta": false,
           "base": {

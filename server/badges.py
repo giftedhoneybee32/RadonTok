@@ -255,6 +255,11 @@ def prepare():
             frame   TEXT NOT NULL DEFAULT '',
             changed INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS bubble (
+            uid     TEXT PRIMARY KEY,
+            bubble  TEXT NOT NULL DEFAULT '',
+            changed INTEGER NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS plugin (
             id      TEXT PRIMARY KEY,
             name    TEXT NOT NULL DEFAULT '',
@@ -519,6 +524,31 @@ def wear(body, ip):
     return 200, out
 
 
+BUBBLES = ("oil", "cat", "blot", "vice", "ink", "glass")
+
+
+def bubble_wear(body, ip):
+    db = connect()
+    try:
+        uid = vouched(db, body)
+        if not uid:
+            return 403, {"error": "prove"}
+        wait = too_soon(db, uid, ip)
+        if wait:
+            return 429, {"error": "too often", "wait": wait}
+        bubble = body.get("bubble") or ""
+        if bubble and bubble not in BUBBLES:
+            return 400, {"error": "that is not a bubble"}
+        db.execute("INSERT INTO bubble (uid, bubble, changed) VALUES (?,?,?)"
+                   " ON CONFLICT(uid) DO UPDATE SET bubble = excluded.bubble, changed = excluded.changed",
+                   (uid, bubble, int(time.time())))
+        wrote(db, uid, ip)
+        db.commit()
+        return 200, {"bubble": bubble}
+    finally:
+        db.close()
+
+
 _PUBLIC_LOCK = threading.Lock()
 _PUBLIC_CACHE = {}
 _WORN_LOCK = threading.Lock()
@@ -669,11 +699,12 @@ def public(include_gifts=True):
         if frame:
             worn[uid] = frame
     nick_fonts, fonts_worn = fonts.public(db, stamped)
+    bubbles = {uid: bubble for uid, bubble in db.execute("SELECT uid, bubble FROM bubble WHERE bubble != ''") if bubble in BUBBLES}
     db.close()
 
     out = [badges[key] for key in sorted(badges, key=lambda k: (1 if k.startswith("gift_") else 0, k))]
     return {"badges": out, "gradients": gradients, "verdicts": verdicts,
-            "frames": frames, "worn": worn, "order": order, "fonts": nick_fonts, "nick_fonts": fonts_worn,
+            "frames": frames, "worn": worn, "order": order, "fonts": nick_fonts, "nick_fonts": fonts_worn, "bubbles": bubbles,
             "free_until": FREE_UNTIL}
 
 
@@ -1085,6 +1116,17 @@ def present_act(body, act):
     finally:
         db.close()
     return code, out
+
+
+def language_act(body):
+    db = connect()
+    try:
+        uid = vouched(db, body)
+    finally:
+        db.close()
+    if not uid:
+        return 403, {"error": "prove"}
+    return margyid.lang(uid, body)
 
 
 def track_put(body):
@@ -2671,6 +2713,8 @@ class Handler(BaseHTTPRequestHandler):
             code, out = prove_check(body, ip)
         elif path == "/frame":
             code, out = wear(body, ip)
+        elif path == "/bubble":
+            code, out = bubble_wear(body, ip)
         elif path == "/font":
             code, out = font_wear(body, ip)
         elif path == "/profile":
@@ -2685,6 +2729,8 @@ class Handler(BaseHTTPRequestHandler):
             code, out = chat_badge(body, ip)
         elif path == "/margyid/status":
             code, out = present_act(body, margyid.status)
+        elif path == "/margyid/lang":
+            code, out = language_act(body)
         elif path == "/margyid/ticket":
             code, out = present_act(body, margyid.ticket)
         elif path == "/internal/margyid/grant":
@@ -2790,7 +2836,7 @@ class Handler(BaseHTTPRequestHandler):
             code, out = 404, {"error": "no such thing"}
         if code == 200 and path in (
                 "/profile", "/presents/buy", "/presents/wear", "/presents/give", "/presents/purchase",
-                "/presents/refund", "/presents/upgrade", "/gradient", "/frame", "/font",
+                "/presents/refund", "/presents/upgrade", "/gradient", "/frame", "/bubble", "/font",
                 "/verdict", "/gift", "/margychat", "/coins/buy", "/mod/admin",
                 "/internal/margyid/grant", "/internal/margyid/revoke", "/internal/margyid/transfer-badges"):
             invalidate_public_cache()

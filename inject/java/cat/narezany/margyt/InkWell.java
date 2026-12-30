@@ -62,7 +62,7 @@ final class InkWell extends FrameLayout implements InkWeather.Cloud {
         if (found.size() <= 2) for (TextView one : found) hang(one);
         addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         for (Hang one : hangs) addView(one.view, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        InkWeather.add(this);
+        InkWeather.add(this, this);
         if (perch) {
             android.graphics.Bitmap picture = null;
             try { picture = TilcayoRun.picture(context, "classic"); } catch (Throwable ignored) { }

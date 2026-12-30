@@ -28,7 +28,8 @@ final class Hear {
     /** How long one step of the prints is, in milliseconds. */
     static final float STEP_MS = HOP * 1000f / RATE;
     private static final int[] BANDS = {10, 20, 40, 80, 160, 300};
-    private static final int FAN = 3, REACH = 30;
+    private static final int FAN = 3, REACH = 30, SECOND = 21;
+    private static final float ENOUGH = .30f, WHOLE = .85f;
 
     // ------------------------------------------------------------ the sound of a file
 
@@ -230,10 +231,14 @@ final class Hear {
         final Map<Integer, long[]> byHash = new HashMap<Integer, long[]>();
         final Map<Long, Integer> sizes = new HashMap<Long, Integer>();
         final Map<Long, Long> lengths = new HashMap<Long, Long>();
+        final Map<Long, Integer> seconds = new HashMap<Long, Integer>();
 
         void add(long id, long length, int[] flat) {
             sizes.put(id, flat.length / 2);
             lengths.put(id, length);
+            java.util.BitSet covered = new java.util.BitSet();
+            for (int i = 1; i < flat.length; i += 2) covered.set((flat[i] & 0xFFFFF) / SECOND);
+            seconds.put(id, covered.cardinality());
             for (int i = 0; i + 1 < flat.length; i += 2) {
                 long entry = (id << 20) | (flat[i + 1] & 0xFFFFF);
                 long[] was = byHash.get(flat[i]);
@@ -260,6 +265,7 @@ final class Hear {
      */
     static List<long[]> find(int[] video, Index index) {
         Map<Long, Integer> votes = new HashMap<Long, Integer>();
+        Map<Long, java.util.BitSet> spread = new HashMap<Long, java.util.BitSet>();
         for (int i = 0; i + 1 < video.length; i += 2) {
             long[] hits = index.byHash.get(video[i]);
             if (hits == null) continue;
@@ -269,16 +275,30 @@ final class Hear {
                 long key = (id << 24) | ((offset + 0x800000) & 0xFFFFFF);
                 Integer was = votes.get(key);
                 votes.put(key, was == null ? 1 : was + 1);
+                java.util.BitSet covered = spread.get(key);
+                if (covered == null) spread.put(key, covered = new java.util.BitSet());
+                covered.set((int) (hit & 0xFFFFF) / SECOND);
             }
         }
         Map<Long, long[]> best = new HashMap<Long, long[]>();
         for (Map.Entry<Long, Integer> vote : votes.entrySet()) {
             long id = vote.getKey() >>> 24;
             int offset = (int) (vote.getKey() & 0xFFFFFF) - 0x800000;
-            int need = Math.max(12, Math.round(0.15f * index.sizes.get(id)));
-            if (vote.getValue() < need) continue;
+            int here = vote.getValue();
+            if (here < 8) continue;
+            int near = here;
+            java.util.BitSet covered = (java.util.BitSet) spread.get(vote.getKey()).clone();
+            for (int step = -1; step <= 1; step += 2) {
+                long beside = vote.getKey() + step;
+                Integer more = votes.get(beside);
+                if (more == null) continue;
+                near += more;
+                covered.or(spread.get(beside));
+            }
+            if (near < Math.max(20, Math.round(ENOUGH * index.sizes.get(id)))) continue;
+            if (covered.cardinality() < Math.ceil(WHOLE * index.seconds.get(id))) continue;
             long[] known = best.get(id);
-            if (known == null || vote.getValue() > known[1]) best.put(id, new long[] {offset, vote.getValue()});
+            if (known == null || here > known[1]) best.put(id, new long[] {offset, here});
         }
         List<long[]> out = new ArrayList<long[]>();
         for (Map.Entry<Long, long[]> one : best.entrySet()) {

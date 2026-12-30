@@ -78,8 +78,8 @@ final class MaterialSlop {
     }
 
     private static volatile int state = -1;
-    private static final WeakHashMap<View, Boolean> LIVE = new WeakHashMap<>();
-    private static final WeakHashMap<View, Squiggles> GROUPS = new WeakHashMap<>();
+    private static final java.util.Map<View, Boolean> LIVE = new ViewMap<>();
+    private static final java.util.Map<View, Squiggles> GROUPS = new ViewMap<>();
     private static final WeakHashMap<Activity, Watcher> WATCHERS = new WeakHashMap<>();
     private static boolean ticking;
     private static final Path MORPHED = new Path();
@@ -202,7 +202,7 @@ final class MaterialSlop {
         }
     }
 
-    private static final WeakHashMap<View, Drawable[]> CONTAINED = new WeakHashMap<>();
+    private static final java.util.Map<View, Drawable[]> CONTAINED = new ViewMap<>();
 
     private static boolean listy(ViewGroup g) {
         if (g.getChildCount() < 2 || SPARED.containsKey(g)) return false;

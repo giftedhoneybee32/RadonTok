@@ -27,8 +27,16 @@ final class ProfileJoined {
         }
     }
 
+    static boolean mine(View view) { return view instanceof TextView && view.getTag(TAG) != null; }
+
+    private static String brief(long ms) {
+        String said = words(ms);
+        int from = said.indexOf("TikTok ");
+        return from < 0 ? said : said.substring(from + 7);
+    }
+
     static String words(long ms) {
-        String language = Locale.getDefault().getLanguage();
+        String language = Text.language();
         String date = new SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(new Date(ms));
         if ("ru".equals(language) || "be".equals(language)) return "В TikTok с " + date;
         if ("uk".equals(language)) return "У TikTok з " + date;
@@ -43,8 +51,9 @@ final class ProfileJoined {
             if (had != null) block.removeView(had);
             return;
         }
-        String text = words(ms);
-        int colour = (ink & 0xFFFFFF) | 0x99000000;
+        boolean slab = InkSlab.live(block);
+        String text = slab ? brief(ms) : words(ms);
+        int colour = slab ? Ink.dim() : (ink & 0xFFFFFF) | 0x99000000;
         if (had instanceof TextView) {
             TextView line = (TextView) had;
             if (!text.contentEquals(line.getText())) line.setText(text);

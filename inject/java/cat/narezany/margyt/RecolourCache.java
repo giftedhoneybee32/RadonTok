@@ -136,31 +136,48 @@ final class RecolourCache {
         }
     }
 
-    /** Save an answer; null means "nothing to recolour". Written off the caller's thread. */
-    static void put(final String key, final byte[] data) {
-        if (clearing) return;
-        final long generation = epoch;
-        final byte[] copy = data == null ? null : data.clone();
-        try {
-            writer.execute(new Runnable() {
-                @Override public void run() { if (generation == epoch && !clearing) write(key, copy); }
-            });
-        } catch (Throwable ignored) { }
+    private static final java.util.concurrent.Semaphore pending = new java.util.concurrent.Semaphore(8 * 1024 * 1024);
+
+    private static int cost(int bytes) {
+        return Math.max(256 * 1024, bytes);
     }
 
-    /** The same with a picture, made into a file on the writer's thread: PNG takes milliseconds, and frames don't have them. */
-    static void putLater(final String key, final Bitmap picture) {
-        if (clearing) return;
+    static void put(final String key, final byte[] data) {
+        int bytes = cost(data == null ? 0 : data.length);
+        if (clearing || !pending.tryAcquire(bytes)) return;
         final long generation = epoch;
         try {
-            writer.execute(new Runnable() {
-                @Override public void run() {
+            byte[] copy = data == null ? null : data.clone();
+            writer.execute(() -> {
+                try {
+                    if (generation == epoch && !clearing) write(key, copy);
+                } finally {
+                    pending.release(bytes);
+                }
+            });
+        } catch (Throwable ignored) {
+            pending.release(bytes);
+        }
+    }
+
+    static void putLater(final String key, final Bitmap picture) {
+        if (clearing || picture == null || picture.isRecycled()) return;
+        int bytes = cost(picture.getAllocationByteCount());
+        if (!pending.tryAcquire(bytes)) return;
+        final long generation = epoch;
+        try {
+            writer.execute(() -> {
+                try {
                     if (generation != epoch || clearing || picture.isRecycled()) return;
                     byte[] encoded = png(picture);
                     if (encoded != null) write(key, encoded);
+                } finally {
+                    pending.release(bytes);
                 }
             });
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+            pending.release(bytes);
+        }
     }
 
     private static void write(String key, byte[] data) {

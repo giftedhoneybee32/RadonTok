@@ -35,60 +35,6 @@ final class TabBadges {
 
     private TabBadges() {}
 
-    static boolean counter(View v) {
-        String type = v.getClass().getName();
-        return "X.0AtB".equals(type) || "X.0AnF".equals(type) || "X.0gxQ".equals(type);
-    }
-
-    private static final int HEADER = 0x7e0c0578;
-
-    // 47.9.3 uses both Tux badge views and text counters. Only pair direct
-    // siblings in the top Friends tab, never an inbox row or the bottom bar.
-    static void title(TextView label, CharSequence text) {
-        if (text == null || text.length() < 5 || text.length() > 8 || !"friends".equals(named(text))) return;
-        label.post(() -> {
-            if (!(label.getParent() instanceof ViewGroup) || !"friends".equals(named(label.getText()))) return;
-            ViewGroup group = (ViewGroup) label.getParent();
-            if (group.getChildCount() > 8 || group.getTag(HEADER) != null) return;
-            int[] pos = new int[2];
-            label.getLocationInWindow(pos);
-            float d = label.getResources().getDisplayMetrics().density;
-            if (pos[1] > 135*d || group.getWidth() > 180*d) return;
-            Header header=new Header(label);
-            for(int i=0;i<group.getChildCount();i++){
-                View b=group.getChildAt(i);
-                if(b==label)continue;
-                String id="";
-                if(b.getId()>0)try{id=b.getResources().getResourceEntryName(b.getId());}catch(Exception ignored){}
-                if(counter(b)||"q2y".equals(id)||"yqo".equals(id))header.badges.add(b);
-            }
-            if(header.badges.isEmpty())return;
-            group.setTag(HEADER,header);
-            group.addOnAttachStateChangeListener(header);
-            if(group.isAttachedToWindow())header.onViewAttachedToWindow(group);
-        });
-    }
-
-    private static final class Header implements ViewTreeObserver.OnGlobalLayoutListener,View.OnAttachStateChangeListener {
-        final TextView label;
-        final java.util.List<View> badges=new java.util.ArrayList<>();
-        Header(TextView label){this.label=label;}
-        public void onViewAttachedToWindow(View v){
-            v.getViewTreeObserver().addOnGlobalLayoutListener(this);
-            onGlobalLayout();
-        }
-        public void onViewDetachedFromWindow(View v){
-            ViewTreeObserver tree=v.getViewTreeObserver();
-            if(tree.isAlive())tree.removeOnGlobalLayoutListener(this);
-        }
-        public void onGlobalLayout(){
-            if(!"friends".equals(named(label.getText())))return;
-            for(View badge:badges)
-                if(badge.getParent()==label.getParent()&&badge.getVisibility()!=View.GONE)
-                    badge.setVisibility(View.GONE);
-        }
-    }
-
     private static final String[] INBOX = {"входящие", "inbox", "вхідні"};
     private static final String[] FRIENDS = {"друзья", "friends", "друзі"};
     /** The number that was dismissed, for each tab. */
@@ -114,7 +60,7 @@ final class TabBadges {
         }
     }
 
-    private static final WeakHashMap<View, Tab> TABS = new WeakHashMap<View, Tab>();
+    private static final java.util.Map<View, Tab> TABS = new ViewMap<>();
     private static WeakReference<ViewTreeObserver> watched = new WeakReference<ViewTreeObserver>(null);
     private static final ViewTreeObserver.OnPreDrawListener EVERY_FRAME = () -> {
         try {

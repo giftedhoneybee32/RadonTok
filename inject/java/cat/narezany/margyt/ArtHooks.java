@@ -1,7 +1,6 @@
 package cat.narezany.margyt;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.TextView;
 
@@ -35,10 +34,20 @@ final class ArtHooks {
         return INSIDE.get();
     }
 
-    private static volatile boolean waiting;
+    private static volatile boolean waiting, tried;
 
     static void install(Context context) {
         if (installed) return;
+        if (!tried) {
+            if (!ArtTrial.allowed(context)) {
+                installed = true;
+                state = "off: the last start fell";
+                Diary.note("art hooks " + state);
+                return;
+            }
+            tried = true;
+            ArtTrial.begin(context);
+        }
         int started = Lsp.init();
         if (Lsp.later(started)) {
             state = "waiting: " + started;
@@ -57,9 +66,8 @@ final class ArtHooks {
             Diary.note("art hooks failed: " + started);
             return;
         }
+        Births.arm();
         hookText(done);
-        route(done, "setTextColor", method(TextView.class, "setTextColor", int.class),
-                (self, args) -> Accent.setTextColor((TextView) self, (Integer) args[0]));
         route(done, "setBackgroundColor", method(View.class, "setBackgroundColor", int.class),
                 (self, args) -> Accent.setBackgroundColor((View) self, (Integer) args[0]));
         route(done, "setTextColorRes", method(named("com.bytedance.tux.input.TuxTextView"), "setTextColorRes", int.class),
@@ -70,8 +78,6 @@ final class ArtHooks {
                 (self, args) -> Accent.setTintColorRes((TuxIconView) self, (Integer) args[0]));
         route(done, "setBackgroundResource", method(View.class, "setBackgroundResource", int.class),
                 (self, args) -> Accent.setBackgroundResource((View) self, (Integer) args[0]));
-        route(done, "GradientDrawable.setColor", method(GradientDrawable.class, "setColor", int.class),
-                (self, args) -> Accent.setColor((GradientDrawable) self, (Integer) args[0]));
         answer(done, "getDrawable", method(Context.class, "getDrawable", int.class),
                 (self, args) -> Accent.getDrawable((Context) self, (Integer) args[0]));
         state = "on: " + done;

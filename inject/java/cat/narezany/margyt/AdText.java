@@ -116,11 +116,11 @@ final class AdText {
      * runs from the start of its first line to the end of its last, with a fraction of a second either side for
      * the subtitles being a little early or late -- not more, so the video around it is left alone.
      */
-    static long[] stretches(String vtt, String[] strong, String[] weak) {
+    static long[] stretches(String vtt, String[] own, String[] brands, boolean builtIn) {
         List<long[]> times = new ArrayList<>();
         List<String> texts = new ArrayList<>();
         cues(vtt, times, texts);
-        return stretches(times, texts, strong, weak);
+        return stretches(times, texts, own, brands, builtIn);
     }
 
     /** The lines of WebVTT: {start, end} in milliseconds and the words, markup taken out. */
@@ -139,54 +139,93 @@ final class AdText {
         }
     }
 
-    /**
-     * What one line of subtitles says: how many strong words, and which weak ones. Weak words are kept by which
-     * they are, so the same word said twice ("кейс ... кейс") is still one -- two different ones make an ad, one
-     * repeated never does. Names are also found misspelt, as speech recognition writes a voice sped up, slowed down
-     * or pitched (see {@link #near}).
-     */
+    static final String[] SAID = {"рекламная пауза", "рекламная интеграция", "на правах рекламы", "рекламодател", "erid",
+            "спонсор этого видео", "спонсор этого выпуска", "спонсор этого ролика", "спонсор выпуска", "спонсор ролика", "спонсор видео",
+            "партнер этого видео", "партнер этого выпуска", "партнер выпуска", "реклама в этом видео", "sponsored by", "video is sponsored",
+            "today's sponsor", "today s sponsor", "thanks to our sponsor", "sponsor of this video", "brought to you by", "paid partnership"};
+    static final String[] CODE = {"промокод", "промо код", "promo code", "promocode", "use code", "use my code", "discount code", "with code", "with my code"};
+    static final String[] CALL = {"ссылка в профиле", "ссылка в шапке", "ссылка в описании", "ссылка в закреп", "ссылка внизу", "ссылка под видео",
+            "ссылку в профиле", "ссылку в шапке", "ссылку в описании", "ссылку оставл", "ссылку прикреп", "ссылочка в", "по моей ссылке",
+            "по ссылке", "по реферальн", "регистрируйся", "регистрируйтесь", "зарегистрируйся", "зарегистрируйтесь", "скачивай по", "скачивайте по",
+            "link in bio", "link in my bio", "link below", "link in the description", "link in description", "my link", "sign up", "referral"};
+    static final String[] TOPIC = {"казино", "игровые автоматы", "игровых автомат", "фриспин", "бездеп", "вейджер", "отыгрыш", "первый депозит",
+            "первого депозита", "первый деп", "букмекер", "ставки на спорт", "ставках на спорт", "открытие кейсов", "открываю кейсы", "открывай кейсы",
+            "дропшиппинг", "депозит", "бонус", "ставк", "слоты", "слотах", "джекпот", "авиатор", "кейс", "скины", "голда", "вывод денег", "вывод средств",
+            "пассивный доход", "арбитраж", "кэшбэк", "кешбэк", "скидк", "заработ", "розыгрыш",
+            "casino", "slot machine", "free spins", "no deposit", "first deposit", "wager", "sportsbook", "sports betting", "gambling site", "case opening",
+            "dropshipping", "deposit", "bonus", "jackpot", "slots", "aviator", "betting", "withdraw", "cashback", "skins", "cases", "giveaway", "discount"};
+
     static final class Hit {
-        int strong;
-        final java.util.BitSet weak = new java.util.BitSet();
-        boolean any() { return strong > 0 || !weak.isEmpty(); }
+        int said, own, brand, misheard;
+        final java.util.BitSet code = new java.util.BitSet(), call = new java.util.BitSet(), topic = new java.util.BitSet();
+
+        boolean any() { return said + own + brand + misheard > 0 || !code.isEmpty() || !call.isEmpty() || !topic.isEmpty(); }
+
+        boolean hard() { return said + own + brand > 0 || !code.isEmpty() || !call.isEmpty(); }
+
+        void add(Hit one) {
+            said += one.said;
+            own += one.own;
+            brand += one.brand;
+            misheard += one.misheard;
+            code.or(one.code);
+            call.or(one.call);
+            topic.or(one.topic);
+        }
+
+        boolean advert() {
+            if (said > 0 || own > 0) return true;
+            boolean asks = !code.isEmpty() || !call.isEmpty();
+            if (brand > 0) return asks || brand > 1 || !topic.isEmpty();
+            if (misheard > 0) return asks && (!topic.isEmpty() || !code.isEmpty());
+            if (!code.isEmpty()) return !call.isEmpty() || !topic.isEmpty();
+            return !call.isEmpty() && topic.cardinality() > 0;
+        }
     }
 
-    static Hit scan(String text, String[] strong, String[] weak) {
+    private static void mark(java.util.BitSet into, String t, String glued, String[] words) {
+        Word[] known = prepared(words);
+        for (int i = 0; i < known.length; i++) if (has(t, glued, known[i], false)) into.set(i);
+    }
+
+    private static int count(String t, String glued, String[] words, boolean brand) {
+        int found = 0;
+        for (Word word : prepared(words)) if (has(t, glued, word, brand)) found++;
+        return found;
+    }
+
+    static Hit scan(String text, String[] own, String[] brands, boolean builtIn) {
         Hit h = new Hit();
         String t = " " + normal(text) + " ", glued = t.replace(" ", "");
-        Word[] words = prepared(strong);
-        for (Word word : words) if (has(t, glued, word, true)) h.strong++;
-        if (h.strong == 0 && near(t, strong)) h.strong = 1;
-        Word[] soft = prepared(weak);
-        for (int i = 0; i < soft.length; i++) if (has(t, glued, soft[i], false)) h.weak.set(i);
+        h.own = count(t, glued, own, true);
+        if (!builtIn) return h;
+        h.said = count(t, glued, SAID, false);
+        h.brand = count(t, glued, brands, true) > 0 ? 1 : 0;
+        if (h.brand == 0 && near(t, brands)) h.misheard = 1;
+        mark(h.code, t, glued, CODE);
+        mark(h.call, t, glued, CALL);
+        mark(h.topic, t, glued, TOPIC);
         return h;
     }
 
     // ------------------------------------------------------------------ names misheard
 
-    /**
-     * A strong name said in a changed voice. Speech recognition hears a voice sped up, slowed down or pitched as
-     * other letters: "казино" comes out "казина", "мостбет" "моздбет", "1win" "ван вин". Each name and each run of one
-     * to three words of the line are folded the same way -- Cyrillic and Latin letters that sound alike made one,
-     * doubled letters made one, spaces taken out -- and a run within one change of a name of six to eight letters,
-     * or two of a longer one, counts as that name. Shorter names only ever match exactly: too many words lie one
-     * letter away from them. Subtitles only; the feed's descriptions are matched exactly.
-     */
-    static boolean near(String line, String[] strong) {
+    static boolean near(String line, String[] brands) {
         String[] tokens = line.trim().split(" ");
         if (tokens.length == 0 || tokens[0].isEmpty()) return false;
-        String[] keys = folded(strong);
-        String[] runs = new String[tokens.length * 3];
+        String[] keys = folded(brands);
         for (int i = 0; i < tokens.length; i++) {
             StringBuilder run = new StringBuilder();
-            for (int j = 0; j < 3 && i + j < tokens.length; j++) { run.append(tokens[i + j]); runs[i * 3 + j] = fold(run.toString()); }
-        }
-        for (String key : keys) {
-            if (key == null) continue;
-            int limit = key.length() >= 9 ? 2 : 1;
-            for (String run : runs) {
-                if (run == null || Math.abs(run.length() - key.length()) > limit || run.charAt(0) != key.charAt(0) && limit == 1) continue;
-                if (distance(run, key, limit) <= limit) return true;
+            for (int j = 0; j < 2 && i + j < tokens.length; j++) {
+                run.append(tokens[i + j]);
+                String said = fold(run.toString());
+                for (int k = 0; k < keys.length; k++) {
+                    String key = keys[k];
+                    if (key == null || j == 1 && brands[k].indexOf(' ') < 0) continue;
+                    int limit = key.length() >= 10 ? 2 : 1;
+                    if (Math.abs(said.length() - key.length()) > limit || said.length() < 2 || !key.startsWith(said.substring(0, 2))) continue;
+                    if (distance(said, key, limit) <= limit) return true;
+                }
             }
         }
         return false;
@@ -197,7 +236,7 @@ final class AdText {
         String[] known = folds.get(words);
         if (known != null) return known;
         known = new String[words.length];
-        for (int i = 0; i < words.length; i++) { String f = fold(normal(words[i])); known[i] = f.length() >= 6 ? f : null; }
+        for (int i = 0; i < words.length; i++) { String f = fold(normal(words[i])); known[i] = f.length() >= 7 ? f : null; }
         folds.put(words, known);
         return known;
     }
@@ -251,43 +290,48 @@ final class AdText {
         return one[m];
     }
 
-    /**
-     * Timed lines → advertising stretches. Each line is read together with the one after it: speech recognition
-     * splits a name across lines ("один" | "вин", "pin" | "up"), so a word cut in two is still found. A hit in the
-     * pair is put on the line itself only when the line has some of it -- a neighbour's word never marks an
-     * ordinary line.
-     */
-    static long[] stretches(List<long[]> times, List<String> texts, String[] strong, String[] weak) {
-        List<long[]> cues = new ArrayList<>(); // start, end, strong
-        List<java.util.BitSet> cueWeak = new ArrayList<>();
+    private static final long LOOSE = 5000L;
+
+    private static long[] span(List<long[]> cues) {
+        int first = 0, last = cues.size() - 1;
+        while (first < last && cues.get(first)[2] == 0) first++;
+        while (last > first && cues.get(last)[2] == 0) last--;
+        while (first > 0 && cues.get(first)[0] - cues.get(first - 1)[1] <= LOOSE) first--;
+        while (last < cues.size() - 1 && cues.get(last + 1)[0] - cues.get(last)[1] <= LOOSE) last++;
+        long end = 0;
+        for (int i = first; i <= last; i++) end = Math.max(end, cues.get(i)[1]);
+        return new long[]{Math.max(0, cues.get(first)[0] - 300), end + 1500};
+    }
+
+    static long[] stretches(List<long[]> times, List<String> texts, String[] own, String[] brands, boolean builtIn) {
+        List<List<long[]>> groups = new ArrayList<>();
+        List<Hit> hits = new ArrayList<>();
+        long reached = 0;
         for (int i = 0; i < times.size(); i++) {
             String self = texts.get(i);
-            Hit h = scan(self, strong, weak);
-            long end = times.get(i)[1];
-            if (h.strong == 0 && i + 1 < times.size() && times.get(i + 1)[0] - end < 1500) {
-                // a name cut between this line and the next: the stretch takes both lines
-                Hit pair = scan(lastWords(self) + " " + firstWords(texts.get(i + 1)), strong, weak);
-                Hit next = scan(texts.get(i + 1), strong, weak);
-                if (pair.strong > next.strong) { h.strong += pair.strong - next.strong; end = Math.max(end, times.get(i + 1)[1]); }
+            Hit h = scan(self, own, brands, builtIn);
+            long start = times.get(i)[0], end = times.get(i)[1];
+            if (i + 1 < times.size() && times.get(i + 1)[0] - end < 1500) {
+                Hit next = scan(texts.get(i + 1), own, brands, builtIn), across = scan(lastWords(self) + " " + firstWords(texts.get(i + 1)), own, brands, builtIn);
+                if (h.said + next.said == 0 && across.said > 0) { h.said = 1; end = times.get(i + 1)[1]; }
+                if (h.own + next.own == 0 && across.own > 0) { h.own = 1; end = times.get(i + 1)[1]; }
+                if (h.brand + next.brand == 0 && across.brand > 0) { h.brand = 1; end = times.get(i + 1)[1]; }
+                across.code.andNot(next.code);
+                across.call.andNot(next.call);
+                h.code.or(across.code);
+                h.call.or(across.call);
             }
-            if (h.any()) { cues.add(new long[]{times.get(i)[0], end, h.strong}); cueWeak.add(h.weak); }
-        }
-        List<long[]> groups = new ArrayList<>(); // start, end, strong
-        List<java.util.BitSet> groupWeak = new ArrayList<>();
-        for (int i = 0; i < cues.size(); i++) {
-            long[] c = cues.get(i);
-            long[] last = groups.isEmpty() ? null : groups.get(groups.size() - 1);
-            if (last != null && c[0] - last[1] <= 12000) { last[1] = Math.max(last[1], c[1]); last[2] += c[2]; groupWeak.get(groupWeak.size() - 1).or(cueWeak.get(i)); }
-            else { groups.add(c.clone()); groupWeak.add((java.util.BitSet) cueWeak.get(i).clone()); }
+            if (!h.any()) continue;
+            if (groups.isEmpty() || start - reached > 12000) {
+                groups.add(new ArrayList<>());
+                hits.add(new Hit());
+            }
+            groups.get(groups.size() - 1).add(new long[]{start, end, h.hard() ? 1 : 0});
+            hits.get(hits.size() - 1).add(h);
+            reached = Math.max(reached, end);
         }
         List<long[]> kept = new ArrayList<>();
-        for (int i = 0; i < groups.size(); i++) {
-            long[] g = groups.get(i);
-            // a strong word, or two different weak ones
-            // an integration goes on a little after its last mention (the closing line, the link): 1.5 s more
-            if (g[2] > 0 || groupWeak.get(i).cardinality() >= 2) kept.add(new long[]{Math.max(0, g[0] - 300), g[1] + 1500});
-        }
-        // stretches that touch become one
+        for (int i = 0; i < groups.size(); i++) if (hits.get(i).advert()) kept.add(span(groups.get(i)));
         List<long[]> merged = new ArrayList<>();
         for (long[] k : kept) {
             long[] last = merged.isEmpty() ? null : merged.get(merged.size() - 1);

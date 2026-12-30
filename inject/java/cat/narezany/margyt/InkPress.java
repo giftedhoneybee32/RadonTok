@@ -55,7 +55,18 @@ final class InkPress extends Drawable {
         return one.both != null && now == one.both ? one.own : now;
     }
 
+    private static boolean blank(View view) {
+        View up = view;
+        for (int i = 0; i < 4 && up != null; i++) {
+            android.graphics.Rect seen = up.getClipBounds();
+            if (seen != null && (seen.right <= Math.max(0, seen.left) || seen.bottom <= Math.max(0, seen.top) || seen.left >= up.getWidth() || seen.top >= up.getHeight())) return true;
+            up = up.getParent() instanceof View ? (View) up.getParent() : null;
+        }
+        return false;
+    }
+
     static void down(View view, float rawX, float rawY) {
+        if (blank(view)) { now = new WeakReference<>(null); return; }
         Object held = view.getTag(WET);
         InkPress one = held instanceof InkPress ? (InkPress) held : new InkPress(view);
         view.setTag(WET, one);

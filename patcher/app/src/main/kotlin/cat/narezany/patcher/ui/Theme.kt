@@ -16,28 +16,28 @@ import cat.narezany.patcher.data.Prefs
 
 val LocalWords = staticCompositionLocalOf { Strings.of("en") }
 
-// RadonTok blue, for phones with no palette of their own to offer.
+// The project's mint, for phones with no palette of their own to offer.
 private val Light = lightColorScheme(
-    primary = Color(0xFF00668C), onPrimary = Color.White,
-    primaryContainer = Color(0xFFBDEAFF), onPrimaryContainer = Color(0xFF001F2D),
-    secondary = Color(0xFF4D616D), secondaryContainer = Color(0xFFCFE6F5), onSecondaryContainer = Color(0xFF091E2A),
+    primary = Color(0xFF1F6B4F), onPrimary = Color.White,
+    primaryContainer = Color(0xFFA8F2D0), onPrimaryContainer = Color(0xFF002116),
+    secondary = Color(0xFF4C6358), secondaryContainer = Color(0xFFCFE9DA), onSecondaryContainer = Color(0xFF092017),
     tertiary = Color(0xFF3E6374), tertiaryContainer = Color(0xFFC2E8FC),
-    background = Color(0xFFF5FAFF), surface = Color(0xFFF5FAFF),
-    surfaceVariant = Color(0xFFDBE5ED), onSurfaceVariant = Color(0xFF404950),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEFF5FA),
-    surfaceContainer = Color(0xFFE9EFF5), surfaceContainerHigh = Color(0xFFE4EAF0),
-    surfaceContainerHighest = Color(0xFFDEE4EB),
+    background = Color(0xFFF5FBF5), surface = Color(0xFFF5FBF5),
+    surfaceVariant = Color(0xFFDBE5DD), onSurfaceVariant = Color(0xFF404943),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEFF5EF),
+    surfaceContainer = Color(0xFFE9EFE9), surfaceContainerHigh = Color(0xFFE4EAE4),
+    surfaceContainerHighest = Color(0xFFDEE4DE),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF38BFF8), onPrimary = Color(0xFF002F44),
-    primaryContainer = Color(0xFF004D6B), onPrimaryContainer = Color(0xFFBDEAFF),
-    secondary = Color(0xFFB3CBDD), secondaryContainer = Color(0xFF354B59), onSecondaryContainer = Color(0xFFCFE6F5),
+    primary = Color(0xFF8DD5B4), onPrimary = Color(0xFF003827),
+    primaryContainer = Color(0xFF00513A), onPrimaryContainer = Color(0xFFA8F2D0),
+    secondary = Color(0xFFB3CCBE), secondaryContainer = Color(0xFF354B41), onSecondaryContainer = Color(0xFFCFE9DA),
     tertiary = Color(0xFFA6CCE0), tertiaryContainer = Color(0xFF254B5B),
-    background = Color(0xFF0F172A), surface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFF404950), onSurfaceVariant = Color(0xFFBFC9D1),
-    surfaceContainerLowest = Color(0xFF090F1D), surfaceContainerLow = Color(0xFF172033),
-    surfaceContainer = Color(0xFF1E293B), surfaceContainerHigh = Color(0xFF253249),
-    surfaceContainerHighest = Color(0xFF303E55),
+    background = Color(0xFF0F1512), surface = Color(0xFF0F1512),
+    surfaceVariant = Color(0xFF404943), onSurfaceVariant = Color(0xFFBFC9C1),
+    surfaceContainerLowest = Color(0xFF0A0F0C), surfaceContainerLow = Color(0xFF171D1A),
+    surfaceContainer = Color(0xFF1B211E), surfaceContainerHigh = Color(0xFF252B28),
+    surfaceContainerHighest = Color(0xFF303633),
 )
 
 @Composable

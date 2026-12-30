@@ -424,11 +424,13 @@ final class TuneScreen extends Dialog {
     }
 
     private void buildInfo(Context context) {
+        final boolean ink = Design.margy();
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout texts = new LinearLayout(context);
         texts.setOrientation(LinearLayout.VERTICAL);
         titleView = TuneViews.text(context, "", scheme.text, 24, true);
+        if (ink) Ink.head(titleView, 34);
         titleView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
         titleView.setMarqueeRepeatLimit(-1);
         titleView.setHorizontalFadingEdgeEnabled(true);
@@ -445,8 +447,9 @@ final class TuneScreen extends Dialog {
             updateLike(true);
         });
         row.addView(likeButton, linear(48, 48, 0, 8, 0, -12, 0));
-        content.addView(row, new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (!ink) content.addView(row, new LinearLayout.LayoutParams(MATCH, WRAP));
         seek = new TuneParts.Wave(context);
+        if (ink) seek.edge();
         seek.listener(new TuneParts.Wave.Listener() {
             @Override
             public void moved(float progress) {
@@ -459,7 +462,8 @@ final class TuneScreen extends Dialog {
                 lastLyricsTouch = 0;
             }
         });
-        content.addView(seek, linear(MATCH, WRAP, 0, -6, 10, -6, 0));
+        content.addView(seek, ink ? linear(MATCH, WRAP, 0, -24, 14, -24, 0) : linear(MATCH, WRAP, 0, -6, 10, -6, 0));
+        if (ink) content.addView(row, linear(MATCH, WRAP, 0, 4, 4, 4, 0));
     }
 
     private void buildControls(Context context) {
@@ -545,6 +549,14 @@ final class TuneScreen extends Dialog {
     }
 
     private void paintSegment(TextView view, boolean selected, boolean first) {
+        if (Design.margy()) {
+            int tone = selected ? scheme.primary : scheme.gray;
+            view.setBackground(null);
+            view.setTextColor(tone);
+            android.graphics.drawable.Drawable mark = Ink.glyph(getContext(), (String) view.getTag(), tone);
+            if (mark != null) { mark.setBounds(0, 0, dp(20), dp(20)); view.setCompoundDrawables(mark, null, null, null); }
+            return;
+        }
         float full = dp(20), inner = dp(6);
         GradientDrawable shape = new GradientDrawable();
         if (selected || (view == queueSegment && lyricsSegment.getVisibility() != View.VISIBLE)) shape.setCornerRadius(full);
@@ -864,7 +876,7 @@ final class TuneScreen extends Dialog {
     }
 
     private static String appLanguage() {
-        return TuneLyrics.baseLanguage(java.util.Locale.getDefault().getLanguage());
+        return TuneLyrics.baseLanguage(Text.language());
     }
 
     private void startTranslation() {
@@ -1028,6 +1040,12 @@ final class TuneScreen extends Dialog {
             rect.set(0, 0, getWidth(), h + dp(32));
             float radius = getTranslationY() > 0 ? dp(28) : 0;
             canvas.drawRoundRect(rect, radius, radius, paint);
+            if (!Design.margy() || seek == null || content == null) return;
+            paint.setShader(null);
+            paint.setColor(Ink.light() ? Ink.body() : Ink.BLACK);
+            rect.set(0, content.getTop() + seek.getTop(), getWidth(), h + dp(80));
+            canvas.drawRoundRect(rect, dp(44), dp(44), paint);
+            shaderTint = 0;
         }
 
         private boolean scrollable(float x, float y) {

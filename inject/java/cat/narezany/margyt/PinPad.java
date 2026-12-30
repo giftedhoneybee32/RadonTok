@@ -45,7 +45,7 @@ final class PinPad extends LinearLayout {
         this.listener = listener;
         density = context.getResources().getDisplayMetrics().density;
         ink = skin.text;
-        accent = Accent.colour();
+        accent = Design.margy() ? Ink.rim() : Accent.colour();
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
 
@@ -55,10 +55,11 @@ final class PinPad extends LinearLayout {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setGravity(Gravity.CENTER);
+        if (Design.margy()) Ink.head(title, 38);
         addView(title, new LayoutParams(-2, -2));
 
         dots = new Dots(context);
-        LayoutParams dotsAt = new LayoutParams(dp(LENGTH * 28), dp(28));
+        LayoutParams dotsAt = new LayoutParams(dp(LENGTH * (Design.margy() ? 46 : 28)), dp(Design.margy() ? 48 : 28));
         dotsAt.topMargin = dp(22);
         addView(dots, dotsAt);
 
@@ -94,6 +95,13 @@ final class PinPad extends LinearLayout {
         return at;
     }
 
+    private static GradientDrawable disc() {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(0xFFFFFFFF);
+        return mask;
+    }
+
     /** One round key; empty is a spacer, "<" erases. They pop in one after another. */
     private View key(Context context, final String label, int index) {
         View key;
@@ -108,12 +116,13 @@ final class PinPad extends LinearLayout {
             digit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
             digit.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
             digit.setGravity(Gravity.CENTER);
+            if (Design.margy()) Ink.head(digit, 40);
             key = digit;
             if (!label.isEmpty()) {
                 GradientDrawable round = new GradientDrawable();
                 round.setShape(GradientDrawable.OVAL);
-                round.setColor((ink & 0xFFFFFF) | 0x14000000);
-                key.setBackground(new RippleDrawable(ColorStateList.valueOf((accent & 0xFFFFFF) | 0x40000000), round, null));
+                round.setColor(Design.margy() ? 0 : (ink & 0xFFFFFF) | 0x14000000);
+                key.setBackground(new RippleDrawable(ColorStateList.valueOf((accent & 0xFFFFFF) | 0x40000000), round, Design.margy() ? disc() : null));
                 key.setOnClickListener(v -> type(label));
             }
         }
@@ -209,11 +218,27 @@ final class PinPad extends LinearLayout {
             invalidate();
         }
 
+        private void drops(Canvas canvas) {
+            float step = getWidth() / (float) LENGTH, cy = getHeight() / 2f - 4f * density;
+            int full = colour == ink ? accent : colour == accent ? accent : Ink.HOT;
+            for (int i = 0; i < LENGTH; i++) {
+                float cx = step * (i + .5f), f = Math.max(0f, fill[i]), heavy = i == shown - 1 ? 1f : 0f;
+                float r = Ink.mix(8f, 11.5f + 2f * heavy, Math.min(1.2f, f)) * density, y = cy + Ink.mix(0f, 5f * heavy, f) * density;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(NavBar.mix(Ink.nightRing(), full, Math.min(1f, f)));
+                canvas.drawCircle(cx, y, r, paint);
+                if (f >= 1f) continue;
+                paint.setColor(Ink.BLACK);
+                canvas.drawCircle(cx, y, 4.5f * density * (1f - f), paint);
+            }
+        }
+
         void error() { colour = 0xFFE5484D; invalidate(); }
 
         void success() { colour = accent; invalidate(); }
 
         @Override protected void onDraw(Canvas canvas) {
+            if (Design.margy()) { drops(canvas); return; }
             float step = getWidth() / (float) LENGTH, cy = getHeight() / 2f, r = 6.5f * density;
             for (int i = 0; i < LENGTH; i++) {
                 float cx = step * (i + .5f);

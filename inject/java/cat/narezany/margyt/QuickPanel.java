@@ -41,6 +41,7 @@ final class QuickPanel {
 
     static void show(final Activity activity) {
         if (activity == null || activity.isFinishing()) return;
+        if (Design.margy()) { InkQuick.show(activity); return; }
         Intent intent = new Intent(activity, SettingsActivity.class);
         intent.putExtra("margyt_quick", true);
         activity.startActivity(intent);

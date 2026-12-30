@@ -11,13 +11,39 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
-/** Roles come only from the APK. The old service still supplies frames, fonts and verdicts. */
+/**
+ * The badges, and where they come from.
+ *
+ * They used to be one account and one picture, written into the code, which
+ * meant a new badge was a new build of the mod for everybody. Now they are a
+ * file in the repository -- `badges.json` -- read when the app starts and
+ * again every five minutes. Adding a badge is editing that file.
+ *
+ * What arrives is kept on disk as well, so the badge is there on the next
+ * start before the network has answered, and stays there if the server is not
+ * reachable at all. Nothing waits on the network: the first draw uses whatever
+ * is already known, and a refresh that finds something new simply applies from
+ * then on.
+ *
+ * Pictures named by a badge are fetched the same way and cached beside the
+ * file, by a name made from the path, so the same picture is never fetched
+ * twice.
+ */
 public final class Badges {
 
     private Badges() {}
 
+    /**
+     * Where the badges live now.
+     *
+     * They used to be a file in the repository, which worked and cost nothing
+     * and had two limits worth leaving it for: granting one meant a commit,
+     * and nobody could decide anything about their own. So there is a small
+     * service instead, and it answers with the same shape the file had.
+     */
     public static final String SERVER = "https://margy.narez.xyz/api";
 
     private static final String SOURCE = SERVER + "/badges";
@@ -76,39 +102,11 @@ public static final String KEY = "badges_on";
         }
     }
 
-    private static final Map<String, Long> handles = new HashMap<>();
-    private static final Map<String, Long> ids = new HashMap<>();
-    private static final Map<String, String> observed = new HashMap<>();
-    private static final Map<String, String> owners = new HashMap<>();
-    private static final Map<Long, Roles> combinations = new HashMap<>();
-    private static long beta, hunters, contributors;
-
-    private static final class Roles {
-        final Badge[] badges;
-        final String marks;
-
-        Roles(long bits) {
-            badges = new Badge[Long.bitCount(bits)];
-            StringBuilder result = new StringBuilder(badges.length);
-            for (int i = 0; bits != 0; i++, bits &= bits - 1) {
-                int index = Long.numberOfTrailingZeros(bits);
-                badges[i] = numbered[index];
-                result.append((char) (FIRST + index));
-            }
-            marks = result.toString();
-        }
-    }
-
-    private static String normalize(String handle) {
-        String name = handle.trim().toLowerCase(java.util.Locale.ROOT);
-        return name.startsWith("@") ? name.substring(1) : name;
-    }
-
-    private static void assign(Map<String, Long> table, String key, long bit) {
-        if (key.isEmpty()) return;
-        Long prior = table.get(key);
-        table.put(key, prior == null ? bit : prior | bit);
-    }
+    /**
+     * uid -> every badge that account has, in the order the file lists them.
+     * Replaced wholesale on a refresh, never edited in place.
+     */
+    private static volatile Map<String, Badge[]> known = new HashMap<String, Badge[]>();
 
     /**
      * The same badges by number, because a name has to carry which one it has.
@@ -121,6 +119,7 @@ public static final String KEY = "badges_on";
      * the numbering only has to hold for as long as the app is running.
      */
     private static volatile Badge[] numbered = new Badge[0];
+    private static volatile java.util.Map<Badge, Integer> places = new java.util.IdentityHashMap<Badge, Integer>();
 
     /** What the administration says about an account: good or not, and why. */
     static final class Verdict {
@@ -154,7 +153,7 @@ public static final String KEY = "badges_on";
      */
     private static final char FIRST = pick();
 
-    private static final int MOST = 64;
+    private static final int MOST = 2048;
 
     private static char pick() {
         // U+E000..U+F8FF is the private-use area. Room for the badges and for
@@ -190,6 +189,7 @@ public static final String KEY = "badges_on";
 
     private static volatile Bitmap ownNote;
 
+    /** One badge by the name the server gives it. */
     public static Badge byId(String id) {
         for (Badge badge : numbered) {
             if (badge != null && badge.id.equals(id)) return badge;
@@ -197,95 +197,61 @@ public static final String KEY = "badges_on";
         return null;
     }
 
+    /** Every badge the server knows, in its order: what the owner's admin offers to give. */
     static Badge[] all() {
         return numbered.clone();
     }
 
-    private static void loadRoles(Context context) {
-        try (java.io.InputStream in = context.getAssets().open("radontok/badges.json");
-             java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream()) {
-            byte[] buf = new byte[2048];
-            int n;
-            while ((n = in.read(buf)) != -1) data.write(buf, 0, n);
-            JSONObject config = new JSONObject(data.toString("UTF-8"));
-            JSONArray roles = config.getJSONArray("badges");
-            JSONArray extra = config.getJSONArray("categories");
-            JSONArray community = config.getJSONArray("community");
-            for (int i = 0; i < community.length(); i++) extra.put(community.getJSONObject(i));
-            if (roles.length() + extra.length() > MOST) throw new IllegalArgumentException("Too many badges");
-            Badge[] list = new Badge[roles.length() + extra.length()];
-            for (int i = 0; i < roles.length(); i++) {
-                JSONObject role = roles.getJSONObject(i);
-                String handle = role.getString("handle");
-                int color = "base".equals(role.getString("id")) ? 0xFF42CA98 : Skin.CYAN;
-                Badge badge = new Badge(role.getString("id"), "", color,
-                        "@" + handle, role.getString("text"), Text.CLOSE);
-                list[i] = badge;
-                JSONArray users = role.getJSONArray("users");
-                if (users.length() == 0) assign(handles, normalize(handle), 1L << i);
-                for (int k = 0; k < users.length(); k++) assign(ids, users.getString(k).trim(), 1L << i);
-            }
-            for (int i = 0; i < extra.length(); i++) {
-                JSONObject group = extra.getJSONObject(i);
-                String id = group.getString("id");
-                int tint = "friends".equals(id) ? 0xFFA78BFA : "droped".equals(id) ? 0xFFFF8670 : 0xFFFFBF32;
-                long bit = 1L << (roles.length() + i);
-                if (group.has("color")) tint = android.graphics.Color.parseColor(group.getString("color"));
-                if ("beta_testers".equals(id)) beta = bit;
-                if ("bug_hunters".equals(id)) hunters = bit;
-                if ("contributors".equals(id)) contributors = bit;
-                Badge badge = new Badge(id, "", tint, "RadonTok", group.getString("text"), Text.CLOSE);
-                list[roles.length() + i] = badge;
-                JSONArray names = group.getJSONArray("usernames");
-                JSONArray users = group.getJSONArray("userIds");
-                for (int k = 0; k < names.length(); k++) assign(handles, normalize(names.getString(k)), bit);
-                for (int k = 0; k < users.length(); k++) assign(ids, users.getString(k).trim(), bit);
-            }
-            numbered = list;
-        } catch (Exception error) {
-            handles.clear();
-            ids.clear();
-            Diary.note("RadonTok roles: " + error);
-        }
-    }
-
-    // Use the unique account handle, never the editable display name.
-    static synchronized void observe(String uid, String handle) {
-        if (uid == null || uid.isEmpty() || handle == null || handle.isEmpty()) return;
-        String name = normalize(handle);
-        String old = observed.get(uid);
-        if (name.equals(old)) return;
-        if (old != null) {
-            owners.remove(old);
-            observed.remove(uid);
-        }
-        if (!handles.containsKey(name)) return;
-        String previous = owners.put(name, uid);
-        if (previous != null) observed.remove(previous);
-        observed.put(uid, name);
-    }
-
-    private static synchronized Roles resolve(String uid) {
-        Long stable = ids.get(uid);
-        String name = observed.get(uid);
-        Long fallback = name == null ? null : handles.get(name);
-        if (stable == null && fallback == null) return null;
-        long bits = (stable == null ? 0L : stable) | (fallback == null ? 0L : fallback);
-        if ((bits & contributors) != 0) bits &= ~(hunters | beta);
-        else if ((bits & hunters) != 0) bits &= ~beta;
-        Roles cached = combinations.get(bits);
-        if (cached == null) combinations.put(bits, cached = new Roles(bits));
-        return cached;
-    }
-
     public static Badge[] of(String uid) {
-        Roles roles = resolve(uid);
-        return roles == null ? null : roles.badges;
+        if (uid == null) return null;
+        Badge[] held = known.get(uid);
+        if (held != null && held.length > 1 && uid.equals(Account.id())) {
+            java.util.List<Mine.Held> mine = Mine.heldList();
+            if (held == ownFrom && mine == ownBy && ownSorted != null) return ownSorted;
+            if (!mine.isEmpty()) {
+                JSONArray ids = new JSONArray();
+                for (Mine.Held one : mine) if (one.shown) ids.put(one.id);
+                java.util.List<Badge> list = new java.util.ArrayList<>(java.util.Arrays.asList(held));
+                arrange(list, ids);
+                ownFrom = held;
+                ownBy = mine;
+                ownSorted = list.toArray(new Badge[0]);
+                return ownSorted;
+            }
+        }
+        return held;
     }
 
+    private static volatile Badge[] ownFrom, ownSorted;
+    private static volatile java.util.List<Mine.Held> ownBy;
+
+    private static void arrange(java.util.List<Badge> list, JSONArray ids) {
+        final java.util.Map<String, Integer> rank = new HashMap<>();
+        for (int i = 0; i < ids.length(); i++) rank.put(ids.optString(i), i);
+        java.util.Collections.sort(list, (a, b) -> {
+            Integer x = rank.get(a.id), y = rank.get(b.id);
+            return Integer.compare(x == null ? 9999 : x, y == null ? 9999 : y);
+        });
+    }
+
+    /**
+     * The characters that stand for this account's badges, in order.
+     *
+     * An account can hold several -- one for supporting the mod, one for
+     * drawing an icon it ships with -- and each is its own character, so each
+     * becomes its own picture and answers its own tap.
+     */
     public static String marksFor(String uid) {
-        Roles roles = isEnabled() ? resolve(uid) : null;
-        return roles == null ? "" : roles.marks;
+        if (!isEnabled()) return "";
+        Badge[] held = of(uid);
+        if (held == null || held.length == 0) return "";
+        java.util.Map<Badge, Integer> where = places;
+        StringBuilder out = new StringBuilder(held.length);
+        for (Badge badge : held) {
+            Integer at = where.get(badge);
+            if (at != null) out.append((char) (FIRST + at));
+        }
+        return out.toString();
     }
 
     /** Whether a character is one of ours, without looking anything up. */
@@ -310,10 +276,11 @@ public static final String KEY = "badges_on";
     public static synchronized void start(Context context) {
         if (started) return;
         started = true;
-        loadRoles(context);
+
         byte[] cached = Net.read(file(context));
         if (cached != null) {
-            apply(cached);
+            apply(cached, false);
+            prefetch(context);
         }
 
         final Handler handler = new Handler(Looper.getMainLooper());
@@ -348,8 +315,11 @@ public static final String KEY = "badges_on";
                 if (said == null || said.unchanged) return;
                 tag = said.tag;
                 if (said.body == null) return;
-                if (apply(said.body)) {
+                if (apply(said.body, true)) {
                     Net.save(file(context), said.body);
+                    prefetch(context);
+                    Diary.note("badges: " + known.size() + " accounts, "
+                            + numbered.length + " badges");
                     told();
                 }
             }
@@ -385,10 +355,122 @@ public static final String KEY = "badges_on";
         new android.os.Handler(android.os.Looper.getMainLooper()).post(then);
     }
 
-    private static boolean apply(byte[] json) {
+    /** When the free badge stops being given out, as the server reckons it. */
+    private static volatile long freeUntil;
+    private static volatile long serverNow;
+    private static volatile long readAt;
+
+    /** Whether the offer is still open, by the server's clock and not ours. */
+    public static boolean freeStillOpen() {
+        if (serverNow <= 0) return false;
+        long since = (android.os.SystemClock.elapsedRealtime() - readAt) / 1000;
+        return serverNow + since < freeUntil;
+    }
+
+    /**
+     * Fetch every badge's picture now rather than when a name needs it.
+     *
+     * A picture asked for while a name is being drawn cannot be waited on --
+     * the badge falls back to the mod's own note and only becomes itself the
+     * next time that view is drawn, which is why badges used to appear a beat
+     * late or not at all on a profile. There are a handful of pictures and
+     * they are cached on disk, so fetching them all at the start costs one
+     * round trip on the first run and nothing afterwards.
+     */
+    private static void prefetch(Context context) {
+        try {
+            for (Badge badge : numbered) {
+                if (badge != null && badge.image.length() > 0) {
+                    picture(context, badge.image);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Read a list of badges. `live` says whether it just came from the server.
+     *
+     * The server's own clock only counts when it is fresh: taken off a file
+     * written days ago it said the free badge was still being given out long
+     * after it was not.
+     */
+    private static boolean apply(byte[] json, boolean live) {
         try {
             JSONObject root = new JSONObject(new String(json, "UTF-8"));
+            JSONArray list = root.optJSONArray("badges");
+            if (list == null) return false;
+            long until = root.optLong("free_until", 0);
+            long now = root.optLong("now", 0);
+            if (live && until > 0 && now > 0) {
+                freeUntil = until;
+                serverNow = now;
+                readAt = android.os.SystemClock.elapsedRealtime();
+            }
+
+            Looks.learn(root);
             Frames.learn(root);
+            Speech.learn(root);
+            NickFonts.learn(root);
+
+            Map<String, java.util.List<Badge>> built =
+                    new HashMap<String, java.util.List<Badge>>();
+            java.util.LinkedHashMap<Badge, Boolean> distinct =
+                    new java.util.LinkedHashMap<Badge, Boolean>();
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject one = list.optJSONObject(i);
+                if (one == null) continue;
+                Badge badge = new Badge(
+                        one.optString("id", "badge" + i),
+                        one.optString("image", ""),
+                        colour(one.optString("colour", "")),
+                        localised(one, "title"),
+                        localised(one, "text"),
+                        buttonLabel(one));
+                JSONObject gift = one.optJSONObject("present");
+                if (gift != null) {
+                    badge.gift = gift;
+                    JSONArray tones = gift.optJSONArray("backdrop_colours");
+                    badge.giftTop = tones != null ? colour(tones.optString(0, "")) | 0xFF000000 : 0xFF8DD1B0;
+                    badge.giftBottom = tones != null ? colour(tones.optString(1, "")) | 0xFF000000 : 0xFF3E8F6E;
+                }
+                JSONArray users = one.optJSONArray("users");
+                if (users == null) continue;
+                distinct.put(badge, Boolean.TRUE);
+                for (int u = 0; u < users.length(); u++) {
+                    String uid = users.optString(u, "");
+                    if (uid.length() == 0) continue;
+                    java.util.List<Badge> theirs = built.get(uid);
+                    if (theirs == null) {
+                        theirs = new java.util.ArrayList<Badge>(2);
+                        built.put(uid, theirs);
+                    }
+                    if (!theirs.contains(badge)) theirs.add(badge);
+                }
+            }
+            Badge[] order = new Badge[Math.min(distinct.size(), MOST)];
+            java.util.IdentityHashMap<Badge, Integer> where = new java.util.IdentityHashMap<Badge, Integer>(order.length * 2);
+            int at = 0;
+            for (Badge badge : distinct.keySet()) {
+                if (at == order.length) break;
+                where.put(badge, at);
+                order[at++] = badge;
+            }
+
+            JSONObject orders = root.optJSONObject("order");
+            if (orders != null) {
+                java.util.Iterator<String> who = orders.keys();
+                while (who.hasNext()) {
+                    String uid = who.next();
+                    java.util.List<Badge> theirs = built.get(uid);
+                    JSONArray ids = orders.optJSONArray(uid);
+                    if (theirs != null && ids != null) arrange(theirs, ids);
+                }
+            }
+            Map<String, Badge[]> settled = new HashMap<String, Badge[]>(built.size());
+            for (Map.Entry<String, java.util.List<Badge>> entry : built.entrySet()) {
+                settled.put(entry.getKey(), entry.getValue().toArray(new Badge[0]));
+            }
 
             Map<String, Verdict> said = new HashMap<String, Verdict>();
             JSONObject marks = root.optJSONObject("verdicts");
@@ -401,11 +483,42 @@ public static final String KEY = "badges_on";
                 }
             }
 
+            places = where;
+            numbered = order;
+            known = settled;
             verdicts = said;
             return true;
         } catch (Throwable error) {
             Diary.note("badges: unreadable, keeping the last ones -- " + error);
             return false;
+        }
+    }
+
+    private static String localised(JSONObject one, String field) {
+        String language = Text.language();
+        String translated = one.optString(field + "_" + language, "");
+        if (translated.length() > 0) return translated;
+        return one.optString(field, "");
+    }
+
+    private static String buttonLabel(JSONObject one) {
+        String language = Text.language();
+        String translated = one.optString("button_" + language, "");
+        if (translated.length() > 0) return translated;
+        String raw = one.optString("button", "");
+        String trimmed = raw.trim();
+        if (trimmed.length() == 0 || "Got it".equalsIgnoreCase(trimmed) || "Close".equalsIgnoreCase(trimmed)) {
+            return Text.CLOSE;
+        }
+        return raw;
+    }
+
+    private static int colour(String hex) {
+        try {
+            if (hex.length() == 0) return 0;
+            return 0xFF000000 | Integer.parseInt(hex.replace("#", ""), 16);
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 
@@ -415,10 +528,10 @@ public static final String KEY = "badges_on";
 
     // -------------------------------------------------------- their pictures
 
-    private static final Map<String, Bitmap> pictures = new HashMap<String, Bitmap>();
+    private static final ImageCache pictures = new ImageCache(8);
+    private static final android.util.LruCache<String, Long> asked = new android.util.LruCache<>(256);
 
-    /** When each picture was last asked for, so a failure is not forever. */
-    private static final Map<String, Long> asked = new HashMap<String, Long>();
+    static void trimMemory() { pictures.evictAll(); }
 
     /** How long a picture that did not arrive is left alone. */
     private static final long AGAIN = 60000;
@@ -469,7 +582,7 @@ public static final String KEY = "badges_on";
 
     private static Bitmap remember(String path, byte[] raw) {
         try {
-            Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            Bitmap bitmap = ImageCache.decode(raw, 384);
             if (bitmap == null) return null;
             // trimmed the way the mod's own note is trimmed. A badge is drawn
             // into a box the height of the line it sits in, so a picture with
@@ -479,6 +592,7 @@ public static final String KEY = "badges_on";
             // nested in it rather than the class that draws them
             bitmap = cat.narezany.margyt.Badge.crop(bitmap);
             synchronized (pictures) {
+                asked.remove(path);
                 pictures.put(path, bitmap);
             }
             return bitmap;
@@ -497,9 +611,5 @@ public static final String KEY = "badges_on";
         String cleaned = out.toString();
         // "." and ".." are not names, they are places
         return cleaned.replace("..", "__");
-    }
-
-    static void trimMemory() {
-        synchronized (pictures) { pictures.clear(); }
     }
 }

@@ -30,7 +30,7 @@ public final class Party {
     static boolean preview() { return Version.PARTY_PREVIEW; }
 
     /** The game: from the day on, for good. */
-    static boolean open() { return false; }
+    static boolean open() { return !Version.LITE && (preview() || System.currentTimeMillis() >= OPENS); }
 
     /** The invitation has run out: the game is still there, the hat is not given any more. */
     static boolean expired() { return !preview() && System.currentTimeMillis() >= LETTER_ENDS; }

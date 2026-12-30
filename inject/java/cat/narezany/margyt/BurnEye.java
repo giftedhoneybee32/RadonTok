@@ -16,15 +16,13 @@ final class BurnEye {
     static final float MIN_ALPHA = 0.6f;
     /** How long a doubtful "this is not the feed" verdict may stand before the eye really leaves. */
     static final long LEAVE_DELAY_MS = 900L;
-    private static final java.util.Map<View,java.lang.ref.WeakReference<Slot>> slots=new java.util.WeakHashMap<View,java.lang.ref.WeakReference<Slot>>();
+    private static final java.util.Map<View,java.lang.ref.WeakReference<Slot>> slots=new ViewMap<>();
     private static final java.util.Map<View,java.lang.ref.WeakReference<View>> anchors=new java.util.WeakHashMap<View,java.lang.ref.WeakReference<View>>();
     private static final java.util.Map<View,Boolean> replacedAnchors=new java.util.WeakHashMap<>();
     /** How long a "this is (not) the LIVE entrance" verdict is trusted between frames. */
     private static final long VERDICT_NS=250000000L;
     /** The Inbox title sits in the header; the eye goes in the free gap between it and the search icon. */
     static final float INBOX_X=0.72f;
-    /** Centre of the eye on video, search and profile-post pages, as a share of the screen width / height. */
-    static final float VIDEO_X=0.218f,VIDEO_Y=0.0718f;
     private static final java.util.Map<Class<?>,Boolean> transientTypes=new java.util.HashMap<Class<?>,Boolean>();
 
     /** Separate overlay: LIVE keeps its view, id, layout and native click handler. */
@@ -277,6 +275,8 @@ final class BurnEye {
         private java.lang.ref.WeakReference<View> anchor=new java.lang.ref.WeakReference<>(null);
         private java.lang.ref.WeakReference<android.view.ViewTreeObserver> watched=new java.lang.ref.WeakReference<>(null);
         private final int[] at=new int[2],origin=new int[2];
+        private final android.graphics.Rect seen=new android.graphics.Rect();
+        private int inset=-1;
         private boolean active,videoFallback,inbox,friends,leaving;
         private java.lang.ref.WeakReference<View> placement=new java.lang.ref.WeakReference<>(null);
         private android.animation.ValueAnimator transition;
@@ -339,16 +339,17 @@ final class BurnEye {
                 // nothing to show
             }else if(inbox){
                 show=anchored!=null && anchored.isAttachedToWindow() && anchored.isShown() && anchored.getRootView()==root
-                        && root.getWindowVisibility()==View.VISIBLE;
+                        && root.getWindowVisibility()==View.VISIBLE && root.hasWindowFocus() && anchored.getGlobalVisibleRect(seen);
                 alpha=dimmed();
             }else{
                 boolean present=anchored!=null && anchored.isAttachedToWindow() && anchored.getRootView()==root && vetted(anchored);
                 if(anchored!=null)videoFallback=false;
                 if(videoFallback){
-                    show=root.isShown() && root.isAttachedToWindow() && root.getWindowVisibility()==View.VISIBLE;
+                    show=root.isShown() && root.isAttachedToWindow() && root.getWindowVisibility()==View.VISIBLE && root.hasWindowFocus();
                     alpha=dimmed();
                 }else{
-                    show=present && root.isShown() && root.getWindowVisibility()==View.VISIBLE;
+                    show=present && root.isShown() && root.getWindowVisibility()==View.VISIBLE && root.hasWindowFocus()
+                            && anchored.isShown() && anchored.getGlobalVisibleRect(seen);
                     if(show){
                         for(View view=anchored;view!=null && view!=root;){alpha*=view==anchored && replaced?nativeAlpha:Dim.undimmed(view);Object parent=view.getParent();view=parent instanceof View?(View)parent:null;}
                         show=alpha>0f;
@@ -368,17 +369,16 @@ final class BurnEye {
                     top=Math.round(at[1]-origin[1]+anchored.getHeight()/2f-size/2f);
                 }else if(videoFallback){
                     View reference=placement.get();
-                    // Video / search / profile-post pages: one fixed spot (right of the back arrow), as a share of the screen,
-                    // independent of density, status-bar height and of whether the back arrow could be found.
-                    left=Math.round(root.getWidth()*VIDEO_X-size/2f);top=Math.round(root.getHeight()*VIDEO_Y-size/2f);
-                    // Same row as the back arrow and the search icon: when the arrow is found, its centre line wins over the fixed share.
-                    if(!friends && reference!=null && reference.isShown()){reference.getLocationOnScreen(at);top=Math.round(at[1]-origin[1]+reference.getHeight()/2f-size/2f);}
-                    if(friends){
-                        left=Math.round(4*dp);
+                    if(inset<0){
                         int status=getResources().getIdentifier("status_bar_height","dimen","android");
-                        int inset=status==0?Math.round(24*dp):getResources().getDimensionPixelSize(status);
-                        top=inset+Math.round(64*dp);
-                        if(reference!=null && reference.isShown()){reference.getLocationOnScreen(at);top=at[1]-origin[1]+reference.getHeight()+Math.round(6*dp);}
+                        inset=status==0?Math.round(24*dp):getResources().getDimensionPixelSize(status);
+                    }
+                    left=Math.round(4*dp);
+                    top=inset+Math.round(64*dp);
+                    if(reference!=null && reference.isShown()){
+                        reference.getLocationOnScreen(at);
+                        top=at[1]-origin[1]+reference.getHeight()+Math.round(6*dp);
+                        if(!friends)left=Math.round(at[0]-origin[0]+reference.getWidth()/2f-size/2f);
                     }
                     left=Math.max(0,Math.min(left,root.getWidth()-size));top=Math.max(0,Math.min(top,root.getHeight()-size));
                 }else{

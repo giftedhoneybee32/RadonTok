@@ -47,6 +47,7 @@ public final class Lsp {
     static final class Frame {
         Object thisObject;
         Object[] args;
+        Object extra;
         private Object result;
         private Throwable error;
         private boolean decided;

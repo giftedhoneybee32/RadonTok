@@ -32,7 +32,7 @@ final class PresentsTab {
     private static int holderId = -1;
 
     static boolean on() {
-        return false;
+        return Goodies.on();
     }
 
     static void set(boolean value) {
@@ -359,13 +359,31 @@ final class PresentsTab {
             LinearLayout head = new LinearLayout(activity);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.addView(TuneViews.text(activity, count > 0 ? GiftSheets.presentsCount(count) : Local.of("Подарки"), soft, 14, true));
+            int worth = Presents.total(uid);
+            if (count > 0 && worth > 0) {
+                LinearLayout chip = new LinearLayout(activity);
+                chip.setGravity(Gravity.CENTER_VERTICAL);
+                chip.setPadding(dp(8), dp(4), dp(10), dp(4));
+                GradientDrawable shape = new GradientDrawable();
+                shape.setColor(surface);
+                shape.setCornerRadius(dp(12));
+                chip.setBackground(shape);
+                chip.addView(GiftSheets.coin(activity, 16));
+                chip.addView(TuneViews.text(activity, "≈ " + GiftSheets.number(worth), ink, 13, true), lp(-2, -2, 5, 0, 0, 0));
+                head.addView(chip, lp(-2, -2, 8, 0, 0, 0));
+            }
+            head.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+            if (Account.id() != null) {
+                head.addView(TuneViews.pill(activity, own ? Local.of("Магазин") : Local.of("Подарить"), own ? "storefront" : "redeem",
+                        onTonal, tonal, v -> GiftSheets.shop(activity, own ? null : uid, () -> load(true))));
+            }
             list.addView(head, lp(-1, -2, 4, 0, 4, 10));
             if (trouble != null) {
                 note(trouble);
                 return;
             }
             if (count == 0) {
-                note(Local.of("Подарков пока нет"));
+                note(own ? Local.of("Подарков пока нет. Их покупают за марги-коины, дарят друзья или дают промокоды") : Local.of("Подарков пока нет. Подари первый!"));
                 return;
             }
             LinearLayout row = null;
@@ -435,6 +453,20 @@ final class PresentsTab {
                 TextView number = TuneViews.text(activity, one.collectible() ? "№" + one.shown() : "", upgraded ? 0xCCFFFFFF : soft, 12, false);
                 number.setGravity(Gravity.CENTER);
                 if (one.collectible()) words.addView(number, lp(-1, -2, 0, 0, 0, 0));
+                if (one.sale > 0) {
+                    LinearLayout tag = new LinearLayout(activity);
+                    tag.setGravity(Gravity.CENTER_VERTICAL);
+                    tag.setPadding(dp(4), dp(2), dp(7), dp(2));
+                    GradientDrawable shape = new GradientDrawable();
+                    shape.setColor(0x66000000);
+                    shape.setCornerRadius(dp(10));
+                    tag.setBackground(shape);
+                    tag.addView(GiftSheets.coin(activity, 13));
+                    tag.addView(TuneViews.text(activity, GiftSheets.number(one.sale), 0xFFFFFFFF, 11, true), lp(-2, -2, 3, 0, 0, 0));
+                    LinearLayout.LayoutParams tagAt = lp(-2, -2, 0, 4, 0, 0);
+                    tagAt.gravity = Gravity.CENTER_HORIZONTAL;
+                    words.addView(tag, tagAt);
+                }
             }
             card.addView(words, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             if (!big) {

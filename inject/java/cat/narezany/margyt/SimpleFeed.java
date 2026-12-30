@@ -32,9 +32,9 @@ final class SimpleFeed {
     private static final int WATCHED = 0x7e0c033a;
 
     private static volatile Boolean on;
-    private static final Map<View, Integer> hidden = new WeakHashMap<>();
-    private static final Map<View, float[]> shrunk = new WeakHashMap<>();
-    private static final Map<TextView, float[]> written = new WeakHashMap<>();
+    private static final Map<View, Integer> hidden = new ViewMap<>();
+    private static final Map<View, float[]> shrunk = new ViewMap<>();
+    private static final Map<TextView, float[]> written = new ViewMap<>();
     private static long last;
 
     static boolean isOn() {

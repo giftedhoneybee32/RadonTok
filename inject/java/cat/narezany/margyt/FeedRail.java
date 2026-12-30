@@ -5,7 +5,7 @@ import java.util.WeakHashMap;
 /** Native right-area slots only. No frame callbacks, tree walks or removed views. */
 public final class FeedRail {
     public static final String[] KEYS={"rail_show_like","rail_show_comment","rail_show_fav","rail_show_share"};
-    private static final Map<View,State> slots=new WeakHashMap<View,State>();
+    private static final Map<View,State> slots=new ViewMap<>();
     private static volatile boolean[] shown;
     private static final class State {final int kind;int wanted;State(int k,int v){kind=k;wanted=v;}}
     private FeedRail(){}
@@ -69,12 +69,18 @@ public final class FeedRail {
         int next=state.kind==2&&Repost.replacing(view)?View.INVISIBLE:shown(state.kind)?state.wanted:View.GONE;
         if(view.getVisibility()!=next)view.setVisibility(next);
         Md3.rail(view,state.kind);
-        Playback.overlay(view);
     }
     /** The icons of the buttons on screen, looked at before each frame: a tap changes one without anything being laid out. */
-    private static View[] seen=new View[0];private static int[] kinds=new int[0];private static long listed;
+    private static final class Icon extends java.lang.ref.WeakReference<View> {
+        final int kind;
+        Icon(View view, int kind) { super(view); this.kind = kind; }
+    }
+    private static final java.util.List<Icon> seen = new java.util.ArrayList<>();
+    private static long listed;
     private static long idled;
     static void icons(){
+        LikeCake.tick();
+        OwnLike.tick();
         long now=android.os.SystemClock.uptimeMillis();
         // with the round icons off there is nothing to swap; it is looked at
         // twice a second all the same, so that turning them off puts TikTok's back
@@ -82,16 +88,26 @@ public final class FeedRail {
         if(now-listed>500L){
             listed=now;
             synchronized(slots){
-                java.util.List<View> views=new java.util.ArrayList<View>();java.util.List<Integer> which=new java.util.ArrayList<Integer>();
-                for(Map.Entry<View,State> entry:slots.entrySet()){View v=entry.getKey();if(v!=null&&v.isAttachedToWindow()){views.add(v);which.add(entry.getValue().kind);}}
-                seen=views.toArray(new View[0]);kinds=new int[which.size()];for(int i=0;i<kinds.length;i++)kinds[i]=which.get(i);
+                seen.clear();
+                for(Map.Entry<View,State> entry:slots.entrySet()){
+                    View v=entry.getKey();
+                    if(v!=null&&v.isAttachedToWindow())seen.add(new Icon(v,entry.getValue().kind));
+                }
             }
         }
-        View[] views=seen;int[] which=kinds;
-        for(int i=0;i<views.length&&i<which.length;i++)Md3.icons(views[i],which[i]);
+        for(int i=0;i<seen.size();i++){
+            Icon icon=seen.get(i);
+            View view=icon.get();
+            if(view!=null&&view.isAttachedToWindow())Md3.icons(view,icon.kind);
+        }
     }
     /** Every button the mod has been handed, in no order. */
     static java.util.List<View> views(){synchronized(slots){return new java.util.ArrayList<View>(slots.keySet());}}
+    static java.util.List<View> likes(){
+        java.util.List<View> out=new java.util.ArrayList<View>();
+        synchronized(slots){for(Map.Entry<View,State> one:slots.entrySet())if(one.getValue().kind==0&&one.getKey()!=null)out.add(one.getKey());}
+        return out;
+    }
     /** The like button of the video on screen: the one of the like slots that is the most in view. */
     static View likeOnScreen(){
         View best=null;int bestArea=0;android.graphics.Rect seen=new android.graphics.Rect();

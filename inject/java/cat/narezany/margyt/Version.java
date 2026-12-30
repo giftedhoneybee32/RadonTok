@@ -17,9 +17,9 @@ final class Version {
 
     private Version() {}
 
-    static final String MOD = "1.0";
+    static final String MOD = "3.1";
     /** What the update is called, from VERSION-NAME; empty when it has no name. */
-    static final String NAME = "CytokinesisRTok 1.0 (BetaRTok)";
+    static final String NAME = "Margy And The Ink Machine";
     static final String TIKTOK = "47.9.3";
     static final boolean TEST = false;
     /** A profiling build (MARGYT_PROFILE=1): the mod's probes write to the log. */
@@ -31,4 +31,5 @@ final class Version {
     /** A beta for testers (MARGYT_NO_PARTY=1): no game and no letter, the cake on show all the time. */
     static final boolean BETA = false;
     static final boolean ART = true;
+    static final boolean DIAG = false;
 }

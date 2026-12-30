@@ -85,7 +85,7 @@ public final class Lag {
      * in developer mode, or when switched on for a report.
      */
     static boolean wanted() {
-        if (Version.TEST || Version.PROFILE || DevMode.isOn()) return true;
+        if (Version.PROFILE || DevMode.isOn()) return true;
         try {
             return AccountAppearance.prefs(Margy.context()).getBoolean(KEY, false);
         } catch (Throwable ignored) {

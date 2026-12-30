@@ -11,6 +11,7 @@ class FeedRailTest(unittest.TestCase):
    'cat/narezany/margyt/NotInterested.java':'package cat.narezany.margyt;class NotInterested{static void attach(Object v,Object item){}}',
    'cat/narezany/margyt/NativeRead.java':'package cat.narezany.margyt;class NativeRead{static Object item(Object c){return null;}static Object get(Object item,String key){return null;}}',
    'cat/narezany/margyt/LikeCake.java':'package cat.narezany.margyt;class LikeCake{static void tick(){}}',
+   'cat/narezany/margyt/OwnLike.java':'package cat.narezany.margyt;class OwnLike{static void tick(){}}',
    'cat/narezany/margyt/VideoActions.java':'package cat.narezany.margyt;class VideoActions{static void accountChanged(){} static void bindNative(Object c){} static void selected(Object c,Object p){}}',
    'cat/narezany/margyt/VideoStats.java':'package cat.narezany.margyt;class VideoStats{static void bind(Object c){}}',
    'cat/narezany/margyt/Repost.java':'package cat.narezany.margyt;class Repost{static final int TAG=2;static void reload(){} static void anchor(Object c){} static boolean visibility(android.view.View v,int value){return false;}static boolean replacing(android.view.View v){return false;}}',
@@ -21,6 +22,7 @@ class FeedRailTest(unittest.TestCase):
    'cat/narezany/margyt/Diary.java':'package cat.narezany.margyt;class Diary{static void note(String s){}}',
    'android/os/SystemClock.java':'package android.os;public class SystemClock{public static long uptimeMillis(){return 100000;}}',
    'cat/narezany/margyt/Md3.java':'package cat.narezany.margyt;class Md3{static final String KEY_ICONS="md3_icons";static boolean isOn(String key){return true;}static boolean iconsOn(){return true;}static void rail(android.view.View v,int kind){}static void icons(android.view.View v,int kind){}}',
+   'cat/narezany/margyt/ViewMap.java':'package cat.narezany.margyt; final class ViewMap<K, V> extends java.util.WeakHashMap<K, V> {}',
    'cat/narezany/margyt/FeedRail.java':(ROOT/'inject/java/cat/narezany/margyt/FeedRail.java').read_text(encoding='utf-8'),
    'cat/narezany/margyt/Test.java':'''package cat.narezany.margyt;import android.view.View;public class Test{
 static void check(boolean b,String s){if(!b)throw new AssertionError(s);}public static void main(String[] a)throws Exception{

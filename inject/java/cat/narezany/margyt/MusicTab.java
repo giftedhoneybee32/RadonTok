@@ -176,7 +176,7 @@ final class MusicTab {
         return x >= at[0] && x < at[0] + view.getWidth() && y >= at[1] && y < at[1] + view.getHeight();
     }
 
-    static boolean covered(View view, MotionEvent event) {
+    private static boolean covered(View view, MotionEvent event) {
         View child = view;
         android.view.ViewParent parent = view.getParent();
         while (parent instanceof ViewGroup) {
@@ -218,6 +218,11 @@ final class MusicTab {
             if (inside(bar, event) && covered(bar, event)) {
                 pressing = false;
                 touched = null;
+                return false;
+            }
+            if(Design.glass()&&NavBar.wears(bar)){
+                pressing=false;
+                touched=null;
                 return false;
             }
             pressing = inside(tab, event);

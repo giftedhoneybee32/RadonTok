@@ -52,11 +52,6 @@ public final class Popup {
         show(context, title, message, button, picture, Skin.remembered(context));
     }
 
-    static void badge(Context context, String title, String message, String button,
-                      android.graphics.drawable.Drawable picture) {
-        show(context,title,message,button,picture,Skin.forSettings(context),true);
-    }
-
     static void show(View anchor, String title, String message, String button,
                      android.graphics.drawable.Drawable picture) {
         Context context = anchor.getContext();
@@ -65,20 +60,13 @@ public final class Popup {
 
     private static void show(Context context, String title, String message, String button,
                              android.graphics.drawable.Drawable picture, Skin skin) {
-        show(context,title,message,button,picture,skin,false);
-    }
-
-    private static void show(Context context, String title, String message, String button,
-                             android.graphics.drawable.Drawable picture, Skin skin, boolean solid) {
         try {
-            SheetDialog dialog = new SheetDialog(context, true);
-            dialog.plain=solid;
+            Dialog dialog = new SheetDialog(context, true);
             Window window = dialog.getWindow();
             if (window != null) {
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                if(solid)window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                window.setDimAmount(solid ? .6f : m3() ? 0.42f : 0.6f);
+                window.setDimAmount(m3() ? 0.42f : 0.6f);
             }
 
             View card = card(context, skin, title, message, button, dialog);
@@ -123,15 +111,13 @@ public final class Popup {
     static void custom(View anchor, String title, String button, View content) {
         Context context = anchor.getContext();
         try {
-            Skin skin = Skin.forSettings(context);
-            SheetDialog dialog = new SheetDialog(context, true);
-            dialog.plain=true;
+            Skin skin = skinFor(anchor);
+            Dialog dialog = new SheetDialog(context, true);
             Window window = dialog.getWindow();
             if (window != null) {
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                window.setDimAmount(.60f);
+                window.setDimAmount(m3() ? 0.42f : 0.6f);
             }
             View card = card(context, skin, title, null, button, dialog);
             if (card instanceof LinearLayout) {
@@ -198,11 +184,11 @@ public final class Popup {
 
             View card = card(context, skin, title, null, button, dialog);
             if (card instanceof LinearLayout) {
-                LinearLayout rows = m3()
+                LinearLayout rows = m3() && !Design.margy()
                         ? new Expressive.Group(context, Design.m3SurfaceHighest(skin),
                                 (Design.m3Primary(skin) & 0xFFFFFF) | 0x22000000)
                         : new LinearLayout(context);
-                if (!m3()) rows.setOrientation(LinearLayout.VERTICAL);
+                if (!m3() || Design.margy()) rows.setOrientation(LinearLayout.VERTICAL);
                 for (int i = 0; i < titles.length; i++) {
                     LinearLayout row = new LinearLayout(context);
                     row.setOrientation(LinearLayout.HORIZONTAL);
@@ -227,6 +213,11 @@ public final class Popup {
                     name.setTextColor(m3() ? Design.m3OnSurface(skin) : skin.text);
                     name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
                     name.setTypeface(m3() ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT_BOLD);
+                    if (Design.margy() && m3()) {
+                        Ink.head(name, 20.5f);
+                        name.setTextColor(Ink.dark() ? Ink.milk() : Ink.tint(.45f, .13f));
+                        row.setPadding(dp(context, 2), dp(context, 9), dp(context, 2), dp(context, 9));
+                    }
                     words.addView(name);
                     if (texts != null && i < texts.length && texts[i] != null
                             && texts[i].length() > 0) {
@@ -419,7 +410,7 @@ public final class Popup {
                              String button, final Runnable then) {
         try {
             Skin skin = Skin.remembered(context);
-            Dialog dialog = new SheetDialog(context, true);
+            Dialog dialog = new SheetDialog(context, true).perch();
 
             Window window = dialog.getWindow();
             if (window != null) {
@@ -517,6 +508,7 @@ public final class Popup {
             go.setGravity(Gravity.CENTER);
             go.setPadding(0, dp(context, 12), 0, dp(context, 12));
             action(context, go);
+            go.setTag(InkWell.BUTTON, InkWell.MAIN);
             if (m3()) {
                 go.setMinHeight(dp(context, 48));
                 go.setMinimumHeight(dp(context, 48));
@@ -565,6 +557,214 @@ public final class Popup {
         void wrote(String text);
     }
 
+    /**
+     * The card that proves an account: a code to copy and a button to press.
+     *
+     * It stays open while it is checked. Closing it to put the code in a bio
+     * and finding the way back is a step nobody should have to remember, and
+     * TikTok takes a moment to show a changed bio, so being able to press
+     * again is the whole point.
+     */
+    public interface Reply {
+        /**
+         * Whether it worked, what went wrong, the code to show now, and
+         * whether the server could not find the page on its own.
+         */
+        void said(boolean ok, String trouble, String code, boolean askName);
+    }
+
+    public interface Checking {
+        void check(String name, Reply reply);
+    }
+
+    /** Asked when somebody wants a different code, rather than this one. */
+    public interface Fresh {
+        void want(Reply reply);
+    }
+
+    public static void prove(Context context, String code, final Checking checking,
+                             final Fresh fresh) {
+        try {
+            Skin skin = Skin.remembered(context);
+            final Dialog dialog = m3() ? new SheetDialog(context, true) : new Dialog(context);
+            Window window = dialog.getWindow();
+            if (window != null) {
+                dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                window.setDimAmount(m3() ? 0.42f : 0.6f);
+            }
+
+            LinearLayout card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(context, 24), dp(context, 24), dp(context, 24),
+                    dp(context, m3() ? 20 : 16));
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(m3() ? Design.m3SurfaceHigh(skin) : skin.card);
+            background.setCornerRadius(Math.max(skin.radius, dp(context, m3() ? 28 : 16)));
+            card.setBackground(background);
+
+            TextView head = new TextView(context);
+            head.setText(Text.PROVE);
+            head.setTextColor(m3() ? Design.m3OnSurface(skin) : skin.text);
+            head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            head.setTypeface(Typeface.DEFAULT_BOLD);
+            head.setGravity(Gravity.CENTER);
+            if (m3()) { M3Type.headlineSmall(head); head.setGravity(Gravity.START); }
+            card.addView(head);
+
+            TextView how = new TextView(context);
+            how.setText(Text.PROVE_HOW);
+            how.setTextColor(m3() ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+            how.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            if (m3()) M3Type.bodyMedium(how);
+            how.setPadding(0, dp(context, 10), 0, dp(context, 14));
+            card.addView(how);
+
+            final TextView shown = new TextView(context);
+            shown.setText(code);
+            shown.setTextColor(m3() ? Design.m3OnSurface(skin) : skin.text);
+            shown.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            shown.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            shown.setGravity(Gravity.CENTER);
+            shown.setPadding(dp(context, 12), dp(context, 12), dp(context, 12),
+                    dp(context, 12));
+            GradientDrawable box = new GradientDrawable();
+            box.setColor(m3() ? Design.m3SurfaceHighest(skin) : skin.page);
+            box.setCornerRadius(dp(context, m3() ? 16 : 12));
+            box.setStroke(dp(context, 1), m3() ? Design.m3Primary(skin) : Accent.colour());
+            shown.setBackground(box);
+            shown.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    copy(v.getContext(), shown.getText().toString());
+                    Screen.say(Text.PROVE_COPY);
+                }
+            });
+            card.addView(shown, wide(context, 0));
+
+            final android.widget.EditText named = new android.widget.EditText(context);
+            named.setHint(Text.PROVE_NAME);
+            named.setTextColor(m3() ? Design.m3OnSurface(skin) : skin.text);
+            named.setHintTextColor(m3() ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+            named.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            named.setSingleLine(true);
+            named.setPadding(dp(context, 12), dp(context, 10), dp(context, 12),
+                    dp(context, 10));
+            GradientDrawable line = new GradientDrawable();
+            line.setColor(m3() ? 0 : skin.page);
+            line.setCornerRadius(dp(context, m3() ? 12 : 10));
+            line.setStroke(dp(context, 1), m3() ? Design.m3Outline(skin) : skin.muted());
+            named.setBackground(line);
+            named.setVisibility(View.GONE);
+            card.addView(named, wide(context, 10));
+
+            final TextView again = new TextView(context);
+            again.setText(Text.PROVE_FRESH);
+            again.setTextColor(m3() ? Design.m3Primary(skin) : Accent.colour());
+            again.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            again.setGravity(Gravity.CENTER);
+            again.setPadding(dp(context, 8), dp(context, 10), dp(context, 8),
+                    dp(context, 2));
+            card.addView(again, wide(context, 0));
+
+            final TextView tap = new TextView(context);
+            tap.setText(Text.PROVE_TAP);
+            tap.setTextColor(m3() ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+            tap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            tap.setGravity(Gravity.CENTER);
+            tap.setPadding(0, dp(context, 8), 0, 0);
+            card.addView(tap);
+
+            final TextView go = new TextView(context);
+            go.setText(Text.PROVE_CHECK);
+            go.setTextColor(m3() ? Design.m3OnPrimary(skin) : onAccent());
+            go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            go.setTypeface(Typeface.DEFAULT_BOLD);
+            go.setGravity(Gravity.CENTER);
+            go.setPadding(0, dp(context, 12), 0, dp(context, 12));
+            action(context, go);
+            if (m3()) {
+                go.setMinHeight(dp(context, 44));
+                go.setMinimumHeight(dp(context, 44));
+                go.setBackground(Expressive.tile(context, Design.m3Primary(skin), 0x33FFFFFF,
+                        dp(context, 22), dp(context, 22), dp(context, 10)));
+                Motion.touch(go);
+            } else {
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(Accent.colour());
+                pill.setCornerRadius(dp(context, 12));
+                go.setBackground(pill);
+            }
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!go.isEnabled()) return;
+                    go.setEnabled(false);
+                    go.setAlpha(0.6f);
+                    tap.setText(Text.PROVE_CHECKING);
+                    checking.check(named.getText().toString(), new Reply() {
+                        @Override
+                        public void said(boolean ok, String trouble, String fresh,
+                                         boolean askName) {
+                            if (ok) {
+                                close(dialog);
+                                return;
+                            }
+                            if (fresh != null && fresh.length() > 0) shown.setText(fresh);
+                            if (askName) named.setVisibility(View.VISIBLE);
+                            tap.setText(trouble);
+                            go.setEnabled(true);
+                            go.setAlpha(1f);
+                        }
+                    });
+                }
+            });
+            card.addView(go, wide(context, 14));
+
+            again.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (fresh == null) return;
+                    again.setEnabled(false);
+                    again.setAlpha(0.6f);
+                    fresh.want(new Reply() {
+                        @Override
+                        public void said(boolean ok, String trouble, String made,
+                                         boolean askName) {
+                            if (made != null && made.length() > 0) shown.setText(made);
+                            tap.setText(ok ? Text.PROVE_FRESH_DONE : trouble);
+                            again.setEnabled(true);
+                            again.setAlpha(1f);
+                        }
+                    });
+                }
+            });
+
+            TextView hidden = new TextView(context);
+            hidden.setText(Text.PROVE_HIDDEN);
+            hidden.setTextColor(m3() ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+            hidden.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            hidden.setPadding(0, dp(context, 12), 0, 0);
+            card.addView(hidden);
+
+            TextView why = new TextView(context);
+            why.setText(Text.PROVE_WHY);
+            why.setTextColor(m3() ? Design.m3OnSurfaceVariant(skin) : skin.muted());
+            why.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            why.setGravity(Gravity.CENTER);
+            why.setPadding(0, dp(context, 12), 0, 0);
+            card.addView(why);
+
+            dialog.setContentView(card);
+            dialog.setCanceledOnTouchOutside(true);
+            dialog.show();
+
+            placeCentered(context, window, 340, 0.9f);
+        } catch (Throwable error) {
+            Diary.note("popup: " + error);
+        }
+    }
+
     private static LinearLayout.LayoutParams wide(Context context, int above) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -578,7 +778,7 @@ public final class Popup {
                     (android.content.ClipboardManager)
                             context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (board != null) {
-                board.setPrimaryClip(android.content.ClipData.newPlainText("RadonTok", text));
+                board.setPrimaryClip(android.content.ClipData.newPlainText("MargyT", text));
             }
         } catch (Throwable ignored) {
         }
@@ -597,12 +797,27 @@ public final class Popup {
         ask(context,title,message,yes,onYes,no,onNo,tick,onTick,false);
     }
 
-    private static Dialog lastAsked;
+    static boolean tight(Context context, TextView like, String no, String yes) {
+        float wide = context.getResources().getDisplayMetrics().widthPixels * (m3() ? 1f : .88f), room = (wide - dp(context, 66)) / 2f - dp(context, 24);
+        return Math.max(like.getPaint().measureText(no), like.getPaint().measureText(yes)) * 1.12f > room;
+    }
+
+    private static void stack(Context context, LinearLayout buttons, View first) {
+        View second = buttons.getChildAt(0);
+        buttons.removeAllViews();
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.addView(first, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        under.topMargin = dp(context, 8);
+        buttons.addView(second, under);
+    }
+
+    private static java.lang.ref.WeakReference<Dialog> lastAsked = new java.lang.ref.WeakReference<>(null);
 
     /** For a screen that exists only to ask: what to do when the question goes away, however it went. */
     static void afterLast(final Runnable then) {
-        Dialog dialog = lastAsked;
-        lastAsked = null;
+        Dialog dialog = lastAsked.get();
+        lastAsked.clear();
         if (dialog != null) dialog.setOnDismissListener(gone -> new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(then, 400));
     }
 
@@ -618,7 +833,7 @@ public final class Popup {
         try {
             Skin skin = Skin.remembered(context);
             final Dialog dialog = new SheetDialog(context);
-            lastAsked = dialog;
+            lastAsked = new java.lang.ref.WeakReference<>(dialog);
             Window window = dialog.getWindow();
             if (window != null) {
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -773,6 +988,8 @@ public final class Popup {
                     ViewGroup.LayoutParams.WRAP_CONTENT, m3() ? 1f : 1.4f);
             grow.leftMargin = no == null ? 0 : dp(context, 10);
             buttons.addView(accept, grow);
+            buttons.setBaselineAligned(false);
+            if (no != null && tight(context, accept, no, yes)) stack(context, buttons, accept);
 
             dialog.setContentView(card);
             dialog.setCanceledOnTouchOutside(false);
@@ -809,15 +1026,10 @@ public final class Popup {
         card.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 12));
         inside(context, card, false);
 
-        boolean solid=dialog instanceof SheetDialog && ((SheetDialog)dialog).plain;
-        GradientDrawable background = solid ? new Design.FixedGradient() : new GradientDrawable();
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(m3() ? Design.m3SurfaceHigh(skin) : skin.card);
         background.setCornerRadius(Math.max(skin.radius, dp(context, 28)));
-        if (solid && Design.glass()) {
-            ((SheetDialog)dialog).glassSurface(card, background, skin.card);
-        } else {
-            background.setColor(solid ? skin.card | 0xFF000000 : m3() ? Design.m3SurfaceHigh(skin) : skin.card);
-            card.setBackground(background);
-        }
+        card.setBackground(background);
 
         if (title != null && title.length() > 0) {
             TextView head = new TextView(context);
@@ -852,6 +1064,7 @@ public final class Popup {
         close.setGravity(Gravity.CENTER);
         close.setPadding(0, dp(context, 12), 0, dp(context, 12));
         action(context, close);
+        close.setTag(InkWell.BUTTON, InkWell.MAIN);
 
         if (m3()) {
             close.setPadding(dp(context, 24), 0, dp(context, 24), 0);
@@ -896,11 +1109,16 @@ public final class Popup {
 
     private static void placeCentered(Context context, Window window, int maxDp, float frac) {
         if (window == null) return;
+        if (m3() && Design.margy()) {
+            InkWell.wide(window.getDecorView(), Math.max(maxDp, 320) + (maxDp > 350 ? 0 : 6), 4);
+            return;
+        }
         WindowManager.LayoutParams params = window.getAttributes();
         int screenW = context.getResources().getDisplayMetrics().widthPixels;
         if (m3()) {
             window.getDecorView().setPadding(0, 0, 0, 0);
-            params.width = Math.min(dp(context, Math.max(maxDp, 320)), screenW - dp(context, 48));
+            params.width = Design.margy() ? Math.min(dp(context, Math.max(maxDp, 320) + 36), screenW - dp(context, 8))
+                    : Math.min(dp(context, Math.max(maxDp, 320)), screenW - dp(context, 48));
         } else {
             params.width = Math.min(dp(context, maxDp), (int) (screenW * frac));
         }
@@ -918,13 +1136,15 @@ public final class Popup {
         if (!m3()) return;
         M3Type.headlineSmall(head);
         head.setGravity(Gravity.START);
+        if (Design.margy()) { Ink.head(head, 28); head.setGravity(Gravity.CENTER_HORIZONTAL); }
     }
 
     private static void supporting(TextView body, Skin skin) {
         if (!m3()) return;
         M3Type.bodyMedium(body);
-        body.setTextColor(Design.m3OnSurfaceVariant(skin));
-        body.setGravity(Gravity.START);
+        if (Design.margy()) { M3Type.line(body, 15.5f, 0f); body.setLineSpacing(0f, 1.12f); }
+        body.setTextColor(Design.margy() ? Ink.dim() : Design.m3OnSurfaceVariant(skin));
+        body.setGravity(Design.margy() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
     }
 
     /** The small button: 40 tall, label large. */

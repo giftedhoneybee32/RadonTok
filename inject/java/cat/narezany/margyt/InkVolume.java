@@ -11,7 +11,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.view.Gravity;
-import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -45,7 +44,7 @@ final class InkVolume {
 
     static boolean mine(KeyEvent event) {
         int code = event.getKeyCode();
-        return (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && !Version.LITE && on();
+        return (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && Design.margy() && !Version.LITE && on();
     }
 
     private static AudioManager sound(Context context) {
@@ -59,7 +58,7 @@ final class InkVolume {
     }
 
     static boolean hear(Context context, KeyEvent event) {
-        return mine(event) && turn(activity(context), event, false, 0);
+        return mine(event) && turn(Ink.activity(context), event, false, 0);
     }
 
     static boolean turn(Activity activity, KeyEvent event, boolean taken, int before) {
@@ -130,8 +129,8 @@ final class InkVolume {
         private static final float TOP = 6f, FOOT = 262f, HIGH = 78f, LOW = 190f;
 
         private final AudioManager sound;
-        private final Spring open = new Spring(0f, 210f, 16f), level = new Spring(0f, 190f, 19f),
-                held = new Spring(0f, 260f, 22f), kick = new Spring(0f, 260f, 11f);
+        private final Ink.Spring open = new Ink.Spring(0f, 210f, 16f), level = new Ink.Spring(0f, 190f, 19f),
+                held = new Ink.Spring(0f, 260f, 22f), kick = new Ink.Spring(0f, 260f, 11f);
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), words = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private final Drawable mark;
@@ -141,7 +140,7 @@ final class InkVolume {
             wake();
         };
 
-        private final Loop loop = new Loop() {
+        private final Ink.Loop loop = new Ink.Loop() {
             @Override boolean step(float dt) {
                 open.step(dt);
                 level.step(dt);
@@ -162,11 +161,11 @@ final class InkVolume {
             super(context);
             this.sound = sound;
             d = getResources().getDisplayMetrics().density;
-            mark = SettingsGlyph.make("volume_up", Skin.CYAN);
-            words.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            mark = Ink.glyph(context, "volume_up", Ink.dim());
+            words.setTypeface(Ink.head(context));
             words.setTextAlign(Paint.Align.CENTER);
             words.setTextSize(25f);
-            words.setColor(Color.WHITE);
+            words.setColor(Ink.milk());
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             setContentDescription(Local.of("Громкость"));
@@ -210,7 +209,7 @@ final class InkVolume {
                 case MotionEvent.ACTION_MOVE: {
                     removeCallbacks(away);
                     held.to = 1f;
-                    float now = clamp((LOW - event.getY() / d) / (LOW - HIGH), 0f, 1f);
+                    float now = Ink.clamp((LOW - event.getY() / d) / (LOW - HIGH), 0f, 1f);
                     int most = Math.max(1, sound.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), step = Math.round(now * most);
                     try {
                         if (step != sound.getStreamVolume(AudioManager.STREAM_MUSIC)) sound.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0);
@@ -232,19 +231,19 @@ final class InkVolume {
         }
 
         private static float ease(float x) {
-            float t = clamp(x, 0f, 1f);
+            float t = Ink.clamp(x, 0f, 1f);
             return t * t * t * (t * (6f * t - 15f) + 10f);
         }
 
         private float out(float y) {
-            float shoulder = Math.min(ease((y - TOP) / 92f), ease((FOOT - y) / 92f)), at = mix(LOW, HIGH, level.x) - kick.x * .5f, near = (y - at) / 26f;
+            float shoulder = Math.min(ease((y - TOP) / 92f), ease((FOOT - y) / 92f)), at = Ink.mix(LOW, HIGH, level.x) - kick.x * .5f, near = (y - at) / 26f;
             return Math.max(0f, open.x) * ((60f + 8f * held.x) * shoulder + (5f + 7f * held.x) * (float) Math.exp(-near * near) * Math.min(1f, shoulder * 1.6f));
         }
 
         private void line(float from, float to, float wide) {
             path.rewind();
             for (int i = 0; i <= 48; i++) {
-                float y = mix(from, to, i / 48f), x = wide - out(y);
+                float y = Ink.mix(from, to, i / 48f), x = wide - out(y);
                 if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
             }
         }
@@ -257,26 +256,26 @@ final class InkVolume {
             path.rewind();
             path.moveTo(wide + 2f, TOP);
             for (int i = 0; i <= 90; i++) {
-                float y = mix(TOP, FOOT, i / 90f);
+                float y = Ink.mix(TOP, FOOT, i / 90f);
                 path.lineTo(wide - out(y), y);
             }
             path.lineTo(wide + 2f, FOOT);
             path.close();
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Skin.CARD);
+            paint.setColor(Ink.body());
             canvas.drawPath(path, paint);
-            float seen = clamp((open.x - .45f) / .4f, 0f, 1f), now = clamp(level.x, 0f, 1f);
+            float seen = Ink.clamp((open.x - .45f) / .4f, 0f, 1f), now = Ink.clamp(level.x, 0f, 1f);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(5f);
-            paint.setColor(0xFF475569);
+            paint.setColor(Ink.wire());
             paint.setAlpha(Math.round(255 * seen));
             line(LOW, HIGH, wide);
             canvas.drawPath(path, paint);
             if (now > .004f) {
                 paint.setStrokeWidth(6f + 2.5f * held.x);
-                paint.setColor(Skin.CYAN);
+                paint.setColor(Ink.rim());
                 paint.setAlpha(Math.round(255 * seen));
-                line(LOW, mix(LOW, HIGH, now), wide);
+                line(LOW, Ink.mix(LOW, HIGH, now), wide);
                 canvas.drawPath(path, paint);
             }
             float cx = wide - 27f * Math.max(0f, open.x), cy = (TOP + FOOT) / 2f;
@@ -288,66 +287,4 @@ final class InkVolume {
             canvas.restore();
         }
     }
-    static android.app.Activity activity(Context context) {
-        for (int i = 0; i < 8 && context != null; i++) {
-            if (context instanceof android.app.Activity) return (android.app.Activity) context;
-            context = context instanceof android.content.ContextWrapper ? ((android.content.ContextWrapper) context).getBaseContext() : null;
-        }
-        return null;
-    }
-
-    static float mix(float a, float b, float t) { return a + (b - a) * t; }
-
-    static float clamp(float x, float a, float b) { return Math.max(a, Math.min(b, x)); }
-
-    static final class Spring {
-        float x, v, to, k, c;
-
-        Spring(float x, float k, float c) {
-            this.x = x;
-            this.to = x;
-            this.k = k;
-            this.c = c;
-        }
-
-        void step(float dt) {
-            float h = dt / 4f, drag = c;
-            for (int i = 0; i < 4; i++) {
-                v += (k * (to - x) - drag * v) * h;
-                x += v * h;
-            }
-        }
-
-        void snap() { x = to; v = 0; }
-
-        boolean still(float e) { return Math.abs(to - x) < e && Math.abs(v) < e * 8f; }
-    }
-
-    abstract static class Loop implements Choreographer.FrameCallback {
-        private long last;
-        private boolean running;
-
-        void wake() {
-            if (running) return;
-            running = true;
-            last = 0;
-            Choreographer.getInstance().postFrameCallback(this);
-        }
-
-        void stop() {
-            running = false;
-            Choreographer.getInstance().removeFrameCallback(this);
-        }
-
-        @Override public void doFrame(long now) {
-            if (!running) return;
-            float dt = last == 0 ? 1f / 60f : Math.min(.033f, (now - last) / 1e9f);
-            last = now;
-            if (step(dt)) Choreographer.getInstance().postFrameCallback(this);
-            else running = false;
-        }
-
-        abstract boolean step(float dt);
-    }
-
 }

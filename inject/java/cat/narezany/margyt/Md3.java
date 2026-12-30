@@ -75,12 +75,12 @@ final class Md3 {
         if (Version.LITE) return false;
         // the rounded icons are gone from the settings since 2.1.0, and with them
         // the icons themselves, for whoever had switched them on
-        if (which == ICONS) return false;
+        if (which == ICONS || Design.margy() || Design.plain()) return false;
         Boolean known = ON[which];
         if (known != null) return known;
         Context context = Margy.context();
-        if (context == null) return which == PROFILE || which == INBOX;
-        boolean value = which == PROFILE || which == INBOX;
+        if (context == null) return which == FEED || which == PROFILE || which == INBOX;
+        boolean value = which == FEED || which == PROFILE || which == INBOX;
         try {
             value = context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getBoolean(KEYS[which], value);
         } catch (Throwable ignored) {
@@ -274,8 +274,8 @@ final class Md3 {
      * on the collector. The view keeps the shape alive as long as it is
      * worth keeping.
      */
-    private static final java.util.WeakHashMap<View, java.lang.ref.WeakReference<Shape>> WORN =
-            new java.util.WeakHashMap<View, java.lang.ref.WeakReference<Shape>>();
+    private static final java.util.Map<View, java.lang.ref.WeakReference<Shape>> WORN =
+            new ViewMap<>();
 
     /**
      * The colour of the page a view lies on: the nearest thing behind it that
@@ -434,6 +434,12 @@ final class Md3 {
 
     // ---------------------------------------------------- the feed's buttons
 
+    private static final java.util.Map<View, Integer> SLOTS = new ViewMap<>();
+
+    static void redress() {
+        for (java.util.Map.Entry<View, Integer> one : new java.util.ArrayList<>(SLOTS.entrySet())) if (one.getKey() != null && one.getKey().isAttachedToWindow()) InkFeed.slot(one.getKey(), one.getValue());
+    }
+
     /** Keep the optional icon set, with no cards behind the video's action rail. */
     static void rail(View slot, int which) {
         try {
@@ -441,6 +447,8 @@ final class Md3 {
             forgetIcons(slot, 0);
             icons(slot, which);
             strip(slot);
+            SLOTS.put(slot, which);
+            if (Design.margy()) InkFeed.slot(slot, which);
         } catch (Throwable error) {
             Diary.detail("md3: rail: " + error);
         }
@@ -659,17 +667,18 @@ final class Md3 {
 
     // ---------------------------------------------------------- one screen
 
-    private static final int WATCHED = 0x4D617251;
+    private static final int WATCHED = 0x4D617251, SETTLED = 0x7e0c08f1;
     private static final long QUIET = 350L;
 
     private static final class Screen implements ViewTreeObserver.OnGlobalLayoutListener, ViewTreeObserver.OnPreDrawListener {
+        final Pace pace = new Pace(0L, 24);
         final WeakReference<View> root;
         long looked;
         boolean owed;
         /** Lists whose rows come and go without the screen being laid out. */
         WeakReference<ViewGroup> rows = new WeakReference<ViewGroup>(null), cells = new WeakReference<ViewGroup>(null);
         WeakReference<ViewGroup> feedTabs = new WeakReference<ViewGroup>(null);
-        final java.util.WeakHashMap<ViewGroup, Integer> strips = new java.util.WeakHashMap<>();
+        final java.util.Map<ViewGroup, Integer> strips = new ViewMap<>();
         int rowsSeen, cellsSeen, tabChosen = -2, feedChosen = -2;
         final Runnable later = () -> {
             owed = false;
@@ -685,10 +694,10 @@ final class Md3 {
             View view = root.get();
             if (view == null) return;
             long now = SystemClock.uptimeMillis();
-            if (now - looked < QUIET) {
+            if (now - looked < QUIET || !pace.ready() || Calm.swiping()) {
                 if (!owed) {
                     owed = true;
-                    view.postDelayed(later, QUIET - (now - looked) + 20);
+                    view.postDelayed(later, pace.rest(Math.max(200L, QUIET - (now - looked) + 20)));
                 }
                 return;
             }
@@ -699,12 +708,15 @@ final class Md3 {
             View view = root.get();
             if (view == null || !view.isAttachedToWindow()) return;
             looked = SystemClock.uptimeMillis();
+            long begun = pace.start();
             try {
                 names(view.getContext());
                 visit(view, 0, false);
                 FeedRail.restyle();
             } catch (Throwable error) {
                 Diary.detail("md3: " + error);
+            } finally {
+                pace.done(begun);
             }
         }
 
@@ -712,13 +724,11 @@ final class Md3 {
         public boolean onPreDraw() {
             try {
                 InboxMd3.frame();
+                InkFeed.frame();
                 FeedRail.icons();
                 recolour();
-                // Every row there is, every frame: which of them begins a group
-                // and which ends one changes as the list is scrolled, and there
-                // are a dozen of them.
                 ViewGroup list = rows.get();
-                if (list != null && list.isAttachedToWindow()) {
+                if (list != null && list.isAttachedToWindow() && list.isShown() && InkTok.stirred(list, SETTLED)) {
                     int many = list.getChildCount();
                     for (int i = 0; i < many; i++) {
                         View child = list.getChildAt(i);
@@ -737,7 +747,7 @@ final class Md3 {
                     }
                 }
                 ViewGroup grid = cells.get();
-                if (grid != null && grid.isAttachedToWindow() && grid.getChildCount() > 0) {
+                if (grid != null && grid.isAttachedToWindow() && grid.getChildCount() > 0 && grid.isShown() && InkTok.stirred(grid, SETTLED)) {
                     if (grid.getChildCount() != cellsSeen) {
                         cellsSeen = grid.getChildCount();
                         for (int i = 0; i < grid.getChildCount(); i++) cell(grid.getChildAt(i));
@@ -750,7 +760,7 @@ final class Md3 {
                 boolean again = tabChosen == -2;
                 tabChosen = 0;
                 for (ViewGroup one : new java.util.ArrayList<>(strips.keySet())) {
-                    if (one == null || !one.isAttachedToWindow()) continue;
+                    if (one == null || !one.isAttachedToWindow() || !again && !one.isShown()) continue;
                     int chosen = chosenIn(one);
                     Integer was = strips.get(one);
                     if (again || was == null || chosen != was) {
@@ -857,12 +867,21 @@ final class Md3 {
             if (!(words instanceof ViewGroup) || ((ViewGroup) words).getChildCount() < 2) return;
             ViewGroup strip = (ViewGroup) words;
             Md3.strip(window);
+            if (Design.margy() && !Version.LITE) {
+                for (int i = 0; i < strip.getChildCount(); i++) Md3.strip(strip.getChildAt(i));
+                underline(strip, false);
+                InkFeed.tabs(strip);
+                feedTabs = new WeakReference<ViewGroup>(null);
+                return;
+            }
             if (!on(FEED)) {
+                InkFeed.release(strip);
                 for (int i = 0; i < strip.getChildCount(); i++) Md3.strip(strip.getChildAt(i));
                 underline(strip, true);
                 feedTabs = new WeakReference<ViewGroup>(null);
                 return;
             }
+            InkFeed.release(strip);
             if (feedTabs.get() != strip) {
                 feedTabs = new WeakReference<ViewGroup>(strip);
                 feedChosen = -2;
@@ -908,22 +927,62 @@ final class Md3 {
         }
     }
 
-    private static void styleNativeProfileIndicator(ViewGroup holder, ViewGroup strip) {
-        int primary = Design.m3Primary(onDark(holder));
-        float unit = holder.getResources().getDisplayMetrics().density;
-        int h = Math.max(2, Math.round(3f * unit));
+    private static final int IND_STYLE = 0x4D33494E;
+
+    private static Drawable indicator(ViewGroup holder, int primary, float unit, int h, boolean dark) {
+        int style = Design.glass() ? 1 : Design.fluent() ? 2 : 0;
         Object cached = holder.getTag(IND);
-        android.graphics.drawable.GradientDrawable shape;
-        if (cached instanceof android.graphics.drawable.GradientDrawable) {
-            shape = (android.graphics.drawable.GradientDrawable) cached;
+        if (cached instanceof Drawable && Integer.valueOf(style).equals(holder.getTag(IND_STYLE))) {
+            if (cached instanceof android.graphics.drawable.GradientDrawable && style == 0)
+                ((android.graphics.drawable.GradientDrawable) cached).setColor(primary);
+            return (Drawable) cached;
+        }
+        Drawable made;
+        if (style == 1) {
+            android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable();
+            thumb.setCornerRadius(999f * unit);
+            thumb.setColor(dark ? 0x2EFFFFFF : 0x1A000000);
+            thumb.setStroke(Math.max(1, Math.round(unit)), dark ? 0x59FFFFFF : 0x26000000);
+            made = thumb;
+        } else if (style == 2) {
+            android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
+            line.setCornerRadius(h);
+            line.setColor(primary);
+            android.graphics.drawable.LayerDrawable centred = new android.graphics.drawable.LayerDrawable(new Drawable[]{line});
+            centred.setLayerGravity(0, android.view.Gravity.CENTER);
+            centred.setLayerWidth(0, Math.round(18f * unit));
+            centred.setLayerHeight(0, h);
+            made = centred;
         } else {
-            shape = new android.graphics.drawable.GradientDrawable();
+            android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
             float r = h;
             shape.setCornerRadii(new float[] {r, r, r, r, 0f, 0f, 0f, 0f});
             shape.setSize(-1, h);
-            holder.setTag(IND, shape);
+            shape.setColor(primary);
+            made = shape;
         }
-        shape.setColor(primary);
+        holder.setTag(IND, made);
+        holder.setTag(IND_STYLE, style);
+        return made;
+    }
+
+    private static void styleNativeProfileIndicator(ViewGroup holder, ViewGroup strip) {
+        boolean dark = onDark(holder);
+        int primary = Design.m3Primary(dark);
+        float unit = holder.getResources().getDisplayMetrics().density;
+        int h = Math.max(2, Math.round(3f * unit));
+        Drawable shape = indicator(holder, primary, unit, h, dark);
+        if (Design.glass()) {
+            if (!(holder.getBackground() instanceof Face)) holder.setBackground(Face.control(Design.m3SurfaceContainer(dark), 24f * unit));
+        } else if (holder.getBackground() instanceof Face) {
+            holder.setBackground(null);
+        }
+        if (Design.glass()) {
+            invokeInt(holder, "setSelectedTabIndicatorGravity", 3);
+            primary = dark ? 0x2EFFFFFF : 0x1A000000;
+        } else {
+            invokeInt(holder, "setSelectedTabIndicatorGravity", 0);
+        }
         invokeInt(holder, "setSelectedTabIndicatorColor", primary);
         invokeInt(holder, "setSelectedTabIndicatorCornerRadius", h);
         invokeInt(strip, "setSelectedIndicatorColor", primary);
@@ -941,7 +1000,7 @@ final class Md3 {
                     shape.setBounds(current.getBounds());
                 }
                 holder.getClass().getMethod("setSelectedTabIndicator", Drawable.class).invoke(holder, shape);
-                invokeInt(holder, "setSelectedTabIndicatorHeight", h);
+                invokeInt(holder, "setSelectedTabIndicatorHeight", Design.glass() ? holder.getHeight() : h);
                 if (shape.getBounds().isEmpty()) strip.requestLayout();
             }
         } catch (Throwable ignored) {
@@ -978,6 +1037,27 @@ final class Md3 {
             } else {
                 strip(tab);
             }
+        }
+    }
+
+    private static final java.util.IdentityHashMap<Class<?>, java.lang.reflect.Method> LINES = new java.util.IdentityHashMap<>();
+
+    static void hideLine(ViewGroup strip) {
+        try {
+            java.lang.reflect.Method ask = LINES.get(strip.getClass());
+            if (ask == null) {
+                if (LINES.containsKey(strip.getClass())) return;
+                try { ask = strip.getClass().getMethod("getMSelectedIndicatorPaint"); } catch (NoSuchMethodException none) { }
+                LINES.put(strip.getClass(), ask);
+                if (ask == null) return;
+            }
+            Object paint = ask.invoke(strip);
+            if (!(paint instanceof Paint) || ((Paint) paint).getAlpha() == 0) return;
+            ((Paint) paint).setAlpha(0);
+            ((Paint) paint).clearShadowLayer();
+            strip.invalidate();
+        } catch (Throwable error) {
+            Diary.detail("ink line: " + error);
         }
     }
 
@@ -1063,7 +1143,8 @@ final class Md3 {
         @Override
         public void getOutline(View view, Outline outline) {
             float unit = view.getResources().getDisplayMetrics().density;
-            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 12f * unit);
+            float radius = Design.glass() ? 0f : Design.fluent() ? 4f : 12f;
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius * unit);
         }
     };
 
@@ -1133,7 +1214,7 @@ final class Md3 {
             String name = activity.getClass().getName();
             // someone else's profile opens in a screen of its own
             if (!name.endsWith(".SplashActivity") && !name.endsWith(".MainActivity")
-                    && !name.endsWith(".UserProfileHostActivity")) return;
+                    && !name.endsWith(".UserProfileHostActivity") && !name.endsWith(".DetailActivity")) return;
             View root = activity.getWindow().getDecorView();
             Object known = root.getTag(WATCHED);
             Screen screen;

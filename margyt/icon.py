@@ -143,29 +143,14 @@ class Icon:
             return
         for value in values:
             if value.kind in COLOUR_TYPES:
-                self.arsc.set_value(value, value.kind, artwork.GRAPHITE)
-                self.log.append("    <%s> a colour, repainted graphite" % layer)
+                self.arsc.set_value(value, value.kind, artwork.MINT)
+                self.log.append("    <%s> a colour, repainted mint" % layer)
                 continue
             path = self.arsc.file_path(value)
             if path is None:
                 self.log.append("    <%s> 0x%08x: not a file" % (layer, res_id))
                 continue
             self._replace_file(path, value, layer)
-
-
-def replace_splash(apk):
-    """TikTok 47.9.3 main window and cold start layer lists."""
-    for layout, image, expected in (("res/a/ayr.xml", "res/c/a3r.png", 0x7F040F24),
-                                    ("res/a/bj5.xml", "res/c/u4.png", 0x7F040CEC)):
-        tree = Axml.parse(apk.read(layout))
-        if not any(a.data == expected for n in tree.elements("bitmap") for a in n.attributes):
-            raise ValueError("Unexpected launch drawable " + layout)
-        solid, = tree.elements("solid")
-        colour, = solid.attributes
-        colour.kind, colour.data = 0x1C, artwork.GRAPHITE
-        apk.replace(layout, tree.build())
-        apk.replace(image, artwork.render(288))
-    apk.replace("res/a/bj0.png", artwork.render(120))
 
 
 def replace_everywhere(apk: Apk, arsc: Arsc, manifest: Axml, master_png: bytes, raster=None) -> List[str]:

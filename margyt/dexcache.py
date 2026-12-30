@@ -43,7 +43,7 @@ from . import dexpatch
 from .dexpatch import Smali
 
 #: bumped when what is kept changes shape, so nothing old is read as new
-SHAPE = "4"
+SHAPE = "3"
 
 #: something not asked for in this long is not coming back: an old TikTok,
 #: or rules nobody builds with any more
@@ -139,7 +139,7 @@ def prune(root: Optional[str] = None) -> None:
 
 def _pieces(dex: bytes, dex_sha: str, smali: Smali, root: str, scratch: str) -> str:
     """The dex taken apart and untouched, made once and kept."""
-    home = os.path.join(root, "pieces", "%s-a%d-%s" % (dex_sha[:40], smali.api, SHAPE))
+    home = os.path.join(root, "pieces", "%s-a%d" % (dex_sha[:40], smali.api))
     mark = os.path.join(home, "whole")
     tree = os.path.join(home, "smali")
     if os.path.exists(mark):
@@ -177,9 +177,6 @@ def _copy(tree: str, into: str) -> None:
     """
     shutil.rmtree(into, ignore_errors=True)
     os.makedirs(os.path.dirname(into), exist_ok=True)
-    if not shutil.which("cp"):
-        shutil.copytree(tree, into)
-        return
     done = subprocess.run(["cp", "-a", "--reflink=auto", tree, into],
                           capture_output=True, text=True)
     if done.returncode != 0:
@@ -292,21 +289,7 @@ def one(job: dict) -> Tuple[str, Optional[str], Dict[str, int], str]:
             said = "rewritten as before, not reassembled"
         else:
             dex_out = os.path.join(scratch, "out.dex")
-            hashed = os.path.isfile(os.path.join(room, ".hashed"))
-            if not hashed:
-                smali.assemble(room, dex_out)
-            else:
-                # Reuse every untouched ClassDef directly from the original DEX.
-                source = os.path.join(scratch, "original.dex")
-                with open(source, "wb") as handle:
-                    handle.write(dex)
-                edits = os.path.join(scratch, "edits")
-                os.makedirs(edits)
-                for i, path in enumerate(written):
-                    shutil.copyfile(path, os.path.join(edits, "%d.smali" % i))
-                delta = os.path.join(scratch, "edits.dex")
-                smali.assemble(edits, delta)
-                smali.classes("merge", source, delta, dex_out)
+            smali.assemble(room, dex_out)
             with open(dex_out, "rb") as handle:
                 patched = handle.read()
             if dexpatch.dex_format(patched) != dexpatch.dex_format(dex):
@@ -314,8 +297,6 @@ def one(job: dict) -> Tuple[str, Optional[str], Dict[str, int], str]:
                     "%s came back as dex %s, it went in as dex %s -- an Android old "
                     "enough to be in the apk's minSdk would refuse to load it"
                     % (name, dexpatch.dex_format(patched), dexpatch.dex_format(dex)))
-            if hashed:
-                dexpatch.check_classes(name, dex, patched)
             _save(out, patched)
             said = "reassembled"
         _save(answer_path, json.dumps({"counts": counts, "outcome": outcome})
@@ -364,7 +345,6 @@ def patch_all(dexes: Dict[str, bytes], jar: str, api: int, workspace: str,
                 if path:
                     with open(path, "rb") as handle:
                         patched = handle.read()
-                    dexpatch.check_classes(name, dexes[name], patched)
                 found[name] = (patched, counts)
                 say("%s: %s (%d of %d, %ds)" % (name, said, len(found), len(names),
                                                  time.time() - started))

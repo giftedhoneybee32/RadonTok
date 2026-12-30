@@ -213,6 +213,7 @@ public final class AppearanceColors {
     }
 
     private static void repaintText(View view, int depth, int[] visited) {
+        if (SystemBars.is(view)) return;
         if (view == null || depth > 40 || ++visited[0] > 12000) return;
         look(view);
         if (view instanceof ViewGroup) {
@@ -516,7 +517,7 @@ public final class AppearanceColors {
     }
 
     public static String label(String role) {
-        String language = Locale.getDefault().getLanguage();
+        String language = Text.language();
         boolean russian = "ru".equals(language);
         boolean ukrainian = "uk".equals(language);
         if (ACCENT.equals(role)) return russian ? "Цвет акцента" : ukrainian ? "Колір акценту" : "Accent color";

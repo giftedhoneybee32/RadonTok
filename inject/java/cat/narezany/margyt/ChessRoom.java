@@ -66,8 +66,43 @@ final class ChessRoom extends Dialog {
     private ChessBoard board;
     private TextView status,ownScore,peerScore;
 
+    private static boolean showing;
+    private static java.lang.ref.WeakReference<ChessRoom> last=new java.lang.ref.WeakReference<>(null);
+
     static void open(SettingsActivity activity){
-        if(!activity.isFinishing()&&!activity.isDestroyed())new ChessRoom(activity).show();
+        if(activity.isFinishing()||activity.isDestroyed())return;
+        ChessRoom made=new ChessRoom(activity);
+        last=new java.lang.ref.WeakReference<>(made);
+        showing=true;
+        int before=activity.getRequestedOrientation();
+        activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+        made.setOnDismissListener(gone->{
+            if(activity.isChangingConfigurations())return;
+            showing=false;
+            if(!activity.isDestroyed())activity.setRequestedOrientation(before);
+        });
+        made.show();
+    }
+
+    static void closing(SettingsActivity activity){
+        ChessRoom old=last.get();
+        if(old!=null&&showing&&activity.isChangingConfigurations())try{old.dismiss();}catch(RuntimeException gone){Diary.detail("chess: "+gone);}
+    }
+
+    private void resume(int bot){
+        String saved=prefs.getString(saveKey,"");
+        if(saved.startsWith(bot+":"))startBot(bot,saved.substring(2));
+    }
+
+    static void turned(SettingsActivity activity){
+        if(!showing)return;
+        ChessRoom old=last.get();
+        int screen=old==null?0:old.screen,level=old==null?-1:old.level;
+        activity.getWindow().getDecorView().post(()->{
+            open(activity);
+            ChessRoom now=last.get();
+            if(now!=null&&screen==2&&level>=0)now.resume(level);
+        });
     }
 
     private ChessRoom(SettingsActivity activity){

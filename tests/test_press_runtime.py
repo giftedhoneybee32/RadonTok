@@ -1,4 +1,5 @@
 import os
+import re
 import unittest
 
 from test_calm_runtime import MOD, run
@@ -8,7 +9,7 @@ STUBS = {
         " public void translate(float x, float y) {} public void scale(float x, float y) {} public int saveLayerAlpha(float l, float t, float r, float b, int a) { return 1; }"
         " public void drawPath(Path p, Paint q) {} public void drawCircle(float x, float y, float r, Paint p) {} public boolean clipPath(Path p) { return true; }"
         " public void drawRect(float l, float t, float r, float b, Paint p) {} public void rotate(float a) {} }",
-    "android/graphics/Rect.java": "package android.graphics; public class Rect { public void set(int l, int t, int r, int b) {} }",
+    "android/graphics/Rect.java": "package android.graphics; public class Rect { public int left, top, right, bottom; public Rect() {} public Rect(int l, int t, int r, int b) { left = l; top = t; right = r; bottom = b; } public void set(int l, int t, int r, int b) {} }",
     "android/graphics/ColorFilter.java": "package android.graphics; public class ColorFilter {}",
     "android/graphics/PixelFormat.java": "package android.graphics; public class PixelFormat { public static final int TRANSLUCENT = -3; }",
     "android/graphics/Path.java": "package android.graphics; public class Path { public void reset() {} public void rewind() {} public void moveTo(float x, float y) {} public void lineTo(float x, float y) {}"
@@ -20,7 +21,7 @@ STUBS = {
         " public final void record(android.graphics.Canvas c) { if (recording) throw new IllegalStateException(\"Recording currently in progress\"); recording = true; try { draw(c); } finally { recording = false; } } }",
     "android/graphics/drawable/LayerDrawable.java": "package android.graphics.drawable; public class LayerDrawable extends Drawable { final Drawable[] all; public LayerDrawable(Drawable[] a) { all = a; }"
         " public void draw(android.graphics.Canvas c) { for (Drawable one : all) one.draw(c); } public void setAlpha(int a) {} public void setColorFilter(android.graphics.ColorFilter f) {} public int getOpacity() { return -3; } }",
-    "android/view/View.java": "package android.view; import android.graphics.drawable.Drawable; public class View { public int w = 100, h = 40, shown; public ViewGroup root; Drawable back; Object tag; float alpha = 1f, veil = 1f;"
+    "android/view/View.java": "package android.view; import android.graphics.drawable.Drawable; public class View { public android.graphics.Rect clip; public android.graphics.Rect getClipBounds() { return clip; } public Object getParent() { return null; } public int w = 100, h = 40, shown; public ViewGroup root; Drawable back; Object tag; float alpha = 1f, veil = 1f;"
         " public static class Metrics { public float density = 1f; } public static class Res { public Metrics getDisplayMetrics() { return new Metrics(); } } public Res getResources() { return new Res(); }"
         " public Object getTag(int k) { return tag; } public void setTag(int k, Object v) { tag = v; } public Drawable getBackground() { return back; } public void setBackground(Drawable d) { back = d; }"
         " public int getWidth() { return w; } public int getHeight() { return h; } public View getRootView() { return root; } public boolean isAttachedToWindow() { return true; } public boolean isShown() { return true; } public boolean isPressed() { return false; }"
@@ -86,6 +87,18 @@ public class Run {
         fell = "none";
         try { frame(root, view); } catch (IllegalStateException error) { fell = error.getMessage().replace(' ', '_'); }
         System.out.println("guard " + fell);
+        InkPress.up(false);
+        android.view.View hidden = new android.view.View();
+        hidden.root = root;
+        hidden.clip = %s;
+        int over = root.over.size();
+        InkPress.down(hidden, 5f, 5f);
+        System.out.println("hidden_tab " + (root.over.size() - over) + "," + (hidden.getTransitionAlpha() == 1f));
+        android.view.View whole = new android.view.View();
+        whole.root = root;
+        whole.clip = new android.graphics.Rect(0, 0, 100, 40);
+        InkPress.down(whole, 5f, 5f);
+        System.out.println("clipped_to_itself " + (root.over.size() - over));
     }
 }
 """
@@ -96,7 +109,9 @@ class PressTest(unittest.TestCase):
         files = dict(STUBS)
         with open(os.path.join(MOD, "InkPress.java"), encoding="utf-8") as handle:
             files["cat/narezany/margyt/InkPress.java"] = handle.read()
-        files["cat/narezany/margyt/Run.java"] = MAIN
+        with open(os.path.join(MOD, "NavBar.java"), encoding="utf-8") as handle:
+            nothing = re.search(r"NOTHING = (new android\.graphics\.Rect\([^)]*\));", handle.read()).group(1)
+        files["cat/narezany/margyt/Run.java"] = MAIN.replace("hidden.clip = %s;", "hidden.clip = " + nothing + ";")
         got = run(files, "Run")
         print(got)
         self.assertEqual("none", got["fell"])
@@ -105,6 +120,8 @@ class PressTest(unittest.TestCase):
         self.assertEqual("2", got["shown"])
         self.assertEqual("0", got["after_over"])
         self.assertEqual("1.0", got["veil"])
+        self.assertEqual("0,true", got["hidden_tab"])
+        self.assertEqual("1", got["clipped_to_itself"])
 
 
 if __name__ == "__main__":

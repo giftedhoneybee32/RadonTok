@@ -50,7 +50,7 @@ public final class TypingAnim {
 
     static boolean on(String key) {
         SharedPreferences prefs = prefs();
-        return prefs == null ? ON.equals(key) : prefs.getBoolean(key, ON.equals(key));
+        return prefs != null && prefs.getBoolean(key, false);
     }
 
     static void set(String key, boolean value) {
@@ -168,7 +168,7 @@ public final class TypingAnim {
         float calm = Math.max(0f, Math.min(1f, t * 3.2f));
         float width = paint.measureText(letter);
         paint.setAlpha(Math.round(alpha * calm));
-        paint.setMaskFilter(look.blur && canvas.isHardwareAccelerated() ? blur(Math.round(size * 0.07f * (1f - Math.min(1f, t * 2f)))) : null);
+        paint.setMaskFilter(look.blur ? blur(Math.round(size * 0.07f * (1f - Math.min(1f, t * 2f)))) : null);
         canvas.save();
         canvas.translate(x, y);
         if (look.slide) canvas.translate(0f, size * 0.7f * (1f - e));
@@ -188,7 +188,7 @@ public final class TypingAnim {
         float e = 1f - (1f - t) * (1f - t);
         float width = paint.measureText(letter);
         paint.setAlpha(Math.round(alpha * (1f - t) * (1f - t)));
-        paint.setMaskFilter(look.blur && canvas.isHardwareAccelerated() ? blur(Math.max(1, Math.round(size * 0.2f * e))) : null);
+        paint.setMaskFilter(look.blur ? blur(Math.max(1, Math.round(size * 0.2f * e))) : null);
         canvas.save();
         canvas.translate(x, y - size * 0.4f * e);
         float s = 1f - 0.4f * e;
@@ -377,8 +377,6 @@ public final class TypingAnim {
 
         @Override
         public void draw(Canvas canvas) {
-            if (!view.hasWindowFocus() || !view.isFocused() || !view.isShown()
-                    || view.getWindowVisibility() != View.VISIBLE) return;
             long now = SystemClock.uptimeMillis();
             boolean again = false;
             Look look = null;

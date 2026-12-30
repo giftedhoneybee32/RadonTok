@@ -47,6 +47,7 @@ final class InkSet extends Drawable {
     private long scanned;
     private boolean dirty = true, failed;
     private int misses;
+    private final long born = SystemClock.uptimeMillis();
 
     static boolean wants(Activity activity) {
         return activity != null && activity.getClass().getName().endsWith(".SettingContainerActivity");
@@ -67,6 +68,12 @@ final class InkSet extends Drawable {
         InkTok.above(holder);
         holder.setForeground(made);
         shown = new WeakReference<>(made);
+    }
+
+    static boolean on(View root) {
+        InkSet one = shown.get();
+        View view = one == null ? null : one.compose.get();
+        return view != null && view.isAttachedToWindow() && view.getRootView() == root;
     }
 
     static void frame() {
@@ -98,11 +105,12 @@ final class InkSet extends Drawable {
         View view = compose.get();
         if (view == null || failed || !view.isAttachedToWindow() || !view.isShown()) return;
         long now = SystemClock.uptimeMillis();
-        if (dirty && now - scanned > 260L || now - scanned > 2600L && misses < 4) {
+        if (dirty && now - scanned > (heads.isEmpty() && now - born < 1500L ? 15L : 260L) || now - scanned > 2600L && misses < 4) {
             scanned = now;
             dirty = false;
             try {
                 scan(view);
+                if (heads.isEmpty() && now - born < 1500L) dirty = true;
             } catch (Throwable error) {
                 failed = true;
                 Diary.note("ink settings: " + error);
@@ -185,7 +193,7 @@ final class InkSet extends Drawable {
             if (tap && one.at.width() > wide * .7f) rows.add(one);
             else if (!tap && one.words != null && one.words.length() > 1) texts.add(one);
         }
-        if (rows.size() < 3) { misses++; dirty = misses < 4; return; }
+        if (rows.size() < 3) { if (SystemClock.uptimeMillis() - born > 1500L) misses++; dirty = misses < 4; return; }
         misses = 0;
         rows.sort((a, b) -> a.at.top - b.at.top);
         texts.sort((a, b) -> a.at.top - b.at.top);
