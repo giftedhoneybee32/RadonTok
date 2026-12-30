@@ -171,6 +171,7 @@ final class NavBar {
 
     /** After a backup is restored: read the setting again. */
     static void reloadSettings() {
+        RadonStyle.reset();
         enabled = null;
         classic = null;
     }
@@ -992,7 +993,7 @@ final class NavBar {
                     canvas.scale(pop, pop, centre, top + icon / 2f);
                     emblem(canvas, tab, centre - icon / 2f, top, icon, colour);
                     canvas.restore();
-                    if (tab.name != null) {
+                    if (!RadonStyle.get().icons && tab.name != null) {
                         words.setTextSize(11f * unit);
                         words.setTypeface(label());
                         words.setColor(colour);
@@ -1398,7 +1399,7 @@ final class NavBar {
             float pillH = Math.min(32f * unit, Math.max(26f * unit, rowH - 18f * unit));
             float labelSize = (compact ? 11f : 12f) * unit;
             float gap = (compact ? 2f : 3f) * unit;
-            float contentH = pillH + gap + labelSize;
+            float contentH = RadonStyle.get().icons ? pillH : pillH + gap + labelSize;
             float pillTop = Math.max(body.top + 3f * unit, body.centerY() - contentH / 2f);
             float pillCenterY = pillTop + pillH / 2f;
 
@@ -1442,7 +1443,7 @@ final class NavBar {
                     } else {
                         emblem(canvas, tab, iconLeft, iconTop, icon, iconColor);
                     }
-                    if (tab.name != null) {
+                    if (!RadonStyle.get().icons && tab.name != null) {
                         words.setTextSize(labelSize);
                         words.setTypeface(Typeface.create("sans-serif-medium", clamped > 0.5f ? Typeface.BOLD : Typeface.NORMAL));
                         words.setColor(mix(inactiveColor, activeText, clamped));
@@ -1509,7 +1510,7 @@ final class NavBar {
                     float start = centre - content / 2f;
                     int colour = mix(quiet, lit, tab.open);
                     emblem(canvas, tab, start, middle - icon / 2f, icon, colour);
-                    if (tab.name != null && tab.open > 0.05f && text > 0f) {
+                    if (!RadonStyle.get().icons && tab.name != null && tab.open > 0.05f && text > 0f) {
                         int clip = canvas.save();
                         canvas.clipRect(start + icon, body.top, Math.min(start + icon + gap + text, tab.right), body.bottom);
                         words.setTextSize(13f * unit * shrink);
@@ -1624,11 +1625,15 @@ final class NavBar {
          * name under it, and the chosen one in a lighter drop of glass, in the accent colour.
          */
         private void glassBar(Canvas canvas, int ink, int shell, int lit) {
-            float round = body.height() / 2f;
-            fill.setColor(shell);
-            if (!Design.draw(canvas, this, glassHost.get(), body, round, round, shell, 0)) {
-                fill.setColor(GlassTint.fallback(bright(shell)<.5f,GlassTint.get()));
-                canvas.drawRoundRect(body, round, round, fill);
+            RadonStyle style = RadonStyle.get();
+            float round = Math.min(body.height() / 2f, style.radius * unit);
+            if (style.bar < 100) {
+                int layer = style.bar == 0 ? -1 : canvas.saveLayerAlpha(body, (100 - style.bar) * 255 / 100);
+                if (!style.blur || !Design.draw(canvas, this, glassHost.get(), body, round, round, shell, 0)) {
+                    fill.setColor(style.blur ? GlassTint.fallback(bright(shell)<.5f,GlassTint.get()) : shell);
+                    canvas.drawRoundRect(body, round, round, fill);
+                }
+                if (layer >= 0) canvas.restoreToCount(layer);
             }
             boolean dark = NavBar.bright(ground) < .5f;
 
@@ -1663,7 +1668,7 @@ final class NavBar {
                 float lift = Float.isNaN(dropX) ? tab.open
                         : Math.max(0f, 1f - Math.abs(centre - dropX) / Math.max(1f, tab.right - tab.left));
                 int colour=mix(quiet,lit,lift);
-                boolean named = tab.name != null && tab.name.length() > 0;
+                boolean named = !RadonStyle.get().icons && tab.name != null && tab.name.length() > 0;
                 float iconTop = named ? body.centerY() - (icon + unit + label) / 2f : body.centerY() - icon / 2f;
                 if(hold>0&&lift>0){
                     int iconSave=canvas.save();

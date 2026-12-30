@@ -91,6 +91,9 @@ final class ShareFolders {
                     final ViewGroup row = rowAbove(label, actionRowId);
                     if (row == null || row.getTag(TAG_ACTIONS) != null) return;
                     row.setTag(TAG_ACTIONS, Boolean.TRUE);
+                    final ActionGutter gutter = new ActionGutter(row);
+                    row.addOnLayoutChangeListener(gutter);
+                    gutter.fit(row);
                     final ViewTreeObserver.OnPreDrawListener keep = new ViewTreeObserver.OnPreDrawListener() {
                         @Override public boolean onPreDraw() {
                             try {
@@ -107,6 +110,8 @@ final class ShareFolders {
                         @Override public void onViewDetachedFromWindow(View v) {
                             v.getViewTreeObserver().removeOnPreDrawListener(keep);
                             v.removeOnAttachStateChangeListener(this);
+                            v.removeOnLayoutChangeListener(gutter);
+                            gutter.restore(row);
                             v.setTag(TAG_ACTIONS, null);
                         }
                     });
@@ -116,6 +121,40 @@ final class ShareFolders {
                 }
             }
         });
+    }
+
+    // Native share targets are hosted outside SheetDialog. Reserve only the space
+    // missing from the host window and never accumulate padding across relayouts.
+    private static final class ActionGutter implements View.OnLayoutChangeListener {
+        final int left, right, bottom;
+        final int[] pos = new int[2];
+
+        ActionGutter(View row) {
+            left = row.getPaddingLeft();
+            right = row.getPaddingRight();
+            bottom = row.getPaddingBottom();
+        }
+
+        void fit(View row) {
+            if (row.getWidth() == 0 || row.getHeight() == 0) return;
+            View root = row.getRootView();
+            row.getLocationInWindow(pos);
+            android.graphics.Rect safe = SystemBars.safe(root.getRootWindowInsets());
+            int space = dp(row.getContext(), 12);
+            int l = Math.max(left, Math.max(space, safe.left + space - pos[0]));
+            int r = Math.max(right, Math.max(space, safe.right + space - (root.getWidth() - pos[0] - row.getWidth())));
+            int b = Math.max(bottom, safe.bottom + space - Math.max(0, root.getHeight() - pos[1] - row.getHeight()));
+            if (row.getPaddingLeft() != l || row.getPaddingRight() != r || row.getPaddingBottom() != b)
+                row.setPadding(l, row.getPaddingTop(), r, b);
+        }
+
+        void restore(View row) {
+            row.setPadding(left, row.getPaddingTop(), right, bottom);
+        }
+
+        public void onLayoutChange(View row, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+            fit(row);
+        }
     }
 
     private static ViewGroup rowAbove(View view, int id) {

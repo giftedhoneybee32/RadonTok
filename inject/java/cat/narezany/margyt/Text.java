@@ -1486,4 +1486,14 @@ final class Text {
     static String pick(String russian, String ukrainian, String english) {
         return Voice.said(RU ? russian : UK ? ukrainian : english);
     }
+    static final String HOLIDAY_THEMES = pick("Праздничные темы", "Святкові теми", "Holiday themes");
+    static final String REGION_OFF = pick("Регион устройства", "Регіон пристрою", "Device region");
+    static final String RADON_APPEARANCE = pick("Интерфейс и тема", "Інтерфейс і тема", "Interface and theme");
+    static final String HOLIDAY_AUTO = pick("Авто по дате", "Авто за датою", "By date");
+    static final String HOLIDAY_OFF = pick("Выключено", "Вимкнено", "Off");
+    static final String PREVIEW_THEMES = pick("Предпросмотр тем", "Попередній перегляд тем", "Preview themes");
+    static final String BUILD_AND_UPDATES = pick("Обновления и о сборке", "Оновлення та збірка", "Updates and build");
+    static final String BUILD_INFO = pick("О сборке", "Про збірку", "Build details");
+    static final String PROJECT_CREDITS = pick("Авторы и лицензия", "Автори та ліцензія", "Credits and license");
+    static final String OTHER_SETTINGS = pick("Прочие настройки", "Інші налаштування", "Other settings");
 }

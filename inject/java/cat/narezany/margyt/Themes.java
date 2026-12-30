@@ -208,7 +208,7 @@ public final class Themes {
         // before Android 12 there is none, and a theme that is on by default
         // and paints nothing but its own fallback is worse than no theme.
         boolean on = flag(KEY_ON, available());
-        boolean material = flag(KEY_MATERIAL, true);
+        boolean material = flag(KEY_MATERIAL, false);
         int chosenText = 0;
         int chosenBackground = 0;
         if (material) {
@@ -266,7 +266,7 @@ public final class Themes {
     /** Which ready theme is on now, -1 for none. Kept as picked, and dropped by any change made by hand. */
     public static int currentPreset() {
         SharedPreferences p = prefs();
-        if (p == null || !p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, true)) return -1;
+        if (p == null || !p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, false)) return -1;
         return p.getInt(KEY_PRESET, -1);
     }
 

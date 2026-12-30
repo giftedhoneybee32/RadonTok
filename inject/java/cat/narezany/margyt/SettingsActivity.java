@@ -1,5 +1,8 @@
 package cat.narezany.margyt;
 
+import cat.narezany.margyt.holiday.HolidayManager;
+import cat.narezany.margyt.holiday.HolidayTheme;
+import cat.narezany.margyt.update.ConfigUpdater;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -134,6 +137,7 @@ public class SettingsActivity extends Activity {
         if (shelves != null) return shelves;
         shelves = new Shelf[] {
             new Shelf(1, "style", "image", Local.of("Значок приложения"), "", Text.APPEARANCE),
+            new Shelf(1, "radon_visual", "tune", "Стиль RadonTok", "", "Стиль RadonTok"),
             new Shelf(1, "md3", "view_compact", Text.MD3_TIKTOK, Text.PAGE_MD3_NOTE, Text.MD3_TIKTOK),
             new Shelf(1, "theme", "contrast", Text.THEME, Text.PAGE_THEME_NOTE, Text.THEME),
             new Shelf(1, "font", "text_fields", Text.FONT, Text.PAGE_FONT_NOTE, Text.FONT),
@@ -805,25 +809,21 @@ public class SettingsActivity extends Activity {
         heroView = null;
         if (dock != null) { root.removeView(dock); dock = null; dockShown = false; }
         if (floatingSearch != null) { root.removeView(floatingSearch); floatingSearch = null; }
-        if (Design.fluent()) root.setBackground(mica()); else root.setBackgroundColor(skin.page);
-        homeHero = settingsGroup == 0 && !Version.LITE && !Design.frosted();
-        if (settingsGroup == 0 && !Version.LITE && Design.frosted() && searchQuery.length() == 0) {
-            glassHome();
-            showRestartBar();
-            if (built == null) android.os.Looper.myQueue().addIdleHandler(() -> { prebuild(); return false; });
-            return;
-        }
+        root.setBackgroundColor(skin.page);
+        homeHero = settingsGroup == 0 && !Version.LITE;
         if (homeHero && searchQuery.length() == 0) {
+            radonHeader();
             homePage();
-            if (moved && column.getChildAt(0) instanceof InkHead) ((InkHead) column.getChildAt(0)).from(inkBefore);
+            glassSearch();
             showRestartBar();
+            RadonStyle.fonts(column);
             if (built == null) android.os.Looper.myQueue().addIdleHandler(() -> { prebuild(); return false; });
             return;
         }
         if (Design.margy()) inkCap();
         if (homeHero) {
-            column.addView(Design.margy() ? margyHead(false) : heroCard());
-            column.addView(heroSearch());
+            radonHeader();
+            if (!Design.glass()) column.addView(heroSearch());
         } else column.addView(Design.margy() ? margyBar() : backArrow());
         if (moved && column.getChildAt(0) instanceof InkHead) ((InkHead) column.getChildAt(0)).from(inkBefore);
         if (settingsGroup == DONATE_PAGE) {
@@ -886,7 +886,6 @@ public class SettingsActivity extends Activity {
         final boolean searching = searchQuery.length() > 0;
         if (settingsGroup == 0 && !searching) {
             if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
-            if (!donateClosed && (!supporter() || bannerAlways())) column.addView(donateBanner());
             if (chessNotice == null) {
                 chessNotice = wrap(actionRow("group", ChessRoom.INVITE, ChessRoom.NOTE, () -> {
                     chessNotice.setVisibility(View.GONE);
@@ -931,10 +930,8 @@ public class SettingsActivity extends Activity {
             java.util.List<Found> index = harvest(contentStart);
             while (column.getChildCount() > contentStart) column.removeViewAt(contentStart);
             searchResults(index);
-            if (Design.glass() && settingsGroup == 0) {
-                column.addView(new View(this), new LinearLayout.LayoutParams(1, dp(90)));
-                glassSearch();
-            }
+            if (Design.glass() && settingsGroup == 0) glassSearch();
+            showRestartBar();
             return;
         }
         if (settingsGroup != 0 && open == null) showShelfOverview(contentStart);
@@ -1192,7 +1189,6 @@ public class SettingsActivity extends Activity {
         View season = Season.letter(this);
         if (season != null) column.addView(season);
         if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
-        if (!donateClosed && (!supporter() || bannerAlways())) column.addView(donateBanner());
 
         column.addView(section(Local.of("Разделы")));
         LinearLayout list = card();
@@ -1289,6 +1285,7 @@ public class SettingsActivity extends Activity {
         // 2.3.0: the accent is part of the theme now -- a ready theme brings its own, "own colours" has an accent row,
         // and the wallpaper switch takes the accent from the wallpaper with the rest; a separate page left them apart
 
+        radonVisuals();
         column.addView(section(Text.MD3_TIKTOK));
         LinearLayout loading = card();
         if (!Design.plain()) {
@@ -2216,8 +2213,13 @@ public class SettingsActivity extends Activity {
             restartBar = null;
             restartSymbol=null;restartWhy=null;restartAction=null;restartBackground=null;
         }
-        column.setPadding(0, 0, 0,
-                dp(32) + (pending ? dp(92) : 0));
+        // The root already owns the IME and system bars. Stack our floating controls once.
+        if (floatingSearch != null) {
+            FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) floatingSearch.getLayoutParams();
+            at.bottomMargin = dp(pending ? 104 : 12);
+            floatingSearch.setLayoutParams(at);
+        }
+        column.setPadding(0, 0, 0, dp((floatingSearch == null ? 32 : 86) + (pending ? 92 : 0)));
     }
 
     /** The restart bar floats: a rounded tonal container with the accent laid over it. */
@@ -5022,6 +5024,47 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    private void radonVisuals() {
+        RadonStyle s = RadonStyle.get();
+        column.addView(section("Стиль RadonTok"));
+        LinearLayout bar = card();
+        bar.addView(actionRow("palette", Text.ACCENT, String.format(Locale.ROOT,
+                "#%06X", Accent.colour() & 0xFFFFFF), this::chooseAccentColour));
+        if(Themes.available())bar.addView(liveToggleRow("palette","Системный акцент Material You",
+                Accent.isMaterial(),on->{Accent.setMaterial(on);NavBar.feedChanged();rebuildAfterSwitchAnimation();}));
+        bar.addView(subhead("Нижняя панель"));
+        bar.addView(liveToggleRow("view_compact", Text.NAV_CAPSULE, NavBar.isEnabled(),
+                on -> { NavBar.setEnabled(on); NavBar.feedChanged(); rebuildAfterSwitchAnimation(); }));
+        bar.addView(liveSlider("tune", "Прозрачность фона", s.bar, 100, 0, "%",
+                value -> RadonStyle.set(this, RadonStyle.BAR, value)));
+        bar.addView(liveSlider("tune", "Скругление углов", s.radius, 32, 0, " dp",
+                value -> RadonStyle.set(this, RadonStyle.ROUND, value)));
+        bar.addView(liveToggleRow("contrast", "Размытие фона", s.blur,
+                on -> RadonStyle.set(this, RadonStyle.BLUR, on)));
+        bar.addView(liveToggleRow("visibility_off", "Только иконки", s.icons,
+                on -> RadonStyle.set(this, RadonStyle.ICONS, on)));
+        column.addView(wrap(bar));
+        LinearLayout top = card();
+        top.addView(subhead("Верхняя панель"));
+        top.addView(liveToggleRow("view_compact", "Компактная шапка", s.compact,
+                on -> RadonStyle.set(this, RadonStyle.COMPACT, on)));
+        top.addView(liveToggleRow("visibility_off", "Скрыть LIVE", s.hideLive,
+                on -> RadonStyle.set(this, RadonStyle.LIVE, on)));
+        top.addView(liveSlider("tune", "Прозрачность фона шапки", s.header, 100, 0, "%",
+                value -> RadonStyle.set(this, RadonStyle.HEADER, value)));
+        column.addView(wrap(top));
+        LinearLayout rest = card();
+        String[] speeds = {"0.5×", "1×", "1.5×", "Без анимаций"};
+        rest.addView(actionRow("speed", "Скорость анимаций", speeds[s.speed], () ->
+                new ModDialog.Builder(this, skin).setTitle("Скорость анимаций")
+                        .setItems(speeds, (d, i) -> { RadonStyle.set(this, RadonStyle.SPEED, i); rebuild(); }).show()));
+        rest.addView(liveToggleRow("text_fields", "Компактный шрифт в настройках и чатах", s.small,
+                on -> { RadonStyle.set(this, RadonStyle.FONT, on); rebuildAfterSwitchAnimation(); }));
+        rest.addView(liveSlider("account_circle","Скругление аватарок",AvatarShape.rounding(this),100,0,"%",
+                value -> AvatarShape.rounding(this,value)));
+        column.addView(wrap(rest));
+    }
+
     private void chooseAccentColour() {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -5819,10 +5862,21 @@ public class SettingsActivity extends Activity {
     }
 
     /** The thanks over the whole screen, edge to edge, closed with back or the cross. */
+    private void showRadonThanks() {
+        RadonThanksSpace space = new RadonThanksSpace(this, this::open);
+        space.setTopInset(dp(40));
+        showCredits(space);
+    }
+
     private void showThanks() {
+        ThanksSpace original = (ThanksSpace) space();
+        original.setTopInset(dp(40));
+        showCredits(original);
+    }
+
+    private void showCredits(View space) {
         final android.app.Dialog sky = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        final ThanksSpace space = (ThanksSpace) space();
         frame.addView(space, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         TextView close = new TextView(this);
         close.setText("\u2715");
@@ -5834,7 +5888,6 @@ public class SettingsActivity extends Activity {
         android.widget.FrameLayout.LayoutParams corner = new android.widget.FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP | Gravity.END);
         frame.addView(close, corner);
         SystemBars.fit(frame);
-        space.setTopInset(dp(40));
         sky.setContentView(frame);
         android.view.Window window = sky.getWindow();
         if (window != null) {
@@ -7012,7 +7065,7 @@ public class SettingsActivity extends Activity {
     }
 
     private static String releaseLabel() {
-        return Version.NAME.isEmpty() ? Version.MOD : Version.MOD + " (" + Version.NAME + ")";
+        return Version.NAME.isEmpty() ? Version.MOD : Version.MOD + " " + Version.NAME;
     }
 
     private void projectCards() {
@@ -7030,27 +7083,238 @@ public class SettingsActivity extends Activity {
         column.addView(wrap(fork));
     }
 
-    private void homePage() {
-        if (Design.margy()) { margyHome(); return; }
-        column.addView(heroCard());
-        if (searchOpen) column.addView(heroSearch());
-        View letter = Party.letter(this, null);
-        if (letter != null) column.addView(letter);
-        View season = Season.letter(this);
-        if (season != null) column.addView(season);
-        if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
-        boolean asking = !donateClosed && (!supporter() || bannerAlways());
-        if (asking && Design.frosted()) column.addView(donateBanner());
-        column.addView(quickChips(asking && !Design.frosted()));
-        dock = buildDock();
-        FrameLayout.LayoutParams dockAt = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        dockAt.topMargin = dp(8);
-        root.addView(dock, dockAt);
+    private GradientDrawable radonShape(int colour, int radius) {
+        GradientDrawable shape = new Design.FixedGradient();
+        shape.setColor(colour);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private void radonHeader() {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(edge(), dp(20), edge(), dp(14));
+        ImageView mark = new ImageView(this);
+        mark.setImageBitmap(Launcher.preview(Launcher.DEFAULT));
+        mark.setBackground(radonShape(Skin.GRAPHITE, 16));
+        mark.setClipToOutline(true);
+        header.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(10), 0, dp(4), 0);
+        TextView heading = label("RadonTok " + releaseLabel());
+        heading.setTextSize(18);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            heading.setAutoSizeTextTypeUniformWithConfiguration(15, 20, 1, TypedValue.COMPLEX_UNIT_SP);
+        }
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setPadding(0, 0, 0, dp(6));
+        words.addView(heading);
+        String[] selected = Margy.row(Margy.iso());
+        String region = Margy.isEnabled() ? Margy.name(selected) + " · " +
+                selected[Margy.ISO].toUpperCase(Locale.ROOT) : Text.REGION_OFF;
+        TextView current = detail(region);
+        current.setTextColor(Skin.CYAN);
+        if (Margy.isEnabled()) current.setOnClickListener(v -> showCountries());
+        words.addView(current);
+        heading.setOnClickListener(v -> developerTap());
+        header.addView(words, grow());
+        header.setBackgroundColor(skin.page | 0xFF000000);
+        column.addView(header);
+        heroView = header;
+        dock = glassBar();
+        dock.setBackgroundColor(skin.page | 0xFF000000);
+        dock.setAlpha(1f);
+        dock.setVisibility(View.INVISIBLE);
+        root.addView(dock, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         column.post(() -> updateDock(false));
-        column.addView(bento());
-        column.addView(updateCard());
-        projectCards();
+
+    }
+
+    private LinearLayout radonCard(String heading) {
+        TextView caption = label(heading);
+        caption.setTextSize(15);
+        caption.setTextColor(Skin.CYAN);
+        caption.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        caption.setPadding(edge() + dp(4), dp(18), edge(), dp(9));
+        column.addView(caption);
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackground(radonShape(skin.card, 22));
+        group.setClipToOutline(true);
+        group.setPadding(0, dp(4), 0, dp(4));
+        GradientDrawable divider = new Design.FixedGradient();
+        divider.setColor((Skin.CYAN & 0xFFFFFF) | 0x18000000);
+        divider.setSize(1, Math.max(1, dp(1) / 2));
+        group.setDividerDrawable(divider);
+        group.setDividerPadding(dp(16));
+        group.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(edge(), 0, edge(), 0);
+        column.addView(group, params);
+        return group;
+    }
+
+    private void supportPair(LinearLayout card,String left,String a,String right,String b){
+        LinearLayout row = new LinearLayout(this);
+        for(int i=0;i<2;i++){
+            String url=i==0?a:b;
+            TextView link=label(i==0?left:right);
+            link.setTextColor(Skin.CYAN);
+            link.setGravity(Gravity.CENTER_VERTICAL);
+            link.setPadding(dp(16),dp(4),dp(4),dp(4));
+            link.setMinHeight(dp(48));
+            link.setOnClickListener(v->open(url));
+            row.addView(link,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        card.addView(row);
+    }
+
+    private void homePage() {
+        LinearLayout region = radonCard(Text.REGION);
+        region.addView(switchRow());
+        region.addView(countryHead());
+
+        LinearLayout style = radonCard(Text.RADON_APPEARANCE);
+        style.addView(actionRow("view_compact", Text.DESIGN, Design.name(), this::chooseDesign));
+        style.addView(actionRow("palette", Text.THEME_PRESETS, null, this::chooseThemePreset));
+        style.addView(actionRow("contrast", Text.THEME, null, () -> openShelf("theme")));
+        style.addView(actionRow("palette", Text.ACCENT, String.format(Locale.ROOT, "#%06X", Accent.colour() & 0xFFFFFF), this::chooseAccentColour));
+        style.addView(actionRow("tune", "Стиль RadonTok", "Панели, анимации, шрифт и аватары", () -> openShelf("radon_visual")));
+        style.addView(actionRow("edit", TYPING, null, () -> openShelf("typing")));
+        style.addView(actionRow("image", Local.of("Значок приложения"), null, () -> openShelf("style")));
+        style.addView(actionRow("tune", groupName(1), null, () -> openGroup(1)));
+
+        LinearLayout seasonal = radonCard(Text.HOLIDAY_THEMES);
+        seasonal.addView(holidayModes());
+        HolidayTheme now = HolidayManager.active(this);
+        seasonal.addView(actionRow("visibility", Text.PREVIEW_THEMES,
+                now == null ? null : holidayName(now), this::previewHolidays));
+
+        LinearLayout updates = radonCard(Text.BUILD_AND_UPDATES);
+        updates.addView(actionRow("update", Text.UPDATE, null, () -> openShelf("update")));
+        if (Release.configured()) {
+            updates.addView(actionRow("link", "Адрес update.json", Release.urlLabel(), () -> Release.edit(this, this::rebuild)));
+            updates.addView(actionRow("download", Text.UPDATE_CHECK,
+                    Updater.newer() ? Updater.latest() : null, () -> Updater.check(this, true)));
+            if (Updater.waiting(this)) updates.addView(actionRow("update", Text.UPDATE_INSTALL,
+                    null, () -> Updater.install(this)));
+            updates.addView(liveToggleRow("notifications", Text.UPDATE_REMIND, Updater.remind(this),
+                    enabled -> Updater.setRemind(this, enabled)));
+        }
+        updates.addView(actionRow("info", Text.BUILD_INFO, releaseLabel(), this::aboutPanel));
+
+        LinearLayout credits = radonCard(Text.pick("Поддержать MargyT", "Підтримати MargyT", "Support MargyT"));
+        credits.addView(linkRow("link", "MargyT",
+                Text.pick("Исходный проект · автор narezany", "Оригінальний проєкт · автор narezany",
+                        "Original project by narezany"), GIT));
+        TextView notice = label(Text.MADE_BY);
+        notice.setPadding(dp(16),dp(8),dp(16),dp(8));
+        credits.addView(notice);
+        credits.addView(actionRow("account_circle", "@narezany", Text.THANKS_OWNER, this::ownerLinks));
+        supportPair(credits, Text.CHANNEL, CHANNEL, Text.FORUM, FORUM);
+        credits.addView(actionRow("favorite_border", Text.THANKS + " · MargyT", Text.PAGE_THANKS_NOTE, this::showThanks));
+        TextView reminder = label(Text.PROJECT_CREDITS);
+        reminder.setPadding(dp(16), dp(12), dp(16), 0);
+        credits.addView(reminder);
+        TextView support=label(Text.pick("Поддержать narezany","Підтримати narezany","Support narezany"));
+        support.setPadding(dp(16),dp(8),dp(16),0);
+        credits.addView(support);
+        supportPair(credits,"ЮMoney",YOOMONEY,"Boosty",BOOSTY);
+        supportPair(credits,"FunPay",FUNPAY,Text.pick("Звёзды Telegram","Зірки Telegram","Telegram Stars"),STARS);
+        credits.addView(linkRow("chat", Text.DONATE_BANNER_WRITE, null, CHANNEL_WRITE));
+
+        LinearLayout radon = radonCard(Text.pick("Поддержать RadonTok", "Підтримати RadonTok", "Support RadonTok"));
+        TextView fork = label(Text.pick(
+                "RadonTok — модифицированная версия MargyT 3.1 от GiftedHoneyBee33. Автор MargyT её не выпускает.",
+                "RadonTok — модифікована версія MargyT 3.1 від GiftedHoneyBee33. Автор MargyT її не випускає.",
+                "RadonTok is a modified version of MargyT 3.1 by GiftedHoneyBee33, independent of the MargyT author."));
+        fork.setPadding(dp(16), dp(8), dp(16), dp(8));
+        radon.addView(fork);
+        radon.addView(linkRow("chat", "Telegram", "@RadonTok", "https://t.me/RadonTok"));
+        radon.addView(linkRow("link", "GitHub", "giftedhoneybee32/RadonTok", "https://github.com/giftedhoneybee32/RadonTok"));
+        radon.addView(actionRow("favorite_border", Text.THANKS + " · RadonTok", "GiftedHoneyBee33 · @openai · @googlegemini", this::showRadonThanks));
+
+        LinearLayout other = radonCard(Text.OTHER_SETTINGS);
+        int[] groups = {2, 3, 7, 9, 4, 6, 8, 5};
+        String[] glyphs = {"account_circle", "play_circle", "chat", "lock", "tune", "extension", "animation", "info"};
+        for (int i = 0; i < groups.length; i++) {
+            int group = groups[i];
+            if (!shelvesOf(group).isEmpty()) other.addView(actionRow(glyphs[i], groupName(group), null, () -> openGroup(group)));
+        }
+        other.addView(liveToggleRow("speed", Local.of("Режим производительности"), DevicePerformance.light(),
+                on -> { DevicePerformance.setLight(on); rebuild(); }));
+        other.addView(actionRow("info", Local.of("Обучение"), null, () -> Tutorial.show(this)));
         if (homeEnter) { homeEnter = false; rise(); }
+    }
+
+    private void setHolidayMode(boolean enabled) {
+        HolidayManager.setEnabled(this, enabled);
+        skin = Skin.forSettings(this);
+        dressTheWindow();
+        rebuild();
+    }
+
+    private View holidayModes() {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(12), dp(8), dp(12), dp(4));
+        boolean automatic = HolidayManager.enabled(this);
+        for (boolean mode : new boolean[]{true, false}) {
+            boolean selected = mode == automatic;
+            TextView choice = label(mode ? Text.HOLIDAY_AUTO : Text.HOLIDAY_OFF);
+            choice.setSelected(selected);
+            choice.setTextSize(14);
+            choice.setGravity(Gravity.CENTER);
+            choice.setMinHeight(dp(48));
+            choice.setPadding(dp(6), dp(6), dp(6), dp(6));
+            choice.setBackground(radonShape(selected ? Skin.CYAN : Skin.GRAPHITE, 16));
+            choice.setTextColor(selected ? Skin.GRAPHITE : skin.text);
+            choice.setOnClickListener(v -> { if (!selected) setHolidayMode(mode); });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+            params.setMargins(dp(3), 0, dp(3), 0);
+            row.addView(choice, params);
+        }
+        return row;
+    }
+
+    private String holidayName(HolidayTheme event) {
+        switch (event.id) {
+            case "new_year": return Text.pick("Новый год", "Новий рік", "New Year");
+            case "valentines": return Text.pick("День святого Валентина", "День святого Валентина", "Valentine’s Day");
+            case "halloween": return Text.pick("Хэллоуин", "Гелловін", "Halloween");
+            default: return event.id.replace('_', ' ');
+        }
+    }
+
+    private void previewHolidays() {
+        Panel panel = Panel.with(this, skin, Text.PREVIEW_THEMES);
+        List<HolidayTheme> events = ConfigUpdater.current(this).holidays;
+        if (events.isEmpty()) panel.text(Text.NOTHING_FOUND);
+        for (HolidayTheme event : events) {
+            Skin sample = Skin.radon(this, event);
+            LinearLayout scene = new LinearLayout(this);
+            scene.setOrientation(LinearLayout.VERTICAL);
+            scene.setBackground(radonShape(sample.page, 18));
+            scene.setPadding(dp(14), dp(12), dp(14), dp(14));
+            TextView name = label(holidayName(event));
+            name.setTextColor(sample.text);
+            name.setPadding(0, 0, 0, dp(10));
+            scene.addView(name);
+            LinearLayout tile = new LinearLayout(this);
+            tile.setGravity(Gravity.CENTER_VERTICAL);
+            tile.setPadding(dp(14), dp(14), dp(14), dp(14));
+            tile.setBackground(radonShape(sample.card, 14));
+            View colour = new View(this);
+            colour.setBackground(radonShape(event.tint, 12));
+            tile.addView(colour, new LinearLayout.LayoutParams(dp(22), dp(22)));
+            TextView title = detail("RadonTok  ·  " + Version.NAME);
+            title.setTextColor(Skin.CYAN);
+            title.setPadding(dp(12), 0, 0, 0);
+            tile.addView(title);
+            scene.addView(tile);
+            panel.view(scene);
+        }
+        panel.primary(Text.CLOSE, null).show();
     }
 
     private boolean homeEnter = true;
@@ -7748,13 +8012,9 @@ public class SettingsActivity extends Activity {
 
     private void updateDock(boolean animate) {
         if (dock == null) return;
-        if (Design.glass()) {
-            float shown = heroView == null ? 0f : (page.getScrollY() - (heroView.getBottom() - dp(76))) / (float) dp(40);
-            shown = Math.max(0f, Math.min(1f, shown));
-            dock.setAlpha(shown);
-            dock.setVisibility(shown > 0f ? View.VISIBLE : View.INVISIBLE);
-            dock.setClickable(shown > 0.5f);
-            if (heroView != null) heroView.setAlpha(1f - shown * 0.85f);
+        if (settingsGroup == 0 && !Version.LITE) {
+            boolean visible = heroView != null && page.getScrollY() > 0 && page.getScrollY() >= heroView.getBottom() - dock.getHeight();
+            dock.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
             return;
         }
         boolean want = heroView != null && heroView.isAttachedToWindow() && page.getScrollY() > heroView.getBottom() - dp(64);
@@ -7785,7 +8045,7 @@ public class SettingsActivity extends Activity {
         pill.setPadding(dp(16), 0, dp(6), 0);
         GradientDrawable glass = new Design.FixedGradient();
         glass.setCornerRadius(dp(25));
-        glass.setColor((Expressive.mix(skin.card, skin.text, 0.06f) & 0xFFFFFF) | 0xF2000000);
+        glass.setColor(Expressive.mix(skin.card, skin.text, 0.06f) | 0xFF000000);
         glass.setStroke(Math.max(1, dp(1) / 2), (skin.text & 0xFFFFFF) | 0x26000000);
         pill.setBackground(glass);
         pill.setElevation(dp(8));
@@ -8556,7 +8816,7 @@ public class SettingsActivity extends Activity {
 
     private View glassBar() {
         android.widget.FrameLayout bar = new android.widget.FrameLayout(this);
-        bar.setBackgroundColor((skin.page & 0xFFFFFF) | 0xF0000000);
+        bar.setBackgroundColor(skin.page | 0xFF000000);
         bar.setPadding(0, 0, 0, 0);
         TextView name = new TextView(this);
         name.setText(Version.LITE ? "RadonTok Lite" : "RadonTok");
@@ -8737,7 +8997,6 @@ public class SettingsActivity extends Activity {
         View season = Season.letter(this);
         if (season != null) column.addView(season);
         if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
-        if (!donateClosed && (!supporter() || bannerAlways())) column.addView(donateBanner());
         column.addView(gapView());
 
         if (!ios) column.addView(header(Local.of("Быстрые параметры")));

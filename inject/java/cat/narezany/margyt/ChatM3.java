@@ -156,6 +156,8 @@ final class ChatM3 {
     private static void write(TextView text, float sp, int colour, int weight, float spacingDp) {
         if (text == null) return;
         float density = text.getResources().getDisplayMetrics().density;
+        RadonStyle.chatSize(text, sp);
+        if (RadonStyle.get().small) sp *= .9f;
         float want = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp,
                 text.getResources().getDisplayMetrics());
         if (Math.abs(text.getTextSize() - want) > 0.5f) text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);

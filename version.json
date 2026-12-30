@@ -1,12 +1,12 @@
 {
   "_comment": "RadonTok by GiftedHoneyBee33, based on MargyT 3.1 by narezany. Set url when the signed APK is published.",
   "version": "1.0",
-  "title": "RadonTok 1.0 (stable)",
+  "title": "RadonTok 1.0 Stable",
   "url": "",
   "notes": "Stable release based on MargyT 3.1. Updated dashboard, glass effects and system bar spacing.",
   "notes_ru": "Стабильный выпуск на базе MargyT 3.1. Обновлены главная страница настроек, эффекты стекла и отступы системных панелей.",
   "notes_uk": "Стабільний випуск на базі MargyT 3.1. Оновлено головну сторінку налаштувань, ефекти скла та відступи системних панелей.",
-  "versionCode": 2024709035,
+  "versionCode": 2024709036,
   "base": "MargyT 3.1",
   "channel": "stable"
 }

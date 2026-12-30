@@ -63,6 +63,7 @@ ATTR_IDS = {
     "taskAffinity": 0x01010012,
     "minSdkVersion": 0x0101020C,
     "versionCode": 0x0101021B,
+    "versionName": 0x0101021C,
     # a widget's description, its layout, and the line that points to them
     "resource": 0x01010025,
     "value": 0x01010024,

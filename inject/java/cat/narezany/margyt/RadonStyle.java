@@ -120,6 +120,64 @@ final class RadonStyle {
         });
     }
 
+    private static final int FEED_INSETS = 0x7e0c0615;
+
+    // Constrain the scrollable viewport, leaving TikTok in charge of tab widths and selection.
+    static void fitFeedHeader(ViewGroup row, ViewGroup viewport, int liveId, int searchId) {
+        if (row.getWidth() == 0 || viewport.getWidth() == 0 || !row.isShown()) return;
+        FeedBounds saved = (FeedBounds) viewport.getTag(FEED_INSETS);
+        if (saved == null) {
+            saved = new FeedBounds(viewport);
+            viewport.setTag(FEED_INSETS, saved);
+        }
+        saved.fit(row, viewport, liveId, searchId);
+    }
+
+    private static final class FeedBounds {
+        final int left, right;
+        final int[] xy = new int[2];
+        float offset;
+
+        FeedBounds(View view) {
+            left = view.getPaddingLeft();
+            right = view.getPaddingRight();
+        }
+
+        void fit(ViewGroup row, ViewGroup viewport, int liveId, int searchId) {
+            android.graphics.Rect safe = SystemBars.safe(row.getRootWindowInsets());
+            float density = row.getResources().getDisplayMetrics().density;
+            int gap = Math.round(6 * density);
+            row.getLocationInWindow(xy);
+            float naturalTop = xy[1] - offset;
+            float shift = Math.max(0, safe.top - naturalTop);
+            if (Math.abs(shift - offset) >= 1 && row.getTranslationY() >= offset - 1) {
+                row.setTranslationY(row.getTranslationY() + shift - offset);
+                offset = shift;
+            }
+            viewport.getLocationInWindow(xy);
+            int x = xy[0], end = x + viewport.getWidth();
+            int start = Math.max(left, safe.left + gap - x);
+            int finish = Math.max(right, end + gap + safe.right - row.getRootView().getWidth());
+            for (int id : new int[]{liveId, searchId}) {
+                View icon = id == 0 ? null : row.findViewById(id);
+                if (icon == null || !icon.isShown() || icon.getWidth() == 0) continue;
+                icon.getLocationInWindow(xy);
+                if (xy[0] + icon.getWidth() / 2 < (x + end) / 2)
+                    start = Math.max(start, xy[0] + icon.getWidth() + gap - x);
+                else finish = Math.max(finish, end - xy[0] + gap);
+                View edge = icon;
+                while (edge.getParent() instanceof View && edge.getParent() != row)
+                    edge = (View) edge.getParent();
+                if (edge != viewport && edge.getZ() <= viewport.getZ())
+                    edge.setZ(viewport.getZ() + density);
+            }
+            if (start + finish >= viewport.getWidth() - Math.round(48 * density)) return;
+            viewport.setClipToPadding(true);
+            if (start != viewport.getPaddingLeft() || finish != viewport.getPaddingRight())
+                viewport.setPadding(start, viewport.getPaddingTop(), finish, viewport.getPaddingBottom());
+        }
+    }
+
     private static void tint(View v, int transparency, boolean shadow) {
         if (v == null) return;
         Drawable bg = shadow && v instanceof android.widget.ImageView

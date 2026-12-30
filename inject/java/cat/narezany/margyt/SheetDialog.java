@@ -71,7 +71,8 @@ final class SheetDialog extends Dialog {
         // A fixed width from DisplayMetrics would overflow in split screen or beside a cutout.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Rect safe = SystemBars.safe(insets);
-            v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            int side = dp(12);
+            v.setPadding(safe.left + side, safe.top, safe.right + side, safe.bottom + dp(12));
             return insets;
         });
         root.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {

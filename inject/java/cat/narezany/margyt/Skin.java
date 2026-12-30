@@ -23,6 +23,9 @@ import android.view.View;
  * or white and a sensible radius -- and the diary says which one was used.
  */
 final class Skin {
+    static final int GRAPHITE = 0xFF0F172A;
+    static final int CARD = 0xFF1E293B;
+    static final int CYAN = 0xFF38BFF8;
 
     final int page;
     final int card;
@@ -101,18 +104,18 @@ final class Skin {
      * draws. Glass and Fluent keep the measured one.
      */
     static Skin forSettings(Context context) {
-        Skin kept = remembered(context);
-        if (kept.ink) return kept;
-        if (Design.glass()) {
-            boolean own = Themes.isEnabled() || AppearanceColors.get(AppearanceColors.BACKGROUND) != 0;
-            int page = own ? Design.pageColour(context) : kept.dark() ? 0xFF0F172A : 0xFFF1F5F9;
-            int card = own || AppearanceColors.get(AppearanceColors.SURFACE) != 0 ? Design.cardColour(context) : kept.dark() ? 0xFF1E293B : 0xFFFFFFFF;
-            return new Skin(page, card, Md3.ink(card), kept.margin, kept.radius, false);
-        }
+        return radon(context, cat.narezany.margyt.holiday.HolidayManager.active(context));
+    }
 
-        int page = Design.pageColour(context);
-        int card = Design.cardColour(context);
-        return new Skin(page, card, Md3.ink(card), kept.margin, kept.radius, false);
+    static Skin radon(Context context, cat.narezany.margyt.holiday.HolidayTheme event) {
+        int page = GRAPHITE, card = CARD;
+
+        if (event != null) {
+            page = NavBar.mix(page, event.tint, 0.12f);
+            card = NavBar.mix(card, event.tint, 0.08f);
+        }
+        float density = context.getResources().getDisplayMetrics().density;
+        return new Skin(page, card, 0xFFF1F5F9, Math.round(16*density), Math.round(22*density), false);
     }
 
     /** A detail window follows the actual page below its anchor, including TikTok's own theme choice. */

@@ -57,7 +57,8 @@ public final class Accent {
     public static final int TIKTOK = 0xFFFE2C55;
 
     /** What this apk was built with: the colour before anyone chooses another. */
-    public static final int BUILT_WITH = Baked.ACCENT;
+    public static final int DEFAULT_ACCENT = 0xFF38BFF8;
+    public static final int BUILT_WITH = Baked.ACCENT == 0 ? DEFAULT_ACCENT : Baked.ACCENT;
 
     public static final String KEY = "accent";
 
@@ -121,7 +122,7 @@ public final class Accent {
     }
 
     private static boolean follows(SharedPreferences prefs) {
-        return prefs.getBoolean(KEY_MATERIAL, !prefs.contains(KEY));
+        return prefs.getBoolean(KEY_MATERIAL, false);
     }
 
     /** Whether the accent in use is the wallpaper's. False on a phone that has none. */

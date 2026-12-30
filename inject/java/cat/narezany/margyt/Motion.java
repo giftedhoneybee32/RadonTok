@@ -17,7 +17,14 @@ final class Motion {
     private Motion() {}
 
     /** A duration as the mod's animations are set: as it is for now (2.4 adds the speeds with the animations). */
-    static long time(long millis) { return millis; }
+    static long time(long millis) {
+        switch (RadonStyle.get().speed) {
+            case 0: return millis * 2;
+            case 2: return Math.round(millis / 1.5);
+            case 3: return 0L;
+            default: return millis;
+        }
+    }
 
     static boolean haptics() {
         Context context = Margy.context();
@@ -51,7 +58,7 @@ final class Motion {
                 if(Design.margy() && target.getParent() instanceof Expressive.Group)return false;
                 float scale=down ? Design.style().press : 1f;
                 target.animate().scaleX(scale).scaleY(scale)
-                        .setDuration(down ? 110L : (Design.glass() ? 340L : 140L))
+                        .setDuration(time(down ? 110L : (Design.glass() ? 340L : 140L)))
                         .setInterpolator(Design.glass() ? new android.view.animation.OvershootInterpolator(.85f)
                                 : new android.view.animation.PathInterpolator(0.2f,0f,0f,1f)).start();
             }
@@ -60,7 +67,7 @@ final class Motion {
     }
     static void change(android.view.View view) {
         if(!enabled(view.getContext()))return;
-        view.setAlpha(0.65f);view.animate().alpha(1f).setDuration(140L).start();
+        view.setAlpha(0.65f);view.animate().alpha(1f).setDuration(Motion.time(140L)).start();
     }
     /** Finish the outgoing page before entering the selected section. */
     static void navigate(android.view.View view,float direction,Runnable replace) {
@@ -68,7 +75,7 @@ final class Motion {
         if(!enabled(view.getContext())){replace.run();return;}
         if(InkPage.owns(view)){InkPage.leave(view,direction,replace);return;}
         view.animate().alpha(0f).translationX(-direction*28*view.getResources().getDisplayMetrics().density)
-                .setDuration(110L).setInterpolator(IN).withEndAction(() -> {replace.run();enter(view,direction);}).start();
+                .setDuration(Motion.time(110L)).setInterpolator(IN).withEndAction(() -> {replace.run();enter(view,direction);}).start();
     }
 
     /** Section navigation has one short directional transition, never per-row delays. */
@@ -77,7 +84,7 @@ final class Motion {
         if (!enabled(view.getContext())) { view.setAlpha(1f); view.setTranslationX(0f); return; }
         view.setAlpha(0f);
         view.setTranslationX(direction * 36 * view.getResources().getDisplayMetrics().density);
-        view.animate().alpha(1f).translationX(0f).setDuration(340L).setInterpolator(EMPHASIZED).start();
+        view.animate().alpha(1f).translationX(0f).setDuration(Motion.time(340L)).setInterpolator(EMPHASIZED).start();
     }
 
     /** Begin below the measured surface, then settle without overshoot. */
@@ -90,7 +97,7 @@ final class Motion {
         Runnable start = () -> {
             if (!view.isAttachedToWindow()) return;
             view.setTranslationY(Design.fluent()?8*view.getResources().getDisplayMetrics().density:Math.max(view.getHeight(), 1));
-            view.animate().alpha(1f).translationY(0f).setDuration(Design.fluent()?180L:280L)
+            view.animate().alpha(1f).translationY(0f).setDuration(time(Design.fluent()?180L:280L))
                     .setInterpolator(new android.view.animation.PathInterpolator(0.2f,0f,0f,1f))
                     .start();
         };
@@ -99,6 +106,7 @@ final class Motion {
     }
 
     static boolean enabled(Context context) {
+        if (RadonStyle.get().speed == 3) return false;
         try {
             if (Build.VERSION.SDK_INT >= 26) return ValueAnimator.areAnimatorsEnabled();
             return Settings.Global.getFloat(context.getContentResolver(),

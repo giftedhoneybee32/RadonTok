@@ -53,7 +53,7 @@ ALARM_ACTIONS = [
 # builds the list -- but the screen has to still be called this for the mod to
 # recognise it, so the build checks rather than hopes.
 TIKTOK_SETTINGS = "com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity"
-LABEL = "RadonTok"
+LABEL = "RadonTok 1.0 Stable"
 
 # The screen has no launcher entry of its own -- it is opened from the row in
 # TikTok's settings -- but an activity still wants a label: it is what the
@@ -332,6 +332,8 @@ class Build:
         else:
             self.detail("every authority is spelled with the package name, nothing to do")
 
+        if not self.lite and manifest_module.version_name(manifest) == "47.9.3":
+            icon_module.replace_splash(apk)
         master = open(self._default_icon_png(), "rb").read()
         for line in icon_module.replace_everywhere(apk, arsc, manifest, master, self._default_icon_layers()):
             self.detail(line.strip())
@@ -346,6 +348,7 @@ class Build:
             with open(os.path.join(self.root, "version.json"), encoding="utf-8") as release:
                 code = json.load(release)["versionCode"]
             manifest_module.set_version_code(manifest, max(code, manifest_module.version_code(manifest)))
+            manifest.set_attr_string(manifest.elements("manifest")[0], "versionName", "1.0 Stable")
         apk.replace("AndroidManifest.xml", manifest.build())
         if extended is not None:
             apk.replace("resources.arsc", extended, STORED)
@@ -456,8 +459,10 @@ class Build:
         one thing it refuses to do -- so the emblem travels as bytes in a class
         instead, and is decoded once when it is first drawn.
         """
-        badge = self._radon_image(108)
-        png = base64.b64encode(badge).decode("ascii")
+        source = os.path.join(self.root, "icon_out", "mipmap-xxhdpi",
+                              "ic_launcher_foreground.png")
+        with open(source, "rb") as handle:
+            png = base64.b64encode(handle.read()).decode("ascii")
         chunks = [png[at:at + 76] for at in range(0, len(png), 76)]
         body = "\n                    + ".join('"%s"' % chunk for chunk in chunks)
 
@@ -477,7 +482,7 @@ class Build:
                 "    static final String PNG =\n            %s;\n"
                 "}\n" % body
             )
-        self.detail("emblem: %d bytes of png in the code" % len(badge))
+        self.detail("emblem: %d bytes of png in the code" % os.path.getsize(source))
 
     def write_icons(self) -> None:
         """Put the settings screen's icons into the code.
@@ -748,69 +753,16 @@ class Build:
     # --------------------------------------------------------- the icons
 
     #: what ships, in the order the settings show them
-    ICONS = [
-        ("grafiti", "Графити"),
-        ("shine", "Блестящий"),
-        ("tiktok", "Косплей на ТикТок"),
-        ("materialyou", "Margyrial You"),
-        ("material3", "Margyrial 3"),
-        ("doodle", "Doodle"),
-        ("glitch", "Глитч"),
-        ("google", "Google"),
-        ("dotted", "Точечная"),
-        ("terminal", "Терминал"),
-        ("yaai", "You are an idiot!"),
-        ("deltamargyt", "Deltamargyt"),
-        ("mteam", "Mteam"),
-        ("deled", "сиводня йа нарисават картино"),
-        ("margytcraft", "MargyTcraft"),
-        ("tigr", "айй тигрр"),
-        ("govno", "че за говно"),
-        ("glamour", "Гламурная"),
-        ("tilcayo", "Толстый тилкайо"),
-        # redrawn in 2.1.0. New ones go at the end: a launcher entry is named
-        # by its place here, and a place that changed would change the icon of
-        # whoever had picked it. The old two stay as they were, under Legacy
-        ("margyrialyou", "Margyrial You"),
-        ("margyrial3", "Margyrial 3"),
-        # 2.3.0: the default is the Vice City picture now, so the mint note is a choice like the others
-        ("classic", "Обычный MargyT"),
-        # 2.3.1: the party hat is the default now, so Vice City is a choice like the others
-        ("vicecity", "Вайс-Сити"),
-        ("party", "Праздничная"),
-        ("meitok", "МейТок"),
-        ("margyblox", "МаргиБлокс"),
-        ("backrooms", "Бекрумс пытаются вспомнить MargyT"),
-        ("okoshko", "Окошко"),
-    ]
+    ICONS = [(key, style[0]) for key, style in artwork.STYLES.items()]
 
     ICON_PACKAGE = 0x30
     ICON_ALIAS = "cat.narezany.margyt.Icon"
 
     def _default_icon_png(self) -> str:
-        return os.path.join(self.root, "assets", "radontok", "icon.png")
-
-    def _radon_image(self, size, monochrome=False):
-        from PIL import Image
-        from io import BytesIO
-        with Image.open(self._default_icon_png()) as source:
-            image = source.convert("RGBA").resize((size, size), Image.LANCZOS)
-        if monochrome:
-            mask = image.getchannel("G").point(lambda value: max(0, min(255, (value - 40) * 2)))
-            image = Image.new("RGBA", image.size, "white")
-            image.putalpha(mask)
-        out = BytesIO()
-        image.save(out, "PNG")
-        return out.getvalue()
+        return os.path.join(self.root, artwork.MASTER_PNG)
 
     def _default_icon_layers(self):
-        from PIL import Image
-        from io import BytesIO
-        background = BytesIO()
-        Image.new("RGBA", (432, 432), "#0F172A").save(background, "PNG")
-        picture = self._radon_image(432)
-        return {"background": background.getvalue(), "foreground": picture, None: picture,
-                "monochrome_id": self._icon_id(self._mono_index(default=True))}
+        return {"monochrome_id": self._icon_id(self._mono_index())}
 
     def _icon_files(self) -> List[str]:
         return [os.path.join(self.root, "icons", "launcher", key + ".png")
@@ -866,56 +818,17 @@ class Build:
     def _icon_id(self, index: int) -> int:
         return (self.ICON_PACKAGE << 24) | (1 << 16) | index
 
-    def _mono_index(self, default: bool = False) -> int:
+    def _mono_index(self) -> int:
         """Where the one-colour layers sit in the icons' package: after the icons, their backgrounds and foregrounds."""
-        return 3 * len(self.ICONS) + (1 if default else 0)
+        return 3 * len(self.ICONS)
 
-    def _icon_layers(self, key: str, raw: bytes):
-        """A choice's two adaptive layers at 432 px (108 dp at xxxhdpi), as PNG bytes.
-
-        Its own layers when it has a folder of them (icons/<key>/background.png and foreground.png). Otherwise the
-        square picture itself, scaled to fill the middle 72 dp a launcher shows, over a blur of itself reaching to the
-        edges, and an empty foreground: a launcher then masks it to its shape like any other icon. As a plain picture
-        it was put inside a square with margins on most launchers.
-        """
-        from PIL import Image, ImageFilter
-        import io as _io
-
-        def encoded(im):
-            out = _io.BytesIO()
-            im.save(out, "PNG", optimize=True)
-            return out.getvalue()
-
-        folder = os.path.join(self.root, "icons", key)
-        if all(os.path.exists(os.path.join(folder, n + ".png")) for n in ("background", "foreground")):
-            with Image.open(os.path.join(folder, "background.png")) as bg, Image.open(os.path.join(folder, "foreground.png")) as fg:
-                return (encoded(bg.convert("RGBA").resize((432, 432), Image.LANCZOS)),
-                        encoded(fg.convert("RGBA").resize((432, 432), Image.LANCZOS)))
-        if key == "classic":
-            mint = Image.new("RGBA", (432, 432), (0x8D, 0xD1, 0xB0, 255))
-            with Image.open(os.path.join(self.root, "icon_out", "margyt-1024-glyph.png")) as glyph:
-                return encoded(mint), encoded(glyph.convert("RGBA").resize((432, 432), Image.LANCZOS))
-        with Image.open(_io.BytesIO(raw)) as picture:
-            picture = picture.convert("RGBA")
-            average = picture.resize((1, 1), Image.LANCZOS).getpixel((0, 0))
-            back = Image.new("RGBA", (432, 432), average[:3] + (255,))
-            back.alpha_composite(picture.resize((432, 432), Image.LANCZOS).filter(ImageFilter.GaussianBlur(18)))
-            middle = picture.resize((300, 300), Image.LANCZOS)
-            back.alpha_composite(middle, (66, 66))
-        clear = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
-        return encoded(back), encoded(clear)
+    def _icon_layers(self, key: str):
+        _, bg, fg = artwork.STYLES[key]
+        return (artwork.render(432, bg, fg, layer="background"),
+                artwork.render(432, bg, fg, layer="foreground"))
 
     def _note_monochrome(self) -> bytes:
-        """The note alone, white: what the choices show when the phone tints icons to its own colours."""
-        from PIL import Image
-        import io as _io
-        with Image.open(os.path.join(self.root, "icon_out", "margyt-1024-glyph.png")) as glyph:
-            alpha = glyph.convert("RGBA").resize((432, 432), Image.LANCZOS).split()[3]
-        mono = Image.new("RGBA", (432, 432), (255, 255, 255, 0))
-        mono.putalpha(alpha)
-        out = _io.BytesIO()
-        mono.save(out, "PNG", optimize=True)
-        return out.getvalue()
+        return artwork.render(432, fg="FFFFFF", layer="foreground")
 
     @staticmethod
     def _rounded_legacy(raw: bytes) -> bytes:
@@ -957,7 +870,7 @@ class Build:
                 raw = handle.read()
             legacy = "res/margyt/%s.png" % key
             apk.add(legacy, self._rounded_legacy(raw))
-            back, front = self._icon_layers(key, raw)
+            back, front = self._icon_layers(key)
             back_path, front_path = "res/margyt/%s_b.png" % key, "res/margyt/%s_f.png" % key
             apk.add(back_path, back)
             apk.add(front_path, front)
@@ -969,9 +882,6 @@ class Build:
         mono_path = "res/margyt/note_mono.png"
         apk.add(mono_path, self._note_monochrome())
         layers = [("note_mono", mono_path, mono_path)]
-        mono = "res/margyt/default_mono.png"
-        apk.add(mono, self._radon_image(432, monochrome=True))
-        layers.append(("default_mono", mono, mono))
 
         extended = resadd.add_adaptive_icons(arsc.build(), self.ICON_PACKAGE, rows + backs + fronts + layers)
         self.detail("%d icons added to the resource table as package 0x%02X, adaptive with a themed layer from Android 8"

@@ -39,6 +39,7 @@ final class UiMotion {
     }
 
     static boolean on(String key) {
+        if (RadonStyle.get().speed == 3) return false;
         SharedPreferences p = prefs();
         return p != null && p.getBoolean(key, !DevicePerformance.light());
     }

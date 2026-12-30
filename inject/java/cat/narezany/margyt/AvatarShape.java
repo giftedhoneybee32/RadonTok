@@ -49,6 +49,18 @@ public final class AvatarShape {
     private static final Path[] UNIT = new Path[ALL.length];
     private static final Matrix PLACE = new Matrix();
 
+    static int rounding(Context c){
+        if(index()==0)return 100;
+        if(index()==2)return 0;
+        return c.getSharedPreferences(Margy.PREFS,0).getInt("rt_radius",44);
+    }
+
+    static void rounding(Context c,int value){
+        c.getSharedPreferences(Margy.PREFS,0).edit().putInt("rt_radius",value).apply();
+        UNIT[1]=null;
+        choose(c,value==100?"circle":value==0?"square":"rounded");
+    }
+
     static String chosen() {
         return ALL[index()];
     }
@@ -510,7 +522,9 @@ public final class AvatarShape {
         Path made = new Path();
         switch (ALL[shape]) {
             case "rounded":
-                made.addRoundRect(new RectF(-1, -1, 1, 1), 0.44f, 0.44f, Path.Direction.CW);
+                Context context=Margy.context();
+                float radius=context==null?.44f:context.getSharedPreferences(Margy.PREFS,0).getInt("rt_radius",44)/100f;
+                made.addRoundRect(new RectF(-1,-1,1,1),radius,radius,Path.Direction.CW);
                 break;
             case "square":
                 made.addRect(-1, -1, 1, 1, Path.Direction.CW);

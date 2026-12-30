@@ -866,6 +866,7 @@ final class Md3 {
                     ? ((ViewGroup) inner).getChildAt(0) : null;
             if (!(words instanceof ViewGroup) || ((ViewGroup) words).getChildCount() < 2) return;
             ViewGroup strip = (ViewGroup) words;
+            RadonStyle.fitFeedHeader(row, window, feedLeft, feedSearch);
             Md3.strip(window);
             if (Design.margy() && !Version.LITE) {
                 for (int i = 0; i < strip.getChildCount(); i++) Md3.strip(strip.getChildAt(i));

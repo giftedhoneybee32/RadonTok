@@ -353,7 +353,7 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(0xFF000000);
+        circle.setColor(Skin.GRAPHITE);
         glyph.setBackground(circle);
         glyph.setClipToOutline(true);
         glyph.setContentDescription("RadonTok");

@@ -50,6 +50,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
         // what follows dresses TikTok's own screens, and Lite's are not those
         if (!Version.LITE) {
             TabBadges.attach(activity);
+            RadonStyle.attach(activity);
             NavBar.attach(activity);
             QuickPanel.attach(activity);
             Stickers.watch(activity);

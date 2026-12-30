@@ -168,7 +168,7 @@ final class Design {
     }
 
     static void page(Activity activity, View root, int colour) {
-        colour=pageColour(activity);
+        if (!(activity instanceof SettingsActivity)) colour=pageColour(activity);
         // the Vice City theme: the mod's own pages wear the same sunset as TikTok's
         if (margy()) root.setBackground(new ColorDrawable(colour));
         else root.setBackground(frosted() ? GlassBackdrop.page(colour)
