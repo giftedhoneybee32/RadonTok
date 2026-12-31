@@ -1,17 +1,19 @@
-# RadonTok 1.0 Open Beta
+# RadonTok 1.0 Stable (2024709041)
 
-RadonTok — кастомный клиент TikTok для Android на базе [MargyT 3.0](https://git.narez.xyz/narezany/MargyT) от **narezany**.
+RadonTok — кастомный клиент TikTok для Android на базе [MargyT 3.1](https://git.narez.xyz/narezany/MargyT) от **narezany**.
 Модификацию выпускает **GiftedHoneyBee33**. Автор MargyT не участвует в выпуске RadonTok.
 
 [Telegram RadonTok](https://t.me/RadonTok) · [Репозиторий](https://github.com/giftedhoneybee32/RadonTok) · [Релизы](https://github.com/giftedhoneybee32/RadonTok/releases)
 
 | Параметр | Значение |
 |---|---|
-| Версия | 1.0 Open Beta |
-| Внутренняя сборка | CytokinesisRTok 1.0 (BetaRTok) |
-| versionCode | `2024709034` |
+| Версия | 1.0 Stable |
+| База мода | MargyT 3.1 |
+| versionCode | `2024709041` |
 | База TikTok | 47.9.3 |
 | Пакет Android | `com.zhiliaoapp.musically` |
+
+В сборке 2024709041 исправлено отображение длинных имён и счётчика серии в чате при крупном шрифте. Кнопки ввода остаются над клавиатурой при наборе многострочных сообщений.
 
 В этой версии доступны Liquid Glass, графитово-циановая палитра, иконки Rn 86, настройки приватности и регионов, праздничные темы, быстрая панель громкости и экспорт настроек одним файлом.
 
