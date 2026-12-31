@@ -28,21 +28,20 @@ public final class Feed {
 
     private Feed() {}
 
-    static void reloadSettings(){cached=null;}
+    static void reloadSettings(){clean=null;}
     public static final String KEY = "hide_ads";
     public static final String KEY_LIVE = "hide_live";
     public static final String KEY_PHOTOS = "hide_photos";
     public static final String KEY_STORIES="hide_stories",KEY_SUGGESTIONS="hide_suggestions";
 
-    private static volatile Boolean cached;
 
     public static boolean isEnabled() {
-        // 2.2.2: adverts are always hidden, and that is no longer a switch
-        return true;
+        SharedPreferences p = prefs();
+        return p == null || p.getBoolean(KEY, true);
     }
 
     public static void setEnabled(boolean enabled) {
-        cached = enabled;
+        clean = null;
         SharedPreferences prefs = prefs();
         if (prefs != null) prefs.edit().putBoolean(KEY, enabled).apply();
     }
@@ -118,7 +117,7 @@ public final class Feed {
         Aweme post = (Aweme) item;
         if (mine(post)) return false;
         try {
-            if (ads && advert(post)) return true;
+            if (ads && advert(post)) { Blocked.hidden(post); return true; }
             if (live && isLive(post)) return true;
             if (isLive(post)) return false;   // a room is neither a photo nor a video
             if (photos && isPhotos(post)) return true;
@@ -147,7 +146,9 @@ public final class Feed {
             Object post=item instanceof Aweme?item:NativeRead.get(item,"getAweme");
             boolean card=!(item instanceof Aweme) && (NativeRead.get(item,"getPreciseAd")!=null || NativeRead.get(item,"getAiAdCard")!=null);
             // TikTok's own ads, and advertising it does not call one (casinos, drops: AdWords)
-            if((ads&&(advert(post) || card)) || (words&&!(post instanceof Aweme&&mine((Aweme)post))&&AdWords.hidesPost(post))){if(kept==null){kept=new ArrayList(items.size());kept.addAll(items.subList(0,i));}}
+            if((ads&&(advert(post) || card)) || (words&&!(post instanceof Aweme&&mine((Aweme)post))&&AdWords.hidesPost(post))){
+                Blocked.hidden(post == null ? item : post);
+                if(kept==null){kept=new ArrayList(items.size());kept.addAll(items.subList(0,i));}}
             else if(kept!=null)kept.add(item);
         }
         if(kept==null)clean=new Clean(items);

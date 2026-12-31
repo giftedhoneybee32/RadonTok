@@ -335,12 +335,7 @@ final class Text {
 
     static final String GRADIENT = pick("Градиент на ник", "Градієнт на нік", "Name gradient");
 
-    static final String GRADIENT_NOTE = pick("Видят все с RadonTok. Менять можно раз в минуту.", "Бачать усі з RadonTok. Змінювати можна раз на хвилину.", "Seen by everyone with RadonTok. Can change once a minute.");
-
-    static final String GRADIENT_ONLY = pick(
-            "Только для поддержавших разработку",
-            "Лише для тих, хто підтримав розробку",
-            "For the people who supported the project");
+    static final String GRADIENT_NOTE = pick("Видно только на этом устройстве", "Видно лише на цьому пристрої", "Visible only on this device");
 
     static final String GRADIENT_HUE = pick("Цвет", "Колір", "Hue");
     static final String GRADIENT_SAT = pick("Насыщенность", "Насиченість", "Saturation");
@@ -352,13 +347,6 @@ final class Text {
     static final String GRADIENT_OFF = pick("Убрать градиент", "Прибрати градієнт", "Take it off");
 
     static final String GRADIENT_SAVED = pick("Готово", "Готово", "Done");
-    static final String GRADIENT_REFUSED = pick(
-            "Сервер отказал. Раз в минуту, и только для поддержавших.",
-            "Сервер відмовив. Раз на хвилину, і лише для тих, хто підтримав.",
-            "The server said no. Once a minute, and supporters only.");
-    static final String GRADIENT_NO_ACCOUNT = pick(
-            "Сначала войди в аккаунт", "Спочатку увійди в акаунт", "Sign in first");
-
     // ------------------------------------------------ proving an account is yours
 
     static final String PROVE = pick(
@@ -1356,7 +1344,7 @@ final class Text {
     static final String PAGE_THEME_NOTE = pick("Цвета фона и текста, цвета телефона и AMOLED", "Кольори фону й тексту, кольори телефона та AMOLED", "Background and text colours, the phone's palette and AMOLED");
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
     static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
-    static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с RadonTok", "Кольоровий нік, який бачать усі з RadonTok", "A coloured name everyone with RadonTok sees");
+    static final String PAGE_GRADIENT_NOTE = GRADIENT_NOTE;
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
     static final String PAGE_LOOK_NOTE = pick("Новый или старый профиль TikTok", "Новий або старий профіль TikTok", "TikTok's new or old profile");
     static final String NEW_PROFILE_NOTE = pick("Новый профиль TikTok с именем слева.", "Новий профіль TikTok з ім'ям ліворуч.", "TikTok's new profile with the name on the left.");
@@ -1459,9 +1447,9 @@ final class Text {
             pick("Серии можно продлевать сами: мод отправит стикер, пока огонёк не погас. Во входящих чаты раскладываются по папкам, а лишнее убирается.",
                     "Серії можна продовжувати самостійно: мод надішле стікер, поки вогник не згас. У вхідних чати розкладаються по папках, а зайве прибирається.",
                     "Streaks can extend themselves: the mod sends a sticker before the flame goes out. The inbox sorts chats into folders and hides the clutter."),
-            pick("В разделе «Профиль» лежат значки, рамки, градиент и шрифт ника. Их видят все, у кого RadonTok. Чтобы менять их, аккаунт подтверждается один раз, мод сделает это сам примерно за минуту.",
-                    "У розділі «Профіль» лежать значки, рамки, градієнт і шрифт ніка. Їх бачать усі, у кого RadonTok. Щоб змінювати їх, акаунт підтверджується один раз, мод зробить це сам приблизно за хвилину.",
-                    "Badges, frames, the gradient and the name font live under Profile. Everyone with RadonTok sees them. Changing them takes proving the account once, and the mod does that by itself in about a minute."),
+            pick("В «Профиле» выбери рамку, градиент и шрифт ника. Они видны только на этом устройстве. Подтверждение нужно для управления публичными значками.",
+                    "У «Профілі» обери рамку, градієнт і шрифт ніка. Їх видно лише на цьому пристрої. Підтвердження потрібне для керування публічними значками.",
+                    "Choose a frame, gradient and name font under Profile. They are visible on this device only. Verification is required to manage public badges."),
             pick("Зажми «Главную» внизу, и откроются быстрые настройки: укачивание, производительность, призрак и спонсор-блок. Если телефон тормозит, включи режим производительности. Если настройке нужен перезапуск, снизу появится кнопка. Обучение открывается снова на главной RadonTok.",
                     "Затисни «Головну» внизу, і відкриються швидкі налаштування: заколисування, продуктивність, привид і спонсор-блок. Якщо телефон гальмує, увімкни режим продуктивності. Якщо налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Навчання відкривається знову на головній RadonTok.",
                     "Hold Home at the bottom for quick settings: motion sickness, performance, ghost and sponsor block. If the phone stutters, turn on performance mode. When a setting needs a restart, a button appears at the bottom. The tour reopens from the RadonTok main page.")};

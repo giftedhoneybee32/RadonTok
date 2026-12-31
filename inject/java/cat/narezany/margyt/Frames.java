@@ -79,17 +79,39 @@ public final class Frames {
     private static String lastUid;
     private static int lastInk;
 
-    /**
-     * What this account just chose. The list of who wears what comes from the server, cached for half
-     * a minute on the way and asked for every two: going by that alone, a new frame took up to a couple
-     * of minutes to show on your own avatar. So your own choice counts here until the server agrees.
-     */
-    private static volatile String ownChoice;
-    private static volatile String ownUid;
-    private static volatile long ownUntil;
+    private static final Map<String, Frame> local = new java.util.LinkedHashMap<>();
+    static {
+        local.put("local:glow", new Frame("local:glow", "local:glow", 1.55f, 0,
+                Text.pick("Свечение", "Сяйво", "Glow"), "", java.util.Collections.emptyMap()));
+        local.put("local:crown", new Frame("local:crown", "local:crown", 1.85f, 0,
+                Text.pick("Корона", "Корона", "Crown"), "", java.util.Collections.emptyMap()));
+        for (String id : new String[]{"Radon", "Aurora", "Solar", "Orbit"}) {
+            String key = "local:" + id;
+            local.put(key, new Frame(key, key, 1.18f, 0, id, "", java.util.Collections.emptyMap()));
+        }
+    }
 
-    private static volatile List<String> mine = new ArrayList<>();
-    private static volatile String mineWorn = "";
+    private static Bitmap ring(String path) {
+        Bitmap image = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        int[] colours = path.endsWith("Solar") ? new int[]{0xffffc65a,0xfffc5353,0xfffff3b2}
+                : path.endsWith("Aurora") ? new int[]{0xffa07cff,0xff40dcff,0xffff6fd6}
+                : new int[]{0xff3cf6d5,0xff3683ff,0xffa4fff2};
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setShader(new android.graphics.SweepGradient(160,160,
+                new int[]{colours[0],colours[1],colours[2],colours[0]},null));
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        line.setStrokeWidth(10);
+        if (path.endsWith("Orbit")) {
+            for (int a=0; a<360; a+=60) canvas.drawArc(16,16,304,304,a,45,false,line);
+        } else {
+            canvas.drawCircle(160,160,143,line);
+            line.setStrokeWidth(3);
+            canvas.drawCircle(160,160,154,line);
+        }
+        return image;
+    }
 
     // ------------------------------------------------------- what the server says
 
@@ -116,10 +138,6 @@ public final class Frames {
         if (on != null) {
             java.util.Iterator<String> keys = on.keys();
             while (keys.hasNext()) { String uid = keys.next(); who.put(uid, on.optString(uid, "")); }
-        }
-        if (ownChoice != null) {
-            String said = who.get(ownUid);
-            if (ownChoice.equals(said == null ? "" : said) || android.os.SystemClock.elapsedRealtime() > ownUntil) ownChoice = null;
         }
         frames = built;
         worn = who;
@@ -149,86 +167,22 @@ public final class Frames {
     /** The frame an account shows, or null. */
     public static Frame of(String uid) {
         if (uid == null) return null;
-        String id = ownChoice != null && uid.equals(ownUid) ? ownChoice : worn.get(uid);
-        return id == null || id.length() == 0 ? null : frames.get(id);
+        return byId(LocalProfile.own(uid) ? mineWorn() : worn.get(uid));
     }
 
-    static Frame byId(String id) { return frames.get(id); }
+    static Frame byId(String id) { return local.containsKey(id) ? local.get(id) : frames.get(id); }
 
-    /** What this account holds, from the same answer as its badges. */
-    static void readMine(JSONObject answer) {
-        JSONArray list = answer.optJSONArray("frames");
-        if (list == null) return;
-        List<String> built = new ArrayList<>();
-        for (int i = 0; i < list.length(); i++) built.add(list.optString(i, ""));
-        mine = built;
-        mineWorn = answer.optString("worn", "");
+    static List<String> mine() {
+        return new ArrayList<>(local.keySet());
     }
 
-    static List<String> mine() { return new ArrayList<>(mine); }
-    static String mineWorn() { return mineWorn; }
+    static String mineWorn() {
+        return LocalProfile.get("frame", worn.getOrDefault(Account.id(), ""));
+    }
 
-    private static volatile String wanted;
-    private static boolean saving;
-
-    /**
-     * Put on one of this account's frames, or none with an empty id. It shows at once; the server is
-     * told a moment later, and only the last choice: somebody trying frames on goes through several
-     * in as many seconds, and the server takes one write in a while. When it says "too often" this
-     * waits as long as it asks and sends what's wanted by then.
-     */
-    static void wear(final String id, final Mine.Said then) {
-        mineWorn = id;
-        wanted = id;
-        ownUid = Account.id();
-        ownChoice = id;
-        ownUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60 * 1000L;
+    static void wear(String id) {
+        LocalProfile.set("frame", id);
         refresh();
-        if (saving) return;
-        saving = true;
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> send(then), 800);
-    }
-
-    private static void send(final Mine.Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-        if (uid == null || token.length() == 0) {
-            saving = false;
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
-        }
-        final String id = wanted;
-        Net.away("frames: wear", () -> {
-            boolean ok = false;
-            String trouble = "";
-            try {
-                Net.Said said = Net.talk(Badges.SERVER + "/frame",
-                        new JSONObject().put("uid", uid).put("token", token).put("frame", id).toString());
-                if (said.code == 429) {
-                    int wait = new JSONObject(said.body).optInt("wait", 5);
-                    main.postDelayed(() -> send(then), (wait + 1) * 1000L);
-                    return;
-                }
-                if (said.ok()) {
-                    ok = true;
-                    if (id.equals(wanted)) { readMine(new JSONObject(said.body)); Badges.refresh(); }
-                } else if (Mine.asksForProof(said)) {
-                    trouble = Mine.PROVE;
-                }
-            } catch (Throwable error) {
-                trouble = String.valueOf(error);
-                Diary.note("frames: wear -- " + error);
-            }
-            final boolean done = ok;
-            final String why = trouble;
-            main.post(() -> {
-                // changed its mind while that was on the way
-                if (done && !id.equals(wanted)) { send(then); return; }
-                saving = false;
-                if (then != null) then.said(done, why);
-            });
-        });
     }
 
     // ------------------------------------------------------ whose picture this is
@@ -558,6 +512,18 @@ public final class Frames {
         synchronized (art) {
             Bitmap known = art.get(path);
             if (known != null) return known;
+            if (local.containsKey(path)) {
+                Bitmap ring;
+                if ("local:glow".equals(path) || "local:crown".equals(path)) {
+                    String asset = "local:crown".equals(path) ? "crown" : "glow";
+                    try (java.io.InputStream stream = context.getAssets().open("radontok/" + asset + ".png")) {
+                        ring = android.graphics.BitmapFactory.decodeStream(stream);
+                    } catch (java.io.IOException missing) { return null; }
+                    if (ring == null) return null;
+                } else ring = ring(path);
+                art.put(path, ring);
+                return ring;
+            }
             Long when = asked.get(path);
             if (when != null && now - when < 60000) return null;
             asked.put(path, now);

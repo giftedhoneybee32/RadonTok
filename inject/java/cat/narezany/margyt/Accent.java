@@ -57,7 +57,7 @@ public final class Accent {
     public static final int TIKTOK = 0xFFFE2C55;
 
     /** What this apk was built with: the colour before anyone chooses another. */
-    public static final int DEFAULT_ACCENT = 0xFF38BFF8;
+    public static final int DEFAULT_ACCENT = 0xFF3CF6D5;
     public static final int BUILT_WITH = Baked.ACCENT == 0 ? DEFAULT_ACCENT : Baked.ACCENT;
 
     public static final String KEY = "accent";
@@ -72,7 +72,7 @@ public final class Accent {
 
     /** iso-style names are not needed here; the label is the colour itself. */
     /** Material tonal accents; Android 12+ contributes the wallpaper palette. */
-    public static final int[] PALETTE={0xFF6750A4,0xFF0B57D0,0xFF006A6A,0xFF146C2E,0xFF8B5000,0xFFB3261E,0xFF984061};
+    public static final int[] PALETTE={0xFF3CF6D5,0xFF38BFF8,0xFF6750A4,0xFF0B57D0,0xFF006A6A,0xFF146C2E,0xFF8B5000,0xFFB3261E,0xFF984061};
     public static int[] palette(){return PALETTE.clone();}
     static int custom(){SharedPreferences p=prefs();return p==null?0:p.getInt("accent_custom",0);}
     static void setCustom(int colour){SharedPreferences p=prefs();if(p!=null)p.edit().putInt("accent_custom",colour).apply();set(colour);}
@@ -100,8 +100,16 @@ public final class Accent {
 
     static void reload() { cached = 0; forget(); }
 
+    private static volatile int seasonal;
+    static void seasonal(int tint) {
+        if (seasonal == tint) return;
+        seasonal = tint;
+        forget();
+    }
+
     public static int colour() {
-        return chosen();
+        int event = seasonal;
+        return event == 0 ? chosen() : event;
     }
 
     /** The accent as chosen in the settings, whatever the adaptive interface shows now. */

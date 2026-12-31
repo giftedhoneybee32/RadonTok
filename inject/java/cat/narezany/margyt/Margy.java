@@ -130,20 +130,12 @@ public final class Margy {
             {"gl", "29001", "Tusass", "Greenland"}, {"ad", "21303", "Andorra Telecom", "Andorra"},
             {"mc", "21201", "Monaco Telecom", "Monaco"}, {"li", "29501", "Swisscom", "Liechtenstein"},
             {"sm", "29201", "TIM", "San Marino"},
-            // not on any map: 001-01 is the test network every phone knows
-            {"xx", "00101", "Двойка", "Страна невыученных уроков"},
-            {"aq", "00103", "Penguin Mobile", "Antarctica"},
-            {"xa", "00102", "Poseidon", "Atlantis"},
-            {"xp", "99999", "Jolly Roger", "Pirate Republic"},
     };
 
     public static final int ISO = 0, MCCMNC = 1, CARRIER = 2, LABEL = 3;
 
     /** The country's name in the language the phone speaks, the English one where it has none. */
     public static String name(String[] row) {
-        if ("xx".equals(row[ISO])) return Local.of("Страна невыученных уроков");
-        if ("xa".equals(row[ISO])) return Local.of("Атлантида");
-        if ("xp".equals(row[ISO])) return Local.of("Пиратская республика");
         try {
             String shown = new java.util.Locale("", row[ISO].toUpperCase(java.util.Locale.ROOT))
                     .getDisplayCountry(java.util.Locale.getDefault());
@@ -152,6 +144,8 @@ public final class Margy {
         }
         return row[LABEL];
     }
+
+    public static String appLanguage() { return Voice.language(); }
 
     private static volatile Context sContext;
 

@@ -2,19 +2,10 @@ package cat.narezany.margyt;
 
 import android.graphics.Color;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Your own gradient: what it is, and telling the server about it.
- *
- * Who may have one is the server's decision, not this file's. The mod is an
- * apk anybody can edit, so the badge is checked where editing the apk does
- * not help, and so is the wait between changes.
- */
+/** Device-only nickname gradient editor. */
 public final class Gradient {
 
     /** How many colours a gradient may have, matching the server. */
@@ -26,14 +17,10 @@ public final class Gradient {
 
     private Gradient() {}
 
-    public interface Said {
-        void said(boolean ok, String trouble);
-    }
-
-    /** The colours the server currently has for this account. */
+    /** The effective colours for this account. */
     public static int[] mine() {
         String uid = Account.id();
-        int[] have = uid == null ? null : Looks.of(uid);
+        int[] have = uid == null ? LocalProfile.gradient(null) : Looks.of(uid);
         return have == null ? null : have.clone();
     }
 
@@ -49,66 +36,14 @@ public final class Gradient {
         return out;
     }
 
-    public static void save(final List<Integer> colours, final Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        if (uid == null || token.length() == 0) {
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
-        }
-        Net.away("gradient: save", new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                String trouble = "";
-                try {
-                    JSONArray list = new JSONArray();
-                    for (Integer colour : colours) list.put(hex(colour));
-                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
-                            new JSONObject().put("uid", uid).put("token", token)
-                                    .put("colours", list).toString());
-                    if (said.ok()) {
-                        ok = true;
-                        Badges.refresh();
-                    } else {
-                        trouble = Mine.asksForProof(said)
-                                ? Mine.PROVE : Text.GRADIENT_REFUSED;
-                    }
-                } catch (Throwable error) {
-                    trouble = String.valueOf(error);
-                    Diary.note("gradient: " + error);
-                }
-                answer(then, ok, trouble);
-            }
-        });
+    static void save(List<Integer> colours) {
+        LocalProfile.set("gradient", android.text.TextUtils.join(",", colours));
+        Badges.tellNow();
     }
 
-    /** Stop having one. */
-    public static void drop(final Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        if (uid == null || token.length() == 0) {
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
-        }
-        Net.away("gradient: drop", new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                String trouble = Text.GRADIENT_REFUSED;
-                try {
-                    Net.Said said = Net.talk(Badges.SERVER + "/gradient",
-                            new JSONObject().put("uid", uid).put("token", token)
-                                    .toString());
-                    ok = said.ok();
-                    if (ok) Badges.refresh();
-                    else if (Mine.asksForProof(said)) trouble = Mine.PROVE;
-                } catch (Throwable error) {
-                    Diary.note("gradient: " + error);
-                }
-                answer(then, ok, ok ? "" : trouble);
-            }
-        });
+    static void drop() {
+        LocalProfile.set("gradient", "");
+        Badges.tellNow();
     }
 
     static String hex(int colour) {
@@ -124,15 +59,5 @@ public final class Gradient {
         float[] out = new float[3];
         Color.colorToHSV(colour, out);
         return new int[]{(int) out[0], Math.round(out[1] * 100), Math.round(out[2] * 100)};
-    }
-
-    private static void answer(final Said then, final boolean ok, final String trouble) {
-        if (then == null) return;
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
-            @Override
-            public void run() {
-                then.said(ok, trouble);
-            }
-        });
     }
 }

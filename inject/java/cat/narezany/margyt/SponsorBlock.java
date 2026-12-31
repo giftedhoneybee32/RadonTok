@@ -278,7 +278,8 @@ final class SponsorBlock {
             if (allowed.contains(part[2]) || !counts(part) || part[0] >= length) continue;
             if (position >= part[0] && position < part[1] - 400) {
                 long to = Math.min(length - 1, part[1]);
-                PlayerTools.seekTo(manager, to, length);
+                if (!PlayerTools.seekTo(manager, to, length)) return 600L;
+                Blocked.skipped(aid, part[0]);
                 lastSkipped = part;
                 undo(aid, part);
                 return 600L;

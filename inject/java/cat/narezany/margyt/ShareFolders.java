@@ -55,10 +55,12 @@ final class ShareFolders {
         if (id == View.NO_ID) return;
         if (nameId == -1) ids(view.getContext());
         if (id == actionLabelId && actionLabelId != 0) {
-            actions(view);
+            actions(view, true);
             return;
         }
+        if (id == appLabelId && id != 0) { actions(view, false); return; }
         if (id != nameId || nameId == 0 || listId == 0) return;
+        actions(view, false);
         ViewGroup known = hooked.get();
         if (known != null && known.isAttachedToWindow()) return;
         // a name is written while its person is bound, before it is in the list
@@ -84,21 +86,22 @@ final class ShareFolders {
      * which come out right, and its pictures the same colour. Only a word that cannot be seen is
      * touched, so a light theme, where all is well, is left alone.
      */
-    private static void actions(final TextView label) {
+    private static void actions(final TextView label, final boolean last) {
         label.post(new Runnable() {
             @Override public void run() {
                 try {
-                    final ViewGroup row = rowAbove(label, actionRowId);
+                    final ViewGroup row = last ? rowAbove(label, actionRowId)
+                            : label.getId() == nameId ? listAbove(label) : appRow(label);
                     if (row == null || row.getTag(TAG_ACTIONS) != null) return;
                     row.setTag(TAG_ACTIONS, Boolean.TRUE);
-                    final ActionGutter gutter = new ActionGutter(row);
+                    final ActionGutter gutter = new ActionGutter(row, last);
                     row.addOnLayoutChangeListener(gutter);
                     gutter.fit(row);
                     final ViewTreeObserver.OnPreDrawListener keep = new ViewTreeObserver.OnPreDrawListener() {
                         @Override public boolean onPreDraw() {
                             try {
                                 gutter.fit(row);
-                                paint(row);
+                                if (last) paint(row);
                             } catch (Throwable ignored) {
                             }
                             return true;
@@ -116,7 +119,7 @@ final class ShareFolders {
                             v.setTag(TAG_ACTIONS, null);
                         }
                     });
-                    paint(row);
+                    if (last) paint(row);
                 } catch (Throwable error) {
                     Diary.detail("share actions: " + error);
                 }
@@ -128,9 +131,11 @@ final class ShareFolders {
     // missing from the host window and never accumulate padding across relayouts.
     private static final class ActionGutter implements View.OnLayoutChangeListener {
         final int left, right, bottom, height;
+        final boolean last;
         final int[] pos = new int[2];
 
-        ActionGutter(View row) {
+        ActionGutter(View row, boolean last) {
+            this.last = last;
             left = row.getPaddingLeft();
             right = row.getPaddingRight();
             bottom = row.getPaddingBottom();
@@ -142,18 +147,19 @@ final class ShareFolders {
             View root = row.getRootView();
             row.getLocationInWindow(pos);
             android.graphics.Rect safe = SystemBars.safe(root.getRootWindowInsets());
-            int space = dp(row.getContext(), 16);
-            int l = Math.max(left, Math.max(space, safe.left + space - pos[0]));
-            int r = Math.max(right, Math.max(space, safe.right + space - (root.getWidth() - pos[0] - row.getWidth())));
+            int space = dp(row.getContext(), 20);
+            int side = Math.max(Math.max(left, right), Math.max(space,
+                    Math.max(safe.left + space - pos[0], safe.right + space - (root.getWidth() - pos[0] - row.getWidth()))));
+            if (side * 2 >= row.getWidth()) return;
             int free = Math.max(0, root.getHeight() - pos[1] - row.getHeight());
-            int b = Math.max(bottom, space + Math.max(0, safe.bottom - free));
+            int b = last ? Math.max(bottom, Math.max(dp(row.getContext(), 12), safe.bottom + space - free)) : bottom;
             // Some host builds give this RecyclerView a fixed cell height.
             if (height > 0 && row.getLayoutParams().height != height + b - bottom) {
                 row.getLayoutParams().height = height + b - bottom;
                 row.requestLayout();
             }
-            if (row.getPaddingLeft() != l || row.getPaddingRight() != r || row.getPaddingBottom() != b)
-                row.setPadding(l, row.getPaddingTop(), r, b);
+            if (row.getPaddingLeft() != side || row.getPaddingRight() != side || row.getPaddingBottom() != b)
+                row.setPadding(side, row.getPaddingTop(), side, b);
         }
 
         void restore(View row) {
@@ -164,6 +170,17 @@ final class ShareFolders {
         public void onLayoutChange(View row, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             fit(row);
         }
+    }
+
+    private static ViewGroup appRow(View label) {
+        Object parent = label.getParent();
+        for (int i = 0; i < 7 && parent instanceof ViewGroup; i++) {
+            ViewGroup group = (ViewGroup) parent;
+            if (group instanceof HorizontalScrollView || group.canScrollHorizontally(1)
+                    || group.canScrollHorizontally(-1)) return group;
+            parent = group.getParent();
+        }
+        return null;
     }
 
     private static ViewGroup rowAbove(View view, int id) {

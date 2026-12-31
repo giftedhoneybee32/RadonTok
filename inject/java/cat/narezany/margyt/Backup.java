@@ -23,7 +23,7 @@ public final class Backup {
             RadonStyle.BAR, RadonStyle.ROUND, RadonStyle.BLUR, RadonStyle.ICONS, RadonStyle.COMPACT,
             RadonStyle.LIVE, RadonStyle.HEADER, RadonStyle.FONT, RadonStyle.SPEED, "glass_tint",
             "rt_home_region", "rt_home_quick", "rt_home_shortcuts", "rt_home_style", "rt_home_holiday",
-            "rt_home_updates", Themes.KEY_PRESET, Themes.KEY_GRADIENT, Themes.KEY_AMOLED, "accent_custom"
+            "rt_home_updates", "rt_icon_style", "radontok_holidays", "rt_holiday_selected", Themes.KEY_PRESET, Themes.KEY_GRADIENT, Themes.KEY_AMOLED, "accent_custom"
     };
 
     private static String[] withRadonStyle(String... original) {

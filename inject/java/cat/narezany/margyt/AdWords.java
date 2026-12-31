@@ -80,7 +80,7 @@ final class AdWords {
         return c == null ? null : c.getSharedPreferences(Margy.PREFS, 0);
     }
     private static boolean flag(String key, boolean fallback) { SharedPreferences p = prefs(); return p == null ? fallback : p.getBoolean(key, fallback); }
-    static boolean hides() { return true; }
+    static boolean hides() { return flag(HIDE, true); }
     static boolean skips() { return SponsorBlock.wordsSkip(); }
     static boolean marks() { return SponsorBlock.wordsMark(); }
     /** Skip without saying so: never -- every skip shows its island with "Вернуть" (it had stopped showing at all). */
@@ -447,6 +447,7 @@ final class AdWords {
                     long target = Math.min(duration - 200, s[2 * i + 1] + 300);
                     try {
                         NativeRead.floating(player, "seek", PlayerTools.percent(target, duration));
+                        Blocked.skipped(PlayerTools.aid(), s[2 * i]);
                         if (!quiet()) notice(player, i, s[2 * i], duration);
                     } catch (Throwable error) {
                         Diary.note("ad skip: " + error);

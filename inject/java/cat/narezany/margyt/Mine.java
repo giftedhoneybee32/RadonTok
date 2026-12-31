@@ -154,8 +154,6 @@ public final class Mine {
     }
 
     static void read(JSONObject answer) {
-        Frames.readMine(answer);
-        NickFonts.readMine(answer);
         JSONArray rights = answer.optJSONArray("perks");
         if (rights != null) {
             java.util.Set<String> got = new java.util.HashSet<String>();

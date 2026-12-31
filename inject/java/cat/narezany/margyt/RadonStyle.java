@@ -177,7 +177,7 @@ final class RadonStyle {
         void fit(ViewGroup row, ViewGroup viewport, int liveId, int searchId) {
             android.graphics.Rect safe = SystemBars.safe(row.getRootWindowInsets());
             float density = row.getResources().getDisplayMetrics().density;
-            int gap = Math.round(8 * density);
+            int gap = Math.round(12 * density);
             row.getLocationInWindow(xy);
             // The host can reset translation on a tab or orientation change.
             if (row.getTranslationY() < -1f) return;
@@ -193,16 +193,19 @@ final class RadonStyle {
             int start = Math.max(left, safe.left + gap - x);
             int finish = Math.max(right, end + gap + safe.right - row.getRootView().getWidth());
             for (int id : new int[]{liveId, searchId}) {
-                View icon = id == 0 ? null : row.findViewById(id);
+                View icon = id == 0 ? null : row.getRootView().findViewById(id);
                 if (icon == null || !icon.isShown() || icon.getWidth() == 0) continue;
                 icon.getLocationInWindow(xy);
-                if (xy[0] + icon.getWidth() / 2 < (x + end) / 2)
-                    start = Math.max(start, xy[0] + icon.getWidth() + gap - x);
-                else finish = Math.max(finish, end - xy[0] + gap);
+                int iconX = xy[0], iconY = xy[1];
+                viewport.getLocationInWindow(xy);
+                if (iconY >= xy[1] + viewport.getHeight() || iconY + icon.getHeight() <= xy[1]) continue;
+                if (iconX + icon.getWidth() / 2 < (x + end) / 2)
+                    start = Math.max(start, iconX + icon.getWidth() + gap + Math.round(6 * density) - x);
+                else finish = Math.max(finish, end - iconX + gap);
                 View edge = icon;
                 while (edge.getParent() instanceof View && edge.getParent() != row)
                     edge = (View) edge.getParent();
-                if (edge != viewport && edge.getZ() <= viewport.getZ())
+                if (edge.getParent() == row && edge != viewport && edge.getZ() <= viewport.getZ())
                     edge.setZ(viewport.getZ() + density);
             }
             if (start + finish >= viewport.getWidth() - Math.round(48 * density)) return;

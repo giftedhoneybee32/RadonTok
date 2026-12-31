@@ -104,7 +104,7 @@ public final class Badge {
         if (name == null || name.length() == 0) return name;
         // with badges off and no plugin listening, a name is somebody else's
         // text and is handed back exactly as it came
-        if (!Badges.isEnabled() && !Plugins.anyRunning()) return name;
+        if (!Badges.isEnabled() && !Plugins.anyRunning() && !LocalProfile.own(uid)) return name;
         try {
             // Cleared first, always. Whatever marks are on the way in are
             // either ones the mod put there a moment ago -- in which case
@@ -114,7 +114,7 @@ public final class Badge {
             // put back.
             String own = Plugins.name(uid, strip(name));
             remember(uid, own, fromProfile);
-            String marks = Badges.marksFor(uid) + Looks.mark(uid);
+            String marks = Badges.marksFor(uid) + (Badges.isEnabled() || LocalProfile.own(uid) ? Looks.mark(uid) : "");
             if (marks.length() > 0) return own + '\u2009' + marks;
             return own;
         } catch (Throwable ignored) {
@@ -198,7 +198,7 @@ public final class Badge {
         try {
             // a gradient is reason enough to remember whose profile this is,
             // badges or not
-            if (Badges.marksFor(uid).length() == 0 && Looks.of(uid) == null) {
+            if (Badges.marksFor(uid).length() == 0 && Looks.of(uid) == null && NickFonts.of(uid) == null) {
                 return;
             }
             lastName = name;
@@ -518,7 +518,7 @@ public final class Badge {
      * text somebody chose, and none of that text has any business being an
      * invisible character that the mod might one day draw as a picture.
      */
-    private static String strip(String plain) {
+    static String strip(String plain) {
         boolean any = false;
         for (int i = 0; i < plain.length() && !any; i++) {
             any = Badges.isPrivate(plain.charAt(i));

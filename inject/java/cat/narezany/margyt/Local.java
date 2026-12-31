@@ -170,7 +170,6 @@ final class Local {
         add("Мои значки", "Мої значки", "My badges");
         add("Получить", "Отримати", "Get");
         add("Уже у тебя", "Вже в тебе", "Already yours");
-        add("Поддержать разработку MargyT. Вместе со значком даётся золотая рамка на аватарку и градиент ника.", "Підтримати розробку MargyT. Разом зі значком дається золота рамка на аватарку й градієнт ніка.", "Support the making of MargyT. The badge comes with a golden frame for your avatar and a gradient nick.");
         add("Поддержать", "Підтримати", "Support");
         add("Сейчас у тебя монет: ", "Зараз у тебе монет: ", "Your coins now: ");
         add("Ввести код", "Ввести код", "Enter the code");
@@ -188,10 +187,7 @@ final class Local {
         add("Писать плагины через ИИ", "Писати плагіни через ШІ", "Write plugins with AI");
         add("Установи MargyCode и подключи MargyT в его настройках. Агент сам напишет плагин и проверит его прямо на телефоне", "Встанови MargyCode і підключи MargyT у його налаштуваннях. Агент сам напише плагін і перевірить його прямо на телефоні", "Install MargyCode and connect MargyT in its settings. The agent writes the plugin and tests it right on the phone");
         add("Рамки аватарки", "Рамки аватарки", "Avatar frames");
-        add("Рамка вокруг аватарки, её видят все с модом", "Рамка навколо аватарки, її бачать усі з модом", "A frame round your avatar, for everyone with the mod");
         add("Точки на экране, чтобы не тошнило в дороге", "Крапки на екрані, щоб не нудило в дорозі", "Dots on the screen so you don't get sick on the road");
-        add("Пока рамок нет. Рамка приходит вместе со значком: золотая за значок поддержавшего.", "Поки рамок немає. Рамка приходить разом зі значком: золота за значок того, хто підтримав.", "No frames yet. A frame comes with a badge: the golden one with the supporter badge.");
-        add("Рамка одна: включишь другую, эта снимется. Её видят все, у кого MargyT 2.2.1 или новее.", "Рамка одна: увімкнеш іншу, ця зніметься. Її бачать усі, у кого MargyT 2.2.1 або новіший.", "One frame at a time: turn on another and this one comes off. Everyone with MargyT 2.2.1 or later sees it.");
         add("Сохранять удалённые сообщения", "Зберігати видалені повідомлення", "Keep deleted messages");
         add("Если собеседник удалит сообщение, у тебя оно останется, только станет полупрозрачным. Только те, что успели дойти до телефона.", "Якщо співрозмовник видалить повідомлення, у тебе воно залишиться, тільки стане напівпрозорим. Лише ті, що встигли дійти до телефона.", "If someone deletes a message, you keep it, just see-through. Only those that reached the phone first.");
         add("Защита от укачивания", "Захист від заколисування", "Motion sickness protection");
@@ -303,8 +299,6 @@ final class Local {
                 "Letters fade in with a blur, the cursor glides, erased letters crumble. Animation by @mihailkotovski and @mishabotov.");
         add("Настроить анимацию", "Налаштувати анімацію", "Set up the animation");
         add("Цвет акцента", "Колір акценту", "Accent colour");
-        add("Страна невыученных уроков", "Країна невивчених уроків", "Land of Unlearned Lessons");
-        add("Атлантида", "Атлантида", "Atlantis");
         add("Чистые ссылки", "Чисті посилання", "Clean links");
         add("Ссылки на видео без меток", "Посилання на відео без міток", "Video links without tags");
         add("Ссылки без слежки", "Посилання без стеження", "Links without tracking");
@@ -370,7 +364,6 @@ final class Local {
         add("Формат", "Формат", "Format");
         add("Звук", "Звук", "Sound");
         add("Ссылка", "Посилання", "Link");
-        add("Пиратская республика", "Піратська республіка", "Pirate Republic");
         add("Страна", "Країна", "Country");
         add("Поиск страны", "Пошук країни", "Find a country");
         add("Ничего не нашлось", "Нічого не знайшлося", "Nothing found");
@@ -1221,17 +1214,13 @@ final class Local {
         add("Покупка в лавке", "Купівля в крамниці", "Bought in the shop");
         add("Уже есть или цена изменилась", "Вже є або ціна змінилася", "Already owned or the price changed");
         add("Без шторки сверху", "Без шторки зверху", "No status bar");
-        add("Есть у всех поддержавших", "Є в усіх, хто підтримав", "Every supporter has it");
         add("Загружаю шрифты", "Завантажую шрифти", "Loading fonts");
         add("заданий", "завдань", "quests");
-        add("Плакатный есть у всех поддержавших, Моно даётся за 50 выполненных заданий марги-коинов. Остальные выдаются промокодами и в розыгрышах", "Плакатний є в усіх, хто підтримав, Моно дається за 50 виконаних завдань марги-коїнів. Інші видаються промокодами й у розіграшах", "Supporters all have Poster, Mono comes after 50 finished Margy coin quests. The rest come from promo codes and giveaways");
         add("Не прочитано", "Не прочитано", "Unread");
         add("Шрифт ника", "Шрифт ніка", "Name font");
-        add("Шрифт видят все, у кого MargyT. Один на ник, работает вместе с градиентом и значками", "Шрифт бачать усі, у кого MargyT. Один на нік, працює разом із градієнтом і значками", "Everyone with MargyT sees the font. One per name, it works together with the gradient and badges");
         add("Так тебя видят другие", "Так тебе бачать інші", "This is how others see you");
         add("Обычный", "Звичайний", "Regular");
         add("Этот шрифт дают промокодом или в розыгрыше", "Цей шрифт дають промокодом або в розіграші", "This font comes from a promo code or a giveaway");
-        add("Плакатный есть у всех поддержавших. Остальные выдаются промокодами и в розыгрышах", "Плакатний є в усіх, хто підтримав. Інші видаються промокодами й у розіграшах", "Supporters all have Poster. The rest come from promo codes and giveaways");
         add("шрифт ника", "шрифт ніка", "name font");
         add("Анонимно", "Анонімно", "Anonymous");
         add("Твоего имени не будет в отправителе", "Твого імені не буде у відправнику", "Your name won't show as the sender");

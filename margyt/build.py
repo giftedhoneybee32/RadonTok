@@ -167,7 +167,7 @@ class Build:
         self.key_password = key_password
         self.test = test
         self.lite = False
-        self.accent = 0xFF38BFF8 if accent is None else accent
+        self.accent = 0xFF3CF6D5 if accent is None else accent
         self.started = time.time()
         self.patched_dex_count = 0
         self.total_dex_count = 0
@@ -708,6 +708,12 @@ class Build:
                 path = os.path.join(folder, name)
                 relative = os.path.relpath(path, party_root).replace(os.sep, "/")
                 entries.append(("assets/margyt/party/" + relative, path))
+        for key, source in (("crown", "frame_owner.png"), ("glow", "frame_supporter.png")):
+            entries.append(("assets/radontok/" + key + ".png", os.path.join(self.root, "server", "icons", source)))
+        from . import outline
+        with open(os.path.join(asset_root, "radontok", "outline.txt"), encoding="utf-8") as source:
+            for name, vector in outline.icons(source):
+                apk.add(name, vector, STORED)
         for destination, path in entries:
             with open(path, "rb") as handle:
                 raw = handle.read()

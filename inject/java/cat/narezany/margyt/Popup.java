@@ -569,6 +569,14 @@ public final class Popup {
         void want(Reply reply);
     }
 
+    // Keep the exact challenge for legacy servers that verify the original prefix.
+    private static void challenge(TextView shown, TextView compatibility, String raw) {
+        boolean legacy = raw != null && raw.startsWith("margyt-");
+        shown.setText(legacy ? "radontok-" + raw.substring(7) : raw);
+        compatibility.setVisibility(legacy ? View.VISIBLE : View.GONE);
+        compatibility.setTag(raw);
+    }
+
     public static void prove(Context context, String code, final Checking checking,
                              final Fresh fresh) {
         try {
@@ -608,7 +616,17 @@ public final class Popup {
             card.addView(how);
 
             final TextView shown = new TextView(context);
-            shown.setText(code);
+            final TextView compatibility = new TextView(context);
+            compatibility.setText(Text.pick("Сервер использует старый формат. Нажми здесь, чтобы скопировать совместимый код.",
+                    "Сервер використовує старий формат. Натисни тут, щоб скопіювати сумісний код.",
+                    "This server uses the old format. Tap here to copy a compatible code."));
+            compatibility.setTextColor(skin.text);
+            compatibility.setPadding(0, dp(context, 10), 0, dp(context, 10));
+            compatibility.setOnClickListener(v -> {
+                copy(v.getContext(), (String) v.getTag());
+                Screen.say(Text.PROVE_COPY);
+            });
+            challenge(shown, compatibility, code);
             shown.setTextColor(m3() ? Design.m3OnSurface(skin) : skin.text);
             shown.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             shown.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -628,6 +646,7 @@ public final class Popup {
                 }
             });
             card.addView(shown, wide(context, 0));
+            card.addView(compatibility, wide(context, 0));
 
             final android.widget.EditText named = new android.widget.EditText(context);
             named.setHint(Text.PROVE_NAME);
@@ -697,7 +716,7 @@ public final class Popup {
                                 close(dialog);
                                 return;
                             }
-                            if (fresh != null && fresh.length() > 0) shown.setText(fresh);
+                            if (fresh != null && fresh.length() > 0) challenge(shown, compatibility, fresh);
                             if (askName) named.setVisibility(View.VISIBLE);
                             tap.setText(trouble);
                             go.setEnabled(true);
@@ -718,7 +737,7 @@ public final class Popup {
                         @Override
                         public void said(boolean ok, String trouble, String made,
                                          boolean askName) {
-                            if (made != null && made.length() > 0) shown.setText(made);
+                            if (made != null && made.length() > 0) challenge(shown, compatibility, made);
                             tap.setText(ok ? Text.PROVE_FRESH_DONE : trouble);
                             again.setEnabled(true);
                             again.setAlpha(1f);

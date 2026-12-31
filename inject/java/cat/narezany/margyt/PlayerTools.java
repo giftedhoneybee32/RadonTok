@@ -44,7 +44,7 @@ public final class PlayerTools {
  static Object post(){return post.get();}
  static long position(Object manager){return NativeRead.number(NativeRead.get(manager,"getCurrentPosition"));}
  static long duration(Object manager){return NativeRead.number(NativeRead.get(manager,"getDuration"));}
- static void seekTo(Object manager,long position,long duration){if(manager!=null&&duration>0)seekAt(manager,Math.max(0,Math.min(duration-1,position)),duration);}
+ static boolean seekTo(Object manager,long position,long duration){return manager!=null && duration>0 && seekAt(manager,Math.max(0,Math.min(duration-1,position)),duration);}
  static void setSpeed(float value){
   if(!validSpeed(value)){Screen.say(Text.SPEED_RANGE);return;}
   cancelSmooth();AccountAppearance.prefs(Margy.context()).edit().putFloat(SPEED,value).apply();
@@ -75,6 +75,6 @@ public final class PlayerTools {
  }
 
  static float percent(long position,long duration){return duration<=0?0f:Math.max(0f,Math.min(100f,100f*position/duration));}
- private static void seekAt(Object manager,long position,long duration){try{NativeRead.floating(manager,"seek",percent(position,duration));}catch(Throwable error){cancelSmooth();Diary.note("seek: "+error);Screen.say(Text.PLAYER_NOT_READY);}}
+ private static boolean seekAt(Object manager,long position,long duration){try{NativeRead.floating(manager,"seek",percent(position,duration));return true;}catch(Throwable error){cancelSmooth();Diary.note("seek: "+error);Screen.say(Text.PLAYER_NOT_READY);return false;}}
  static void cancelSmooth(){Runnable active=rewind;rewind=null;if(active!=null)handler.removeCallbacks(active);}
 }

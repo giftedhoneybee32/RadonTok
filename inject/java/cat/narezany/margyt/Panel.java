@@ -540,6 +540,21 @@ final class Panel {
         if(view instanceof ViewGroup)for(int i=0;i<((ViewGroup)view).getChildCount();i++)setInputsEnabled(((ViewGroup)view).getChildAt(i),enabled);
     }
 
+    Panel pairedActions() {
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < buttons.getChildCount(); i++) {
+            View button = buttons.getChildAt(i);
+            button.setMinimumHeight(dp(48));
+            button.setPadding(dp(6), dp(6), dp(6), dp(6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.setMarginStart(dp(8));
+            button.setLayoutParams(lp);
+        }
+        buttons.setPadding(0, dp(8), 0, dp(4));
+        return this;
+    }
+
     void show() {
         try {
             LinearLayout body=new LinearLayout(context);body.setOrientation(LinearLayout.VERTICAL);

@@ -66,8 +66,8 @@ public final class Badges {
             this.id = id;
             this.image = image;
             this.colour = colour;
-            this.title = title;
-            this.text = text;
+            this.title = "margyid".equals(id) ? Text.pick("Связанный аккаунт", "Пов\u2019язаний акаунт", "Linked account") : title;
+            this.text = "margyid".equals(id) ? Text.PROVE_DONE : text;
             this.button = button;
         }
     }

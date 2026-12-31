@@ -20,7 +20,8 @@ STUBS = {
     "cat/narezany/margyt/DevicePerformance.java": "package cat.narezany.margyt; class DevicePerformance { static boolean limited(android.content.Context c) { return false; } }",
     "cat/narezany/margyt/Watch.java": "package cat.narezany.margyt; class Watch { static Object here() { return \"\"; } }",
     "cat/narezany/margyt/Diary.java": "package cat.narezany.margyt; class Diary { static void note(String s) { throw new RuntimeException(s); } }",
-    "cat/narezany/margyt/PlayerTools.java": "package cat.narezany.margyt; class PlayerTools { static int jumps; static long at = 5000; static Object manager() { return \"m\"; } static Object player() { return \"m\"; } static String aid() { return \"v\"; } static long position(Object m) { return at; } static long duration(Object m) { return 60000; } static void seekTo(Object m, long p, long d) { jumps++; } static float percent(long a, long b) { return 0; } }",
+    "cat/narezany/margyt/Blocked.java": "package cat.narezany.margyt; class Blocked { static void skipped(String aid, long start) {} }",
+    "cat/narezany/margyt/PlayerTools.java": "package cat.narezany.margyt; class PlayerTools { static int jumps; static long at = 5000; static Object manager() { return \"m\"; } static Object player() { return \"m\"; } static String aid() { return \"v\"; } static long position(Object m) { return at; } static long duration(Object m) { return 60000; } static boolean seekTo(Object m, long p, long d) { jumps++; return true; } static float percent(long a, long b) { return 0; } }",
     "cat/narezany/margyt/NativeRead.java": "package cat.narezany.margyt; class NativeRead { static Object get(Object o, String n) { return n.contains(\"Position\") ? PlayerTools.at : 60000L; } static long number(Object o) { return (Long) o; } static void floating(Object p, String n, float v) { PlayerTools.jumps++; } }",
 }
 

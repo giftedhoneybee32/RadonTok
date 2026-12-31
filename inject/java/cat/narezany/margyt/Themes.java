@@ -282,9 +282,10 @@ public final class Themes {
     }
 
     /** The accent each ready theme brings: TikTok's own, a clear blue, Vice City's neon pink. */
-    static final int RADON = 3, BLACK = 4, NEON = 5, GLASS = 6;
+    static final int RADON = 3, BLACK = 4, NEON = 5, GLASS = 6, BLUE = 7;
 
     private static int presetAccent(int chosen) {
+        if (chosen == BLUE) return 0xFF38BFF8;
         if (chosen == NEON) return 0xFF3CF6D5;
         if (chosen == GLASS) return 0xFF88DFFF;
         if (chosen >= RADON) return Skin.CYAN;
@@ -292,6 +293,7 @@ public final class Themes {
     }
 
     static int presetBackground(int chosen, boolean dark) {
+        if (chosen == BLUE) return dark ? 0xFF0F172A : 0xFFEFF6FF;
         if (chosen == BLACK) return 0xFF000000;
         if (chosen == NEON) return dark ? 0xFF120B28 : 0xFFF2EDFF;
         if (chosen == GLASS) return dark ? 0xFF10253C : 0xFFE2F4FF;

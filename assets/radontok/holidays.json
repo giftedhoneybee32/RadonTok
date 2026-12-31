@@ -1,5 +1,15 @@
 [
-  {"id":"new_year","start":"12-24","end":"01-08","tint":"#249CCA"},
-  {"id":"valentines","start":"02-14","end":"02-14","tint":"#E04474"},
-  {"id":"halloween","start":"10-31","end":"10-31","tint":"#EC7618"}
+  {"id":"new_year","locale":"ru","ru":"Новый год","en":"New Year","start":"12-24","end":"01-08","tint":"#88D8FF","page":"#0C203B","secondary":"#FFDB83","detail":"#FFFFFF"},
+  {"id":"feb23","locale":"ru","ru":"23 февраля","en":"February 23","start":"02-23","end":"02-23","tint":"#BECF93","page":"#191E1E","secondary":"#9AADB9","detail":"#677458"},
+  {"id":"mar8","locale":"ru","ru":"8 марта","en":"March 8","start":"03-08","end":"03-08","tint":"#FFB8DA","page":"#342337","secondary":"#C9BBFF","detail":"#ABF3DB"},
+  {"id":"may1","locale":"ru","ru":"1 мая","en":"Spring Day","start":"05-01","end":"05-01","tint":"#A4E681","page":"#112D26","secondary":"#FFE098","detail":"#FBBC8D"},
+  {"id":"may9","locale":"ru","ru":"9 мая","en":"Victory Day","start":"05-09","end":"05-09","tint":"#FFB044","page":"#241D18","secondary":"#FF645C","detail":"#FFE095"},
+  {"id":"june12","locale":"ru","ru":"День России · 12 июня","en":"Russia Day","start":"06-12","end":"06-12","tint":"#80BAFF","page":"#0D2043","secondary":"#FFFFFF","detail":"#F44954"},
+  {"id":"sep1","locale":"ru","ru":"1 сентября","en":"Knowledge Day","start":"09-01","end":"09-01","tint":"#FFBF63","page":"#391D2B","secondary":"#FFE18F","detail":"#D76175"},
+  {"id":"christmas","locale":"en","ru":"Рождество","en":"Christmas","start":"12-24","end":"12-26","tint":"#FFD47E","page":"#0B3026","secondary":"#B93549","detail":"#73D9A6"},
+  {"id":"thanksgiving","locale":"en","ru":"День благодарения","en":"Thanksgiving","start":"11-22","end":"11-28","tint":"#FFA354","page":"#331F16","secondary":"#FFCC68","detail":"#CC7443"},
+  {"id":"halloween","locale":"en","ru":"Хэллоуин","en":"Halloween","start":"10-31","end":"10-31","tint":"#FF923E","page":"#131116","secondary":"#B380FF","detail":"#FDD284"},
+  {"id":"july4","locale":"en","ru":"4 июля","en":"4th of July","start":"07-04","end":"07-04","tint":"#94BDFF","page":"#101D42","secondary":"#FF4C61","detail":"#FFFFFF"},
+  {"id":"patrick","locale":"en","ru":"День святого Патрика","en":"St. Patrick's Day","start":"03-17","end":"03-17","tint":"#52E6AB","page":"#093028","secondary":"#F6CB63","detail":"#99EB83"},
+  {"id":"valentines","locale":"en","ru":"День святого Валентина","en":"Valentine's Day","start":"02-14","end":"02-14","tint":"#FF91B7","page":"#241D27","secondary":"#E62F69","detail":"#FFD1DF"}
 ]

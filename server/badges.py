@@ -851,13 +851,13 @@ def prove(body, ip):
     elif row and fresh:
         # the one already in a bio keeps working for a while, so asking for
         # another does not strand whoever had pasted the first
-        code, holder = "margyt-" + secrets.token_hex(3), row[0]
+        code, holder = "radontok-" + secrets.token_hex(3), row[0]
         db.execute("UPDATE proofs SET code = ?, made = ?, tried = 0, last = 0,"
                    " was = ?, was_made = ?, ip = ?"
                    " WHERE uid = ? AND holder = ?",
                    (code, now, row[1], now, ip, uid, holder))
     else:
-        code, holder = "margyt-" + secrets.token_hex(3), secrets.token_hex(16)
+        code, holder = "radontok-" + secrets.token_hex(3), secrets.token_hex(16)
         spare = db.execute(
             "SELECT holder FROM proofs WHERE uid = ? ORDER BY made DESC"
             " LIMIT -1 OFFSET ?", (uid, PROOFS_EACH - 1)).fetchall()

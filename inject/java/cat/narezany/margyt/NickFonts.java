@@ -34,12 +34,13 @@ final class NickFonts {
     private static volatile Map<String, String> worn = new HashMap<>();
     private static final Map<String, Typeface> faces = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> fetching = new ConcurrentHashMap<>();
-    private static volatile List<String> mine = new ArrayList<>();
-    private static volatile String mineWorn = "", questFont = "mono";
-    private static volatile int quests, questsGoal = 50;
-    private static volatile boolean loaded;
-    private static volatile String ownUid, ownChoice;
-    private static volatile long ownUntil;
+    private static final Map<String, Font> bundled = new LinkedHashMap<>();
+    static {
+        for (String id : new String[]{"poster", "lilita", "lobster", "minecraft", "mono", "russo", "hand"}) {
+            String name = id.equals("hand") ? "Caveat" : Character.toUpperCase(id.charAt(0)) + id.substring(1);
+            bundled.put(id, new Font(id, name, "", id.equals("hand") ? 1.15f : 1f));
+        }
+    }
 
     static void learn(JSONObject root) {
         try {
@@ -80,20 +81,20 @@ final class NickFonts {
     }
 
     static List<Font> all() {
-        return new ArrayList<>(fonts.values());
+        Map<String, Font> choices = new LinkedHashMap<>(bundled);
+        for (Font font : fonts.values())
+            if (font.file.isEmpty() || cached(Margy.context(), font).isFile()) choices.putIfAbsent(font.id, font);
+        return new ArrayList<>(choices.values());
     }
 
     static Font byId(String id) {
-        return id == null || id.isEmpty() ? null : fonts.get(id);
+        return bundled.containsKey(id) ? bundled.get(id) : fonts.get(id);
     }
 
     static String of(String uid) {
         if (uid == null) return null;
-        if (uid.equals(ownUid) && android.os.SystemClock.elapsedRealtime() < ownUntil) {
-            return ownChoice == null || ownChoice.isEmpty() ? null : ownChoice;
-        }
-        String id = worn.get(uid);
-        return id == null || id.isEmpty() || !fonts.containsKey(id) ? null : id;
+        String id = LocalProfile.own(uid) ? LocalProfile.get("font", worn.get(uid)) : worn.get(uid);
+        return id == null || id.isEmpty() || byId(id) == null ? null : id;
     }
 
     static float scale(String id) {
@@ -105,7 +106,7 @@ final class NickFonts {
         if (id == null) return null;
         Typeface have = faces.get(id);
         if (have != null) return have;
-        Font font = fonts.get(id);
+        Font font = byId(id);
         Context context = Margy.context();
         if (font == null || context == null) return null;
         try {
@@ -162,102 +163,12 @@ final class NickFonts {
         });
     }
 
-    static void readMine(JSONObject answer) {
-        JSONArray list = answer.optJSONArray("fonts");
-        if (list == null) return;
-        List<String> built = new ArrayList<>();
-        for (int i = 0; i < list.length(); i++) built.add(list.optString(i, ""));
-        mine = built;
-        mineWorn = answer.optString("font", "");
-        quests = answer.optInt("font_quests", quests);
-        questsGoal = answer.optInt("font_quests_goal", questsGoal);
-        questFont = answer.optString("font_quest_id", questFont);
-        loaded = true;
-    }
-
-    static boolean loaded() {
-        return loaded && !fonts.isEmpty();
-    }
-
-    static String questFont() {
-        return questFont;
-    }
-
-    static int quests() {
-        return quests;
-    }
-
-    static int questsGoal() {
-        return questsGoal;
-    }
-
-    static List<String> mine() {
-        return new ArrayList<>(mine);
-    }
-
     static String mineWorn() {
-        return mineWorn;
+        return LocalProfile.get("font", worn.getOrDefault(Account.id(), ""));
     }
 
-    private static volatile String wanted;
-    private static boolean saving;
-
-    static void wear(final String id, final Mine.Said then) {
-        mineWorn = id;
-        wanted = id;
-        ownUid = Account.id();
-        ownChoice = id;
-        ownUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60 * 1000L;
+    static void wear(String id) {
+        LocalProfile.set("font", id);
         Badges.tellNow();
-        if (saving) return;
-        saving = true;
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> send(then), 800);
-    }
-
-    private static void send(final Mine.Said then) {
-        final String uid = Account.id();
-        final String token = Mine.token();
-        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-        if (uid == null || token.length() == 0) {
-            saving = false;
-            if (then != null) then.said(false, Mine.PROVE);
-            return;
-        }
-        final String id = wanted;
-        Net.away("nick font: wear", () -> {
-            boolean ok = false;
-            String trouble = "";
-            try {
-                Net.Said said = Net.talk(Badges.SERVER + "/font",
-                        new JSONObject().put("uid", uid).put("token", token).put("font", id).toString());
-                if (said.code == 429) {
-                    int wait = new JSONObject(said.body).optInt("wait", 5);
-                    main.postDelayed(() -> send(then), (wait + 1) * 1000L);
-                    return;
-                }
-                if (said.ok()) {
-                    ok = true;
-                    if (id.equals(wanted)) {
-                        readMine(new JSONObject(said.body));
-                        Badges.refresh();
-                    }
-                } else if (Mine.asksForProof(said)) {
-                    trouble = Mine.PROVE;
-                }
-            } catch (Throwable error) {
-                trouble = String.valueOf(error);
-                Diary.note("nick font: wear -- " + error);
-            }
-            final boolean done = ok;
-            final String why = trouble;
-            main.post(() -> {
-                if (done && !id.equals(wanted)) {
-                    send(then);
-                    return;
-                }
-                saving = false;
-                if (then != null) then.said(done, why);
-            });
-        });
     }
 }

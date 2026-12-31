@@ -23,9 +23,9 @@ import android.view.View;
  * or white and a sensible radius -- and the diary says which one was used.
  */
 final class Skin {
-    static final int GRAPHITE = 0xFF0F172A;
-    static final int CARD = 0xFF1E293B;
-    static final int CYAN = 0xFF38BFF8;
+    static final int GRAPHITE = 0xFF111418;
+    static final int CARD = 0xFF1D2228;
+    static final int CYAN = 0xFF3CF6D5;
 
     final int page;
     final int card;
@@ -104,19 +104,21 @@ final class Skin {
      * draws. Glass and Fluent keep the measured one.
      */
     static Skin forSettings(Context context) {
-        return radon(context, cat.narezany.margyt.holiday.HolidayManager.active(context));
+        cat.narezany.margyt.holiday.HolidayTheme event = cat.narezany.margyt.holiday.HolidayManager.active(context);
+        Accent.seasonal(event == null ? 0 : event.tint);
+        return radon(context, event);
     }
 
     static Skin radon(Context context, cat.narezany.margyt.holiday.HolidayTheme event) {
         int chosen = Themes.currentPreset();
         int page = chosen < 0 ? GRAPHITE : Themes.presetBackground(chosen, true);
-        int card = chosen == Themes.BLACK ? 0xFF111111 : chosen == Themes.NEON ? 0xFF251949
+        int card = chosen == Themes.BLUE ? 0xFF1E293B : chosen == Themes.BLACK ? 0xFF111111 : chosen == Themes.NEON ? 0xFF251949
                 : chosen == Themes.GLASS ? 0xFF244561 : chosen <= 2 && chosen >= 0
                 ? NavBar.mix(page, 0xFFFFFFFF, .07f) : CARD;
 
         if (event != null) {
-            page = NavBar.mix(page, event.tint, 0.12f);
-            card = NavBar.mix(card, event.tint, 0.08f);
+            page = event.page;
+            card = NavBar.mix(page, event.tint, 0.10f);
         }
         float density = context.getResources().getDisplayMetrics().density;
         return new Skin(page, card, 0xFFF1F5F9, Math.round(16*density), Math.round(22*density), false);

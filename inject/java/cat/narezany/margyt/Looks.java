@@ -11,11 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The gradient on a supporter's name.
- *
- * It comes from the server with the badges, and is only ever shown for an
- * account that still holds the supporter badge: the server drops it from the
- * list the moment the badge goes.
+ * Local overrides take precedence over public gradients.
  *
  * A name carries its gradient the same way it carries a badge, as one
  * invisible character. The view that draws a name never sees whose it is, so
@@ -73,7 +69,8 @@ public final class Looks {
     }
 
     public static int[] of(String uid) {
-        return uid == null ? null : gradients.get(uid);
+        if (uid == null) return null;
+        return LocalProfile.own(uid) ? LocalProfile.gradient(gradients.get(uid)) : gradients.get(uid);
     }
 
     // ------------------------------------------------------ the mark a name carries
@@ -84,7 +81,7 @@ public final class Looks {
 
     /** The character that stands for this account's gradient, if it has one. */
     public static synchronized String mark(String uid) {
-        if (uid == null || (!gradients.containsKey(uid) && NickFonts.of(uid) == null)) return "";
+        if (uid == null || (of(uid) == null && NickFonts.of(uid) == null)) return "";
         for (int i = 0; i < taken; i++) {
             if (uid.equals(slots[i])) return String.valueOf((char) (first() + i));
         }
@@ -106,7 +103,7 @@ public final class Looks {
     public static int[] colours(char c) {
         int at = c - first();
         if (at < 0 || at >= taken) return null;
-        int[] found = gradients.get(slots[at]);
+        int[] found = of(slots[at]);
         return found != null && found.length >= 2 ? found : null;
     }
 
