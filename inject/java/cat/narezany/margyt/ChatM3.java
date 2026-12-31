@@ -19,6 +19,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewOutlineProvider;
@@ -26,6 +27,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.animation.OvershootInterpolator;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -154,13 +156,18 @@ final class ChatM3 {
     }
 
     private static void write(TextView text, float sp, int colour, int weight, float spacingDp) {
+        write(text, sp, colour, weight, spacingDp, Float.MAX_VALUE);
+    }
+
+    private static void write(TextView text, float sp, int colour, int weight, float spacingDp, float maxDp) {
         if (text == null) return;
         float density = text.getResources().getDisplayMetrics().density;
         RadonStyle.chatSize(text, sp);
         if (RadonStyle.get().small) sp *= .9f;
         float want = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp,
                 text.getResources().getDisplayMetrics());
-        if (Math.abs(text.getTextSize() - want) > 0.5f) text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+        want = Math.min(want, maxDp * density);
+        if (Math.abs(text.getTextSize() - want) > 0.5f) text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, want);
         if (colour != 0 && text.getCurrentTextColor() != colour) text.setTextColor(colour);
         if (weight > 0) {
             Object kept = text.getTag(HOLD);
@@ -276,7 +283,7 @@ final class ChatM3 {
             box.set(getBounds().left, getBounds().top, right, getBounds().bottom);
             if (Design.frosted()) {
                 float unit = density;
-                float round = Design.glass() ? box.height() / 2f : 4f * unit;
+                float round = Design.glass() ? Math.min(radius, box.height() / 2f) : 4f * unit;
                 Face.paint(canvas, box, round, round, paint.getColor(), false, false, unit);
                 if (Design.fluent()) {
                     paint2.setColor(Accent.colour() | 0xFF000000);
@@ -397,6 +404,7 @@ final class ChatM3 {
         final View back = holder.findViewById(id(chat, "nfp"));
         final View who = holder.findViewById(id(chat, "e1p"));
         final View actions = holder.findViewById(id(chat, "v4n"));
+        boolean compact = chat.getResources().getConfiguration().screenWidthDp < 360;
         if (bar == null) {
             if (back == null || who == null || actions == null) return;
             ViewGroup old = (ViewGroup) back.getParent();
@@ -410,14 +418,14 @@ final class ChatM3 {
             row.addView(bar, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(unit, 80f)));
             bar.addView(back, new LinearLayout.LayoutParams(dp(unit, 48f), dp(unit, 48f)));
             LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(0, dp(unit, 56f), 1f);
-            middle.leftMargin = dp(unit, 10f);
+            middle.leftMargin = middle.rightMargin = dp(unit, compact ? 4f : 8f);
             bar.addView(who, middle);
             bar.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(unit, 56f)));
             // TikTok's bar, still there for its views to be found by, and not seen
             ViewGroup oldBar = old;
             oldBar.setVisibility(View.GONE);
         }
-        pad(bar, dp(unit, 8f), 0, dp(unit, 12f), 0);
+        pad(bar, dp(unit, 8f), 0, dp(unit, 8f), 0);
         size(bar, ViewGroup.LayoutParams.MATCH_PARENT, dp(unit, Design.fluent() ? 64f : 80f));
         styleBar(bar, who, r, unit);
 
@@ -452,16 +460,17 @@ final class ChatM3 {
             }
         }
 
-        // the person: a picture of 46dp in the cookie, with no ring and no dot, the name over the status
+        // The middle cell owns only the space left between the two action groups.
         if (who != null) {
             View avatar = who.findViewById(id(chat, "m3p"));
             final View name = who.findViewById(id(chat, "ziu"));
             if (avatar != null) {
-                size(avatar, dp(unit, 46f), dp(unit, 46f));
+                int side = dp(unit, compact ? 38f : 44f);
+                size(avatar, side, side);
                 View photo = avatar instanceof ViewGroup && ((ViewGroup) avatar).getChildCount() > 0
                         ? ((ViewGroup) avatar).getChildAt(0) : null;
                 if (photo != null) {
-                    size(photo, dp(unit, 46f), dp(unit, 46f));
+                    size(photo, side, side);
                     plain(photo);
                 }
                 if (avatar instanceof ViewGroup) {
@@ -478,15 +487,33 @@ final class ChatM3 {
                     });
                 }
             }
-            View title = who.findViewById(id(chat, "ioy"));
-            if (title instanceof TextView) write((TextView) title, 17f, r.ink, 700, 0f);
-            if (title != null) margins(title, dp(unit, 10f), 0, 0, 0);
-            View status = who.findViewById(id(chat, "w1t"));
+            View title = find(who, "ioy");
+            int gap = dp(unit, compact ? 4f : 6f);
+            if (title instanceof TextView) {
+                headerLine((TextView) title, gap, 17f, 20f, r.ink, 700);
+                // ioz is a horizontal LinearLayout. Measure the streak (y3p) at its
+                // natural width first, then give only the remainder to the nickname.
+                if (title.getParent() instanceof LinearLayout && title.getParent() == find(who, "ioz")) {
+                    LinearLayout line = (LinearLayout) title.getParent();
+                    if (line.isBaselineAligned()) line.setBaselineAligned(false);
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) title.getLayoutParams();
+                    if (lp.width != 0 || lp.weight != 1f || lp.gravity != Gravity.CENTER_VERTICAL) {
+                        lp.width = 0;
+                        lp.weight = 1f;
+                        lp.gravity = Gravity.CENTER_VERTICAL;
+                        title.setLayoutParams(lp);
+                    }
+                    View streak = find(line, "y3p");
+                    if (streak != null) limitCounter(streak, dp(unit, 14f));
+                }
+            }
+            View status = find(who, "w1t");
             if (status instanceof ViewGroup) {
-                margins(status, dp(unit, 10f), 0, 0, 0);
+                startGap(status, gap);
                 ViewGroup switcher = (ViewGroup) status;
                 for (int i = 0; i < switcher.getChildCount(); i++) {
-                    if (switcher.getChildAt(i) instanceof TextView) write((TextView) switcher.getChildAt(i), 12f, r.variant, 0, 0f);
+                    View child = switcher.getChildAt(i);
+                    if (child instanceof TextView) headerLine((TextView) child, 0, 12f, 15f, r.variant, 0);
                 }
             }
         }
@@ -564,27 +591,45 @@ final class ChatM3 {
         }
     }
 
-    private static final int SPACER = 0x4D537063;
+    private static void startGap(View v, int gap) {
+        if (!(v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        if (lp.getMarginStart() != gap) {
+            lp.setMarginStart(gap);
+            v.setLayoutParams(lp);
+        }
+    }
+
+    private static void headerLine(TextView text, int gap, float sp, float limit, int colour, int weight) {
+        startGap(text, gap);
+        // Keep both lines within the fixed 56dp chat header even at maximum font scale.
+        write(text, sp, colour, weight, 0f, limit);
+        if (text.getIncludeFontPadding()) text.setIncludeFontPadding(false);
+        if (text.getMaxLines() != 1) text.setMaxLines(1);
+        if (text.getEllipsize() != TextUtils.TruncateAt.END) text.setEllipsize(TextUtils.TruncateAt.END);
+    }
+
+    private static void limitCounter(View view, int maxPx) {
+        if (view instanceof TextView) {
+            TextView counter = (TextView) view;
+            if (counter.getTextSize() > maxPx) counter.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, maxPx);
+            if (counter.getMaxLines() != 1) counter.setMaxLines(1);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) limitCounter(group.getChildAt(i), maxPx);
+        }
+    }
 
     private static void styleBar(LinearLayout bar, View who, ProfileM3.Roles r, float unit) {
-        for (int i = bar.getChildCount() - 1; i >= 0; i--) if (Boolean.TRUE.equals(bar.getChildAt(i).getTag(SPACER))) bar.removeViewAt(i);
-        boolean glass = Design.glass();
         if (who != null) {
-            if (glass) {
-                View title = who.findViewById(id(who, "ioy"));
-                View status = who.findViewById(id(who, "w1t"));
-                if (!(who.getBackground() instanceof Face.Hug)) {
-                    who.setBackground(new Face.Hug(who, r.container, title, status));
-                    final View host = who;
-                    View.OnLayoutChangeListener redraw = (v, l, t, rr, b, ol, ot, orr, ob) -> host.invalidate();
-                    if (title != null) title.addOnLayoutChangeListener(redraw);
-                    if (status != null) status.addOnLayoutChangeListener(redraw);
-                }
-                pad(who, dp(unit, 4f), 0, 0, 0);
+            // Draw the whole measured pill, including the streak and the rounded end caps.
+            if (Design.glass()) {
+                if (!(who.getBackground() instanceof Face.Hug)) who.setBackground(new Face.Hug(who, r.container));
             } else if (who.getBackground() instanceof Face.Hug) {
                 who.setBackground(null);
-                pad(who, 0, 0, 0, 0);
             }
+            int start = dp(unit, 6f), end = dp(unit, 12f);
+            if (who.getPaddingStart() != start || who.getPaddingEnd() != end) who.setPaddingRelative(start, 0, end, 0);
         }
         if (Design.fluent()) {
             if (!(bar.getBackground() instanceof Face.Bar)) bar.setBackground(new Face.Bar());
@@ -822,6 +867,28 @@ final class ChatM3 {
 
     // ------------------------------------------------------------------ the box a message is written in
 
+    private static void actionSlot(View slot, int height, int left, int right, int bottom) {
+        if (slot == null) return;
+        ViewGroup.LayoutParams lp = slot.getLayoutParams();
+        if (lp == null) return;
+        int gravity = -1;
+        if (lp instanceof LinearLayout.LayoutParams) gravity = ((LinearLayout.LayoutParams) lp).gravity;
+        if (lp instanceof FrameLayout.LayoutParams) gravity = ((FrameLayout.LayoutParams) lp).gravity;
+        int aligned = (gravity < 0 ? Gravity.START : gravity & ~Gravity.VERTICAL_GRAVITY_MASK) | Gravity.BOTTOM;
+        boolean changed = lp.height != height;
+        lp.height = height;
+        if (lp instanceof LinearLayout.LayoutParams && gravity != aligned) {
+            ((LinearLayout.LayoutParams) lp).gravity = aligned;
+            changed = true;
+        } else if (lp instanceof FrameLayout.LayoutParams && gravity != aligned) {
+            ((FrameLayout.LayoutParams) lp).gravity = aligned;
+            changed = true;
+        }
+        if (changed) slot.setLayoutParams(lp);
+        margins(slot, left, 0, right, bottom);
+        if (slot instanceof LinearLayout) ((LinearLayout) slot).setVerticalGravity(Gravity.CENTER_VERTICAL);
+    }
+
     private static void input(View chat, final ProfileM3.Roles r, float unit) {
         View slot = find(chat, "a3c");
         if (!(slot instanceof ViewGroup)) return;
@@ -830,13 +897,15 @@ final class ChatM3 {
         View camera = zone.findViewById(id(chat, "do6"));
         View field = zone.findViewById(id(chat, "lly"));
         View mic = zone.findViewById(id(chat, "lmb"));
-        View edit = zone.findViewById(id(chat, "lf_"));
+        View edit = find(zone, "lf_");
+        View tail = find(zone, "v4n");
+        int button = dp(unit, 48f), bottom = dp(unit, 2f);
+        // Keep the host's bottom constraints and IME insets. Only the editor grows
+        // upwards. The outer action slots share a baseline with the field bottom.
+        actionSlot(cameraBox, button, dp(unit, 12f), 0, bottom);
+        actionSlot(tail, button, 0, dp(unit, 4f), bottom);
 
         // the camera: 48dp, a disc, the secondary container
-        if (cameraBox != null) {
-            size(cameraBox, dp(unit, 48f), dp(unit, 48f));
-            margins(cameraBox, dp(unit, 12f), 0, 0, dp(unit, 2f));
-        }
         if (camera != null) {
             size(camera, dp(unit, 48f), dp(unit, 48f));
             dress(camera, r.secondary, pressed(r.onSecondary, fill(r.secondary, corners(unit, 24f, 24f, 24f, 24f))));
@@ -864,21 +933,28 @@ final class ChatM3 {
                 back = new FieldBack();
                 field.setBackground(back);
             }
-            View icons0 = field.findViewById(id(chat, "lfc"));
-            View sticker0 = icons0 == null ? null : icons0.findViewById(id(chat, "lm5"));
-            float edge = icons0 != null && sticker0 != null && sticker0.getRight() > 0
-                    ? icons0.getLeft() + sticker0.getRight() + dp(unit, 4f) : -1f;
-            back.set(r.high, 24f * unit, edge);
-            if (icons0 != null) {
-                margins(icons0, 0, 0, 0, 0);
-                if (icons0 instanceof LinearLayout) ((LinearLayout) icons0).setGravity(Gravity.CENTER_VERTICAL);
+            View left = find(field, "lm1"), right = find(field, "lm2");
+            View icons = find(field, "lfc");
+            actionSlot(left, button, 0, 0, 0);
+            actionSlot(right, button, 0, 0, 0);
+            if (icons != null && icons != right) actionSlot(icons, button, 0, 0, 0);
+            if (icons == null) icons = right;
+            View sticker = icons == null ? null : find(icons, "lm5");
+            float edge = -1f;
+            if (sticker != null && sticker.isShown() && sticker.getWidth() > 0 && field instanceof ViewGroup) {
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                sticker.getDrawingRect(bounds);
+                ((ViewGroup) field).offsetDescendantRectToMyCoords(sticker, bounds);
+                edge = bounds.right + dp(unit, 4f);
             }
+            back.set(r.high, 24f * unit, edge);
             EditText typed = edit instanceof ViewGroup && ((ViewGroup) edit).getChildCount() > 0
                     && ((ViewGroup) edit).getChildAt(0) instanceof EditText ? (EditText) ((ViewGroup) edit).getChildAt(0) : null;
             if (typed != null) {
                 write(typed, 16f, r.ink, 0, 0f);
+                if (typed.getMaxLines() > 6) typed.setMaxLines(6);
                 typed.setHintTextColor(r.variant);
-                pad(typed, dp(unit, 20f), typed.getPaddingTop(), typed.getPaddingRight(), typed.getPaddingBottom());
+                pad(typed, dp(unit, 16f), dp(unit, 10f), dp(unit, 6f), dp(unit, 10f));
                 if (typed.getTag(WATCH) == null) {
                     typed.setTag(WATCH, Boolean.TRUE);
                     typed.addTextChangedListener(new TextWatcher() {
@@ -896,7 +972,6 @@ final class ChatM3 {
                     typed.setTag(DONE, mic.getBackground());
                 }
             }
-            View icons = field.findViewById(id(chat, "lfc"));
             if (icons instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) icons;
                 for (int i = 0; i < group.getChildCount(); i++) {
