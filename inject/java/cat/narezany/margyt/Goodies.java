@@ -8,15 +8,7 @@ final class Goodies {
     private static final String KEY = "goodies_on";
     private static volatile Boolean cached;
 
-    static boolean on() {
-        if (Version.LITE) return false;
-        Boolean have = cached;
-        if (have != null) return have;
-        Context context = Margy.context();
-        boolean value = context != null && context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true);
-        if (context != null) cached = value;
-        return value;
-    }
+    static boolean on() { return false; }
 
     static void set(boolean value) {
         cached = value;

@@ -97,6 +97,7 @@ final class ShareFolders {
                     final ViewTreeObserver.OnPreDrawListener keep = new ViewTreeObserver.OnPreDrawListener() {
                         @Override public boolean onPreDraw() {
                             try {
+                                gutter.fit(row);
                                 paint(row);
                             } catch (Throwable ignored) {
                             }
@@ -126,13 +127,14 @@ final class ShareFolders {
     // Native share targets are hosted outside SheetDialog. Reserve only the space
     // missing from the host window and never accumulate padding across relayouts.
     private static final class ActionGutter implements View.OnLayoutChangeListener {
-        final int left, right, bottom;
+        final int left, right, bottom, height;
         final int[] pos = new int[2];
 
         ActionGutter(View row) {
             left = row.getPaddingLeft();
             right = row.getPaddingRight();
             bottom = row.getPaddingBottom();
+            height = row.getLayoutParams().height;
         }
 
         void fit(View row) {
@@ -140,15 +142,22 @@ final class ShareFolders {
             View root = row.getRootView();
             row.getLocationInWindow(pos);
             android.graphics.Rect safe = SystemBars.safe(root.getRootWindowInsets());
-            int space = dp(row.getContext(), 12);
+            int space = dp(row.getContext(), 16);
             int l = Math.max(left, Math.max(space, safe.left + space - pos[0]));
             int r = Math.max(right, Math.max(space, safe.right + space - (root.getWidth() - pos[0] - row.getWidth())));
-            int b = Math.max(bottom, safe.bottom + space - Math.max(0, root.getHeight() - pos[1] - row.getHeight()));
+            int free = Math.max(0, root.getHeight() - pos[1] - row.getHeight());
+            int b = Math.max(bottom, space + Math.max(0, safe.bottom - free));
+            // Some host builds give this RecyclerView a fixed cell height.
+            if (height > 0 && row.getLayoutParams().height != height + b - bottom) {
+                row.getLayoutParams().height = height + b - bottom;
+                row.requestLayout();
+            }
             if (row.getPaddingLeft() != l || row.getPaddingRight() != r || row.getPaddingBottom() != b)
                 row.setPadding(l, row.getPaddingTop(), r, b);
         }
 
         void restore(View row) {
+            if (height > 0) row.getLayoutParams().height = height;
             row.setPadding(left, row.getPaddingTop(), right, bottom);
         }
 

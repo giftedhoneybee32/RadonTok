@@ -71,7 +71,7 @@ final class Text {
     static final String DL_LOW=pick("Минимальное доступное","Мінімальна доступна","Lowest available");
     static final String DL_AUDIO=pick("Только звук","Лише звук","Audio only");
     static final String FRAME_QUALITY=pick("Размер кадра","Розмір кадру","Frame size");
-    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия MargyT.","Утримуйте «Надіслати» на відео, щоб відкрити дії MargyT.","Hold Share on a video to open MargyT actions.");
+    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия RadonTok.","Утримуйте «Надіслати» на відео, щоб відкрити дії RadonTok.","Hold Share on a video to open RadonTok actions.");
     static final String APPLY=pick("Применить","Застосувати","Apply");
     static final String RAIL=pick("Кнопки видео","Кнопки відео","Video buttons");
     static final String RAIL_LIKE=pick("Лайк","Вподобайка","Like");
@@ -89,18 +89,18 @@ final class Text {
 
     static final String ROW = pick("Настройки RadonTok", "Налаштування RadonTok", "RadonTok settings");
     static final String UPDATE_UNAVAILABLE = pick(
-            "Источник обновлений MargyT ещё не настроен",
-            "Джерело оновлень MargyT ще не налаштовано",
-            "The MargyT update source is not configured yet");
+            "Источник обновлений RadonTok ещё не настроен",
+            "Джерело оновлень RadonTok ще не налаштовано",
+            "The RadonTok update source is not configured yet");
     static final String DIAGNOSTICS = pick("Диагностика", "Діагностика", "Diagnostics");
     static final String COPY_DIAGNOSTICS = pick("Копировать диагностику",
             "Копіювати діагностику", "Copy diagnostics");
     static final String PROFILE_STYLE = pick("Оформление профиля",
             "Оформлення профілю", "Profile style");
     static final String LITE_GOOGLE = pick(
-            "Вход через Google в MargyT Lite не работает. Войди по почте или номеру телефона.",
-            "Вхід через Google у MargyT Lite не працює. Увійди за поштою або номером телефону.",
-            "Signing in with Google does not work in MargyT Lite. Use your e-mail or phone number.");
+            "Вход через Google в RadonTok Lite не работает. Войди по почте или номеру телефона.",
+            "Вхід через Google у RadonTok Lite не працює. Увійди за поштою або номером телефону.",
+            "Signing in with Google does not work in RadonTok Lite. Use your e-mail or phone number.");
     static final String APPEARANCE = pick("Внешний вид", "Зовнішній вигляд", "Appearance");
     static final String DESIGN = pick("Стиль интерфейса", "Стиль інтерфейсу", "Interface style");
     static final String DESIGN_NOTE = pick("Как выглядят меню и экраны TikTok", "Як виглядають меню й екрани TikTok", "How TikTok’s menus and screens look");
@@ -146,8 +146,8 @@ final class Text {
     static final String PROFILE_GLOW = pick("Мягкое свечение", "М’яке сяйво", "Subtle glow");
     static final String PROFILE_ANIMATED = pick("Анимировать градиент", "Анімувати градієнт", "Animate gradient");
     static final String PROFILE_SPEED = pick("Скорость градиента", "Швидкість градієнта", "Gradient speed");
-    static final String PROFILE_SHARE = pick("Показывать стиль другим MargyT",
-            "Показувати стиль іншим MargyT", "Share style with other MargyT users");
+    static final String PROFILE_SHARE = pick("Показывать стиль другим RadonTok",
+            "Показувати стиль іншим RadonTok", "Share style with other RadonTok users");
     static final String PROFILE_SHARE_WAIT = pick(
             "Общий стиль станет доступен после подключения HTTPS-сервера MargyT",
             "Спільний стиль стане доступним після підключення HTTPS-сервера MargyT",
@@ -169,9 +169,7 @@ final class Text {
     static final String THEME_RESET = pick("Сбросить к теме TikTok",
             "Скинути до теми TikTok", "Reset to TikTok theme");
     static final String THEME_PRESETS = pick("Готовые темы", "Готові теми", "Theme presets");
-    static final String THEME_PRESETS_NOTE = pick("Классическая, синяя, Вайс-Сити или исходная тема TikTok",
-            "Класична, синя, Вайс-Сіті або початкова тема TikTok",
-            "Classic, blue, Vice City or original TikTok theme");
+    static final String THEME_PRESETS_NOTE = "RadonTok Blue · Dark / AMOLED · Neon · Liquid Glass";
     static final String OPEN_TTCUZ_SITE = pick("Инструкции на сайте MargyT",
             "Інструкції на сайті MargyT", "Instructions on the MargyT site");
     static final String THEME_COLOURS = pick("Цвета интерфейса",
@@ -337,7 +335,7 @@ final class Text {
 
     static final String GRADIENT = pick("Градиент на ник", "Градієнт на нік", "Name gradient");
 
-    static final String GRADIENT_NOTE = pick("Видят все с MargyT. Менять можно раз в минуту.", "Бачать усі з MargyT. Змінювати можна раз на хвилину.", "Seen by everyone with MargyT. Can change once a minute.");
+    static final String GRADIENT_NOTE = pick("Видят все с RadonTok. Менять можно раз в минуту.", "Бачать усі з RadonTok. Змінювати можна раз на хвилину.", "Seen by everyone with RadonTok. Can change once a minute.");
 
     static final String GRADIENT_ONLY = pick(
             "Только для поддержавших разработку",
@@ -561,12 +559,9 @@ final class Text {
     static final String ICON_CONTEST = pick(
             "Участвовать в конкурсе", "Взяти участь у конкурсі", "Enter the contest");
 
-    static final String ICON_DEFAULT = pick("Обычный MargyT", "Звичайний MargyT", "Classic MargyT");
+    static final String ICON_DEFAULT = "86 Rn";
 
     // -------------------------------------------------------- the donation
-
-    static final String DONATE_BANNER = pick(
-            "Значок за поддержку", "Значок за підтримку", "A badge for supporting");
 
     static final String DONATE_BANNER_TEXT = pick(
             "От 250 ₽ или 300 ⭐: значок, рамка профиля только для поддержавших, градиент на ник и закрытый чат.",
@@ -1062,12 +1057,6 @@ final class Text {
             "Вышла версия", "Вийшла версія", "There is a version");
 
     static final String UPDATE_GET = pick("Скачать", "Завантажити", "Get it");
-    static final String UPDATE_IN_STORE = pick("Обновления выходят в Margy Store, данные остаются.", "Оновлення виходять у Margy Store, дані лишаються.", "Updates come out in Margy Store, and your data stays.");
-    static final String UPDATE_GET_STORE = pick(
-            "Margy Store у тебя ещё нет, его можно скачать отсюда.", "Margy Store у тебе ще немає, його можна завантажити звідси.", "You don't have Margy Store yet; get it here.");
-    static final String UPDATE_OPEN_STORE = pick("Открыть Margy Store", "Відкрити Margy Store", "Open Margy Store");
-    static final String UPDATE_DOWNLOAD_STORE = pick("Скачать Margy Store", "Завантажити Margy Store", "Get Margy Store");
-
     static final String UPDATE_LATER = pick("Назад", "Назад", "Back");
 
     static final String UPDATE_NEVER = pick(
@@ -1367,7 +1356,7 @@ final class Text {
     static final String PAGE_THEME_NOTE = pick("Цвета фона и текста, цвета телефона и AMOLED", "Кольори фону й тексту, кольори телефона та AMOLED", "Background and text colours, the phone's palette and AMOLED");
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
     static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
-    static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с MargyT", "Кольоровий нік, який бачать усі з MargyT", "A coloured name everyone with MargyT sees");
+    static final String PAGE_GRADIENT_NOTE = pick("Цветной ник, который видят все с RadonTok", "Кольоровий нік, який бачать усі з RadonTok", "A coloured name everyone with RadonTok sees");
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
     static final String PAGE_LOOK_NOTE = pick("Новый или старый профиль TikTok", "Новий або старий профіль TikTok", "TikTok's new or old profile");
     static final String NEW_PROFILE_NOTE = pick("Новый профиль TikTok с именем слева.", "Новий профіль TikTok з ім'ям ліворуч.", "TikTok's new profile with the name on the left.");
@@ -1430,9 +1419,9 @@ final class Text {
     // First-run question about crash reports.
     static final String CONSENT_TITLE = pick("Помочь исправлять сбои?", "Допомогти виправляти збої?", "Help fix crashes?");
     static final String CONSENT_BODY = pick(
-            "Если MargyT вылетит, он отправит разработчику технический след сбоя: версию мода и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
-            "Якщо MargyT вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
-            "If MargyT crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
+            "Если RadonTok вылетит, он отправит разработчику технический след сбоя: версию мода и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
+            "Якщо RadonTok вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
+            "If RadonTok crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
     static final String CONSENT_NOTE = pick(
             "Выбор можно изменить в настройках мода: «Диагностика» → «Отчёты о сбоях».",
             "Вибір можна змінити в налаштуваннях мода: «Діагностика» → «Звіти про збої».",
@@ -1455,9 +1444,9 @@ final class Text {
             pick("Твой профиль", "Твій профіль", "Your profile"),
             pick("Всё под рукой", "Все під рукою", "Everything at hand")};
     static final String[] TUTORIAL_WORDS = {
-            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → RadonTok. Разделы открываются с главной страницы, а поиск сверху находит любую настройку.",
-                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → RadonTok. Розділи відкриваються з головної сторінки, а пошук угорі знаходить будь-яке налаштування.",
-                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → RadonTok. Sections open from the main page, and the search at the top finds any setting."),
+            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → RadonTok. Разделы открываются с главной страницы, а поиск внизу находит любую настройку.",
+                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → RadonTok. Розділи відкриваються з головної сторінки, а пошук унизу знаходить будь-яке налаштування.",
+                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → RadonTok. Sections open from the main page, and the search at the bottom finds any setting."),
             pick("В «Оформлении» выбирается стиль: Material 3, Liquid Glass или Fluent, а ещё акцент, тема и шрифт. Экраны TikTok переделываются под выбранный стиль там же.",
                     "В «Оформленні» обирається стиль: Material 3, Liquid Glass або Fluent, а ще акцент, тема й шрифт. Екрани TikTok переробляються під обраний стиль там само.",
                     "Appearance is where you pick the style: Material 3, Liquid Glass or Fluent, plus the accent, theme and font. TikTok's own screens follow the style there too."),
@@ -1470,12 +1459,12 @@ final class Text {
             pick("Серии можно продлевать сами: мод отправит стикер, пока огонёк не погас. Во входящих чаты раскладываются по папкам, а лишнее убирается.",
                     "Серії можна продовжувати самостійно: мод надішле стікер, поки вогник не згас. У вхідних чати розкладаються по папках, а зайве прибирається.",
                     "Streaks can extend themselves: the mod sends a sticker before the flame goes out. The inbox sorts chats into folders and hides the clutter."),
-            pick("В разделе «Профиль» лежат значки, рамки, градиент и шрифт ника. Их видят все, у кого MargyT. Чтобы менять их, аккаунт подтверждается один раз, мод сделает это сам примерно за минуту.",
-                    "У розділі «Профіль» лежать значки, рамки, градієнт і шрифт ніка. Їх бачать усі, у кого MargyT. Щоб змінювати їх, акаунт підтверджується один раз, мод зробить це сам приблизно за хвилину.",
-                    "Badges, frames, the gradient and the name font live under Profile. Everyone with MargyT sees them. Changing them takes proving the account once, and the mod does that by itself in about a minute."),
-            pick("Зажми «Главную» внизу, и откроются быстрые настройки: укачивание, производительность, призрак и спонсор-блок. Если телефон тормозит, включи режим производительности. Если настройке нужен перезапуск, снизу появится кнопка. Обучение открывается снова на главной MargyT.",
-                    "Затисни «Головну» внизу, і відкриються швидкі налаштування: заколисування, продуктивність, привид і спонсор-блок. Якщо телефон гальмує, увімкни режим продуктивності. Якщо налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Навчання відкривається знову на головній MargyT.",
-                    "Hold Home at the bottom for quick settings: motion sickness, performance, ghost and sponsor block. If the phone stutters, turn on performance mode. When a setting needs a restart, a button appears at the bottom. The tour reopens from the MargyT main page.")};
+            pick("В разделе «Профиль» лежат значки, рамки, градиент и шрифт ника. Их видят все, у кого RadonTok. Чтобы менять их, аккаунт подтверждается один раз, мод сделает это сам примерно за минуту.",
+                    "У розділі «Профіль» лежать значки, рамки, градієнт і шрифт ніка. Їх бачать усі, у кого RadonTok. Щоб змінювати їх, акаунт підтверджується один раз, мод зробить це сам приблизно за хвилину.",
+                    "Badges, frames, the gradient and the name font live under Profile. Everyone with RadonTok sees them. Changing them takes proving the account once, and the mod does that by itself in about a minute."),
+            pick("Зажми «Главную» внизу, и откроются быстрые настройки: укачивание, производительность, призрак и спонсор-блок. Если телефон тормозит, включи режим производительности. Если настройке нужен перезапуск, снизу появится кнопка. Обучение открывается снова на главной RadonTok.",
+                    "Затисни «Головну» внизу, і відкриються швидкі налаштування: заколисування, продуктивність, привид і спонсор-блок. Якщо телефон гальмує, увімкни режим продуктивності. Якщо налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Навчання відкривається знову на головній RadonTok.",
+                    "Hold Home at the bottom for quick settings: motion sickness, performance, ghost and sponsor block. If the phone stutters, turn on performance mode. When a setting needs a restart, a button appears at the bottom. The tour reopens from the RadonTok main page.")};
     static final String[] TUTORIAL_PAGES = {null, "#1", null, "#9", "streaks", "#2", null};
 
     /** 0 for Russian, 1 for Ukrainian, 2 for everything else: for {@link Local}. */

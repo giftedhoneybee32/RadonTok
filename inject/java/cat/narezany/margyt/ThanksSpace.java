@@ -368,7 +368,8 @@ final class ThanksSpace extends View {
                 removeCallbacks(hold);
                 if (held) return true;
                 if (pressed >= 0 && nameBoxes[pressed].contains(x, y)) {
-                    egg(pressed);
+                    Runnable link = people.get(pressed).hold;
+                    if (link != null) link.run();
                     return true;
                 }
                 for (int i = 0; i < planetBoxes.length; i++) {

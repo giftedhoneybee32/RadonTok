@@ -854,13 +854,7 @@ final class Md3 {
         }
 
         private void feedTop(ViewGroup row) {
-            ViewGroup window = null;
-            for (int i = 0; i < row.getChildCount() && window == null; i++) {
-                View child = row.getChildAt(i);
-                if (child instanceof ViewGroup && kind(child) != K_ICON && child.getVisibility() == View.VISIBLE) {
-                    window = (ViewGroup) child;
-                }
-            }
+            ViewGroup window = RadonStyle.viewport(row, feedLeft, feedSearch);
             View inner = window == null || window.getChildCount() == 0 ? null : window.getChildAt(0);
             View words = inner instanceof ViewGroup && ((ViewGroup) inner).getChildCount() > 0
                     ? ((ViewGroup) inner).getChildAt(0) : null;

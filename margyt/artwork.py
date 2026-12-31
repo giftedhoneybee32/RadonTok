@@ -23,7 +23,7 @@ STYLES = {
     'materialyou': ('Sage', '0F172A', 'A7F3D0'),
     'material3': ('Iris', '0F172A', 'DDD6FE'),
     'doodle': ('Paper', '0F172A', 'F8FAFC'),
-    'glitch': ('Neon', '0F172A', 'A3E635'),
+    'glitch': ('Lime', '0F172A', 'A3E635'),
     'google': ('Sky', '0F172A', '0369A1'),
     'dotted': ('Slate', '0F172A', 'F1F5F9'),
     'terminal': ('Terminal', '0F172A', '34D399'),
@@ -45,6 +45,11 @@ STYLES = {
     'margyblox': ('Cherry', '0F172A', 'FF9BAC'),
     'backrooms': ('Honey', '0F172A', 'FFD374'),
     'okoshko': ('Azure', '0F172A', '38BFF8'),
+    # Append only: existing installs persist the numeric alias index.
+    'amoled': ('AMOLED', '000000', '38BFF8'),
+    'cyber': ('Neon', '100927', '3CF6D5'),
+    'glass': ('Liquid Glass', '153764', 'F3FCFF'),
+    'minimal': ('Minimal', 'F1F5F9', '151C2D'),
 }
 
 
@@ -100,7 +105,37 @@ GLYPH = [(CYAN, _vector())]
 COMBINED = BACKGROUND + GLYPH
 
 
+def _finish(size, mask, layer, neon):
+    """The same highlights in the picker, legacy PNG and adaptive layers."""
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            u, v = (x + .5) / size, (y + .5) / size
+            alpha = mask[y * size + x] if mask else 0
+            if neon:
+                t = max(0, min(1, (u + v - .76) * 2))
+                ink = (60 + 195*t, 246 - 178*t, 213 + 39*t)
+                glow = max(0, 1 - ((u - .5)**2 + (v - .5)**2) * 5)
+                ground = (12 + 44*glow, 6 + 12*glow, 32 + 68*glow)
+            else:
+                shine = max(0, 1 - abs(v - .49 + u*.31) * 14)
+                light = max(0, 1 - (u*u + v*v)*1.25)
+                frost = 26 if v < .49 - u*.31 else 0
+                ground = (15 + 45*light + frost + 40*shine, 44 + 104*light + frost + 52*shine,
+                          96 + 98*light + frost + 32*shine)
+                ink = (242 - 48*v, 255 - 13*v, 255)
+            if layer == "foreground":
+                pixels.extend((*map(round, ink), alpha))
+            else:
+                pixels.extend(round(a + (b-a)*alpha/255) for a,b in zip(ground, ink))
+                pixels.append(255)
+    return png.encode(png.Image(size, size, pixels))
+
+
 def render(size, bg="0F172A", fg="38BDF8", *, layer="full", round_icon=False):
+    if bg in ("100927", "153764"):
+        mask = None if layer == "background" else _ink(size, layer != "full")
+        return _finish(size, mask, layer, bg == "100927")
     back, front = bytes.fromhex(bg), bytes.fromhex(fg)
     if layer == "background":
         pixels = (back + bytes([255])) * size**2

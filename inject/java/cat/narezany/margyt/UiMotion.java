@@ -261,18 +261,7 @@ final class UiMotion {
             final ViewGroup list = (ViewGroup) v;
             if (list.getTag(LISTENING) != null) return;
             list.setTag(LISTENING, Boolean.TRUE);
-            try {
-                Class<?> listener = Class.forName("androidx.recyclerview.widget.RecyclerView$OnChildAttachStateChangeListener");
-                Object proxy = java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(), new Class<?>[]{listener}, (p, m, a) -> {
-                    if (m.getName().equals("onChildViewAttachedToWindow") && a != null && a[0] instanceof View) easeIn(list, (View) a[0]);
-                    if (m.getName().equals("equals")) return p == a[0];
-                    if (m.getName().equals("hashCode")) return System.identityHashCode(p);
-                    return null;
-                });
-                list.getClass().getMethod("addOnChildAttachStateChangeListener", listener).invoke(list, proxy);
-            } catch (Throwable error) {
-                Diary.note("ui motion lists: " + error);
-            }
+            ListRows.watch(list, row -> easeIn(list, row));
             return;
         }
     }

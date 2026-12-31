@@ -78,7 +78,7 @@ final class Design {
     }
 
     static void reload() { chosen=null;style=null;GlassTint.reload();OPTICS.clear();GlassBackdrop.changed(); }
-    static String name() { return style().name; }
+    static String name() { return margy() ? Local.of("Чернила") : style().name; }
     static String caption(String value) { return value.replace("Material 3",name()); }
 
     static int pageColour(Context context){
@@ -181,7 +181,7 @@ final class Design {
         if (window == null) return;
         if (Build.VERSION.SDK_INT >= 31) {
             try {
-                window.setBackgroundBlurRadius(frosted() ? Math.round(style().windowBlur * window.getDecorView().getResources().getDisplayMetrics().density) : 0);
+                window.setBackgroundBlurRadius(frosted() && RadonStyle.get().frost ? Math.round(style().windowBlur * window.getDecorView().getResources().getDisplayMetrics().density) : 0);
             } catch (RuntimeException ignored) { /* Optical surfaces also work without compositor blur. */ }
         }
         if (frosted()) {

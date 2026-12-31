@@ -18,7 +18,34 @@ public final class Backup {
 
     private static final int SCHEMA = 1;
     private static final int MOST_BYTES = 512 * 1024;
-    private static final String[] SAFE = {
+    private static final String[] RADON_STYLE = {
+            RadonStyle.CORNERS, RadonStyle.TRANSPARENCY, RadonStyle.FROST, RadonStyle.SPLASH,
+            RadonStyle.BAR, RadonStyle.ROUND, RadonStyle.BLUR, RadonStyle.ICONS, RadonStyle.COMPACT,
+            RadonStyle.LIVE, RadonStyle.HEADER, RadonStyle.FONT, RadonStyle.SPEED, "glass_tint",
+            "rt_home_region", "rt_home_quick", "rt_home_shortcuts", "rt_home_style", "rt_home_holiday",
+            "rt_home_updates", Themes.KEY_PRESET, Themes.KEY_GRADIENT, Themes.KEY_AMOLED, "accent_custom"
+    };
+
+    private static String[] withRadonStyle(String... original) {
+        String[] result = java.util.Arrays.copyOf(original, original.length + RADON_STYLE.length);
+        System.arraycopy(RADON_STYLE, 0, result, original.length, RADON_STYLE.length);
+        return result;
+    }
+
+    private static boolean validStyleValue(String key, Object value) {
+        if (!java.util.Arrays.asList(RADON_STYLE).contains(key)) return true;
+        if ("accent_custom".equals(key)) return value instanceof Integer;
+        int limit;
+        if (key.equals(Themes.KEY_PRESET)) limit = Themes.GLASS;
+        else if (key.equals(RadonStyle.CORNERS) || key.equals(RadonStyle.ROUND)) limit = 32;
+        else if (key.equals(RadonStyle.TRANSPARENCY)) limit = 55;
+        else if (key.equals(RadonStyle.SPEED)) limit = 3;
+        else if (key.equals(RadonStyle.BAR) || key.equals(RadonStyle.HEADER) || key.equals("glass_tint")) limit = 100;
+        else return value instanceof Boolean;
+        return value instanceof Integer && (Integer)value >= 0 && (Integer)value <= limit;
+    }
+
+    private static final String[] SAFE = withRadonStyle(
             Design.KEY,CommentStyle.KEY,
             Accent.KEY,"theme_plexus","theme_plexus_intensity",
             LikeColors.KEY,
@@ -44,10 +71,9 @@ public final class Backup {
             Comments.KEY_COPY,
             Flags.KEY_VOICE, Flags.KEY_BANNER, Flags.KEY_SPEED_LOCK,
             Flags.KEY_COMMENT_REPOST, Flags.KEY_SELF_REPOST, Flags.KEY_NEW_PROFILE, AvatarShape.KEY, AvatarShape.SPIN_KEY,
-            Screamer.KEY, Screamer.KEY_SOUND,
             Streaks.KEY_ON, Streaks.KEY_MODE, Streaks.KEY_TEXT,
             Updater.KEY_REMIND
-    };
+    );
 
     static String[] settingKeys(){return SAFE.clone();}
     public static final class Review {
@@ -118,6 +144,7 @@ public final class Backup {
             for (String key : SAFE) {
                 if (!settings.has(key) || settings.isNull(key)) continue;
                 Object value = settings.get(key);
+                if (!validStyleValue(key, value)) return new Review(null, "invalid style: " + key);
                 if (key.equals(Design.KEY) && (!(value instanceof String) || !Design.valid((String)value)))
                     return new Review(null,"invalid interface style");
                 if(key.startsWith("rail_")||key.startsWith("notify_")||key.equals("repost_btn")||key.equals("message_times")||key.equals(Feed.KEY_STORIES)||key.equals(Feed.KEY_SUGGESTIONS)) {
@@ -170,7 +197,7 @@ public final class Backup {
                 else if (value instanceof Float) edit.putFloat(key, ((Float) value).floatValue());
                 else if (value instanceof String) edit.putString(key, (String) value);
             }
-            global.apply();appearance.apply();AppearanceColors.reload();Design.reload();
+            global.apply();appearance.apply();AppearanceColors.reload();Design.reload(); RadonStyle.reset(); Accent.reload();
             FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
             FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
             Themes.forget();
@@ -187,7 +214,7 @@ public final class Backup {
     public static void reset(Context context, int group) {
         if (context == null) return;
         String[] keys;
-        if (group == 1) keys = new String[] {
+        if (group == 1) keys = withRadonStyle(
                 Design.KEY,CommentStyle.KEY,
                 Accent.KEY,"theme_plexus","theme_plexus_intensity", LikeColors.KEY, Themes.KEY_ON, Themes.KEY_MATERIAL,
                 Themes.KEY_TEXT, Themes.KEY_BACKGROUND, Themes.KEY_STRENGTH,
@@ -196,7 +223,7 @@ public final class Backup {
                 Fonts.KEY, Fonts.KEY_EMOJI,
                 Flags.KEY_NEW_PROFILE, AvatarShape.KEY, AvatarShape.SPIN_KEY,
                 "profile_layout"
-        };
+        );
         else if (group == 2) keys = new String[] {
                 Sound.KEY, Seekbar.KEY, Dates.KEY, Dim.KEY_ON, Dim.KEY_HOW,
                 "message_times","friends_pinned","dl_quality","frame_quality","player_default_speed","player_seek_step","player_reverse_rate",
@@ -219,7 +246,7 @@ public final class Backup {
         for (String key : keys) (AccountAppearance.appearanceKey(key)?appearance:edit).remove(key);
         appearance.apply();AppearanceColors.reload();
         edit.apply();
-        Design.reload();
+        Design.reload(); RadonStyle.reset(); Accent.reload();
         FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
         FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
         Themes.forget();

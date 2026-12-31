@@ -220,7 +220,7 @@ public final class Themes {
         if (chosenText == 0) chosenText = number(modeKey(KEY_TEXT, dark),
                 number(KEY_TEXT, dark ? TEXT : 0xFF161823));
         if (chosenBackground == 0) chosenBackground = number(modeKey(KEY_BACKGROUND, dark),
-                number(KEY_BACKGROUND, dark ? BACKGROUND : 0xFFFFFFFF));
+                number(KEY_BACKGROUND, presetBackground(RADON, dark)));
 
         int strength = number(KEY_STRENGTH, 100);
         if (strength < 0) strength = 0;
@@ -255,7 +255,7 @@ public final class Themes {
     public static void reset() {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(KEY_ON, false).remove(KEY_MATERIAL).remove(KEY_GRADIENT).remove(KEY_PRESET)
-                .remove(KEY_TEXT).remove(KEY_BACKGROUND)
+                .remove(KEY_TEXT).remove(KEY_BACKGROUND).remove(KEY_AMOLED)
                 .remove(modeKey(KEY_TEXT, true)).remove(modeKey(KEY_TEXT, false))
                 .remove(modeKey(KEY_BACKGROUND, true)).remove(modeKey(KEY_BACKGROUND, false))
                 .remove(KEY_STRENGTH).apply();
@@ -266,7 +266,10 @@ public final class Themes {
     /** Which ready theme is on now, -1 for none. Kept as picked, and dropped by any change made by hand. */
     public static int currentPreset() {
         SharedPreferences p = prefs();
-        if (p == null || !p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, false)) return -1;
+        if (p == null) return -1;
+        if (!p.contains(KEY_ON) && !p.contains(KEY_MATERIAL) && !p.contains(KEY_BACKGROUND)
+                && !p.contains(modeKey(KEY_BACKGROUND, isDark()))) return RADON;
+        if (!p.getBoolean(KEY_ON, false) || p.getBoolean(KEY_MATERIAL, false)) return -1;
         return p.getInt(KEY_PRESET, -1);
     }
 
@@ -279,17 +282,27 @@ public final class Themes {
     }
 
     /** The accent each ready theme brings: TikTok's own, a clear blue, Vice City's neon pink. */
+    static final int RADON = 3, BLACK = 4, NEON = 5, GLASS = 6;
+
     private static int presetAccent(int chosen) {
+        if (chosen == NEON) return 0xFF3CF6D5;
+        if (chosen == GLASS) return 0xFF88DFFF;
+        if (chosen >= RADON) return Skin.CYAN;
         return chosen == 1 ? 0xFF3D8BFF : chosen == 2 ? 0xFFFF4FA3 : 0;
     }
 
-    private static int presetBackground(int chosen, boolean dark) {
+    static int presetBackground(int chosen, boolean dark) {
+        if (chosen == BLACK) return 0xFF000000;
+        if (chosen == NEON) return dark ? 0xFF120B28 : 0xFFF2EDFF;
+        if (chosen == GLASS) return dark ? 0xFF10253C : 0xFFE2F4FF;
+        if (chosen == RADON) return dark ? Skin.GRAPHITE : 0xFFEFF6FF;
         return dark
                 ? (chosen == 1 ? 0xFF0D1B2A : chosen == 2 ? 0xFF1B1030 : 0xFF161823)
                 : (chosen == 1 ? 0xFFEAF3FA : chosen == 2 ? 0xFFFCE8F3 : 0xFFF8F8F8);
     }
 
     private static int presetText(int chosen, boolean dark) {
+        if (chosen == BLACK) return 0xFFFFFFFF;
         return dark ? 0xFFFFFFFF : chosen == 2 ? 0xFF2A1240 : 0xFF161823;
     }
 
@@ -304,6 +317,9 @@ public final class Themes {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(KEY_ON, true)
                 .putBoolean(KEY_MATERIAL, false)
+                .putBoolean(KEY_AMOLED, chosen == BLACK)
+                .putInt(modeKey(KEY_BACKGROUND, !dark), presetBackground(chosen, !dark))
+                .putInt(modeKey(KEY_TEXT, !dark), presetText(chosen, !dark))
                 .putInt(modeKey(KEY_BACKGROUND, dark), background)
                 .putInt(modeKey(KEY_TEXT, dark), text)
                 .putInt(KEY_STRENGTH, 100).putBoolean(KEY_GRADIENT, chosen == 2).putInt(KEY_PRESET, chosen).apply();
@@ -1048,18 +1064,7 @@ public final class Themes {
 
     private static void followRows(final android.view.ViewGroup list) {
         list.setTag(RESCUING, Boolean.TRUE);
-        try {
-            Class<?> listener = Class.forName("androidx.recyclerview.widget.RecyclerView$OnChildAttachStateChangeListener");
-            Object proxy = java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(), new Class<?>[]{listener}, (p, m, a) -> {
-                if (m.getName().equals("onChildViewAttachedToWindow") && a != null && a[0] instanceof View) rescueRow((View) a[0]);
-                if (m.getName().equals("equals")) return p == a[0];
-                if (m.getName().equals("hashCode")) return System.identityHashCode(p);
-                return null;
-            });
-            list.getClass().getMethod("addOnChildAttachStateChangeListener", listener).invoke(list, proxy);
-        } catch (Throwable error) {
-            Diary.note("theme rows: " + error);
-        }
+        ListRows.watch(list, Themes::rescueRow);
     }
 
     private static void rescueRow(final View row) {

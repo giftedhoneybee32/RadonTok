@@ -44,10 +44,14 @@ public final class Launcher {
         String[] out = new String[Shots.KEYS.length + 1];
         out[0] = DEFAULT;
         int at = 1;
-        // the build keeps its own order (an alias is named by its place); the list on screen puts the classic second
-        boolean classicChosen = CLASSIC.equals(chosen());
-        for (String key : Shots.KEYS) if (classicChosen && CLASSIC.equals(key)) out[at++] = key;
-        for (String key : Shots.KEYS) if (!CLASSIC.equals(key)) out[at++] = key;
+        String[] first = {"amoled", "cyber", "glass", "minimal", "meitok", "margyblox", "backrooms", "okoshko"};
+        java.util.List<String> priority = java.util.Arrays.asList(first);
+        for (String key : first) if (indexOf(key) >= 0) out[at++] = key;
+        String active = chosen();
+        for (String key : Shots.KEYS) {
+            if (priority.contains(key) || (CLASSIC.equals(key) && !CLASSIC.equals(active))) continue;
+            out[at++] = key;
+        }
         return java.util.Arrays.copyOf(out, at);
     }
 
@@ -149,18 +153,25 @@ public final class Launcher {
             PackageManager packages = context.getPackageManager();
             String self = context.getPackageName();
 
-            for (int i = 0; i < Shots.COMPONENTS.length; i++) {
-                boolean on = Shots.KEYS[i].equals(which);
-                set(packages, self, Shots.COMPONENTS[i], on);
-            }
-            set(packages, self, Shots.DEFAULT, DEFAULT.equals(which));
-
-            SharedPreferences prefs = prefs();
-            if (prefs != null) prefs.edit().putString(KEY, which).apply();
-            Diary.note("icon: " + (DEFAULT.equals(which) ? "back to TikTok's" : which));
-        } catch (Throwable error) {
+            apply(packages, self, which);
+            save(context, which);
+        } catch (RuntimeException error) {
             Diary.note("icon: " + error);
+            repair(context);
         }
+    }
+
+    private static void save(Context context, String key) {
+        context.getSharedPreferences(Margy.PREFS, 0).edit().putString(KEY, key).apply();
+    }
+
+    // Enable the destination first. A failed component switch must never leave no entry.
+    private static void apply(PackageManager packages, String self, String key) {
+        int selected = indexOf(key);
+        ensure(packages, self, selected < 0 ? Shots.DEFAULT : Shots.COMPONENTS[selected], true);
+        if (selected >= 0) ensure(packages, self, Shots.DEFAULT, false);
+        for (int i = 0; i < Shots.COMPONENTS.length; i++)
+            if (i != selected) ensure(packages, self, Shots.COMPONENTS[i], false);
     }
 
     static void repair(Context context) {
@@ -168,10 +179,18 @@ public final class Launcher {
             PackageManager packages = context.getPackageManager();
             String self = context.getPackageName();
             ensure(packages, self, Shots.ENTRY, true);
-            String which = chosen();
-            for (int i = 0; i < Shots.COMPONENTS.length; i++) ensure(packages, self, Shots.COMPONENTS[i], Shots.KEYS[i].equals(which));
-            ensure(packages, self, Shots.DEFAULT, DEFAULT.equals(which));
-        } catch (Throwable error) {
+            int base = packages.getComponentEnabledSetting(new ComponentName(self, Shots.DEFAULT));
+            String active = base == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ? null : DEFAULT;
+            String saved = chosen();
+            for (int i = 0; i < Shots.COMPONENTS.length; i++) {
+                int state = packages.getComponentEnabledSetting(new ComponentName(self, Shots.COMPONENTS[i]));
+                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
+                        (active == null || Shots.KEYS[i].equals(saved))) active = Shots.KEYS[i];
+            }
+            if (active == null) active = saved;
+            apply(packages, self, active);
+            if (!active.equals(saved)) save(context, active);
+        } catch (RuntimeException error) {
             Diary.note("icon repair: " + error);
         }
     }
@@ -184,15 +203,6 @@ public final class Launcher {
         if (enabled == on) return;
         packages.setComponentEnabledSetting(name,
                 on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP);
-    }
-
-    private static void set(PackageManager packages, String self,
-                            String component, boolean on) {
-        packages.setComponentEnabledSetting(
-                new ComponentName(self, component),
-                on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                   : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP);
     }
 

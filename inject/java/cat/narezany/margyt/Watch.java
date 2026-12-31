@@ -67,10 +67,6 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             MotionBlur.attach(activity);
             SponsorBlock.attach(activity);
         }
-        Screamer.attach(activity);
-        FakeLag.resumed(activity);
-        MaterialSlop.resumed(activity);
-        Coins.resumed();
         Oilify.resumed(activity);
         InkWeather.resumed(activity);
     }
@@ -88,7 +84,16 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
         }
     }
 
-    @Override public void onActivityCreated(Activity activity, Bundle state) { Oilify.created(activity); LiteLogin.created(activity); LeakWatch.created(activity); }
+    @Override public void onActivityCreated(Activity activity, Bundle state) {
+        try {
+            RadonSplash.created(activity);
+        } catch (RuntimeException error) {
+            Diary.detail("splash: " + error);
+        }
+        Oilify.created(activity);
+        LiteLogin.created(activity);
+        LeakWatch.created(activity);
+    }
     @Override public void onActivityStarted(Activity activity) {}
     @Override public void onActivityStopped(Activity activity) { }
     @Override public void onActivitySaveInstanceState(Activity activity, Bundle out) {}

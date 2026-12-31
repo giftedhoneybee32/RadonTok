@@ -16,9 +16,20 @@ final class RadonStyle {
     private static final int FONT_SIZE = 0x7e0c0610, WATCH = 0x7e0c0611, HIDDEN = 0x7e0c0612,
             SCALE = 0x7e0c0613, ORIGINAL = 0x7e0c0614;
     private static volatile RadonStyle current;
-    final int bar, radius, header, speed;
+    static final String CORNERS = "rt_surface_corners", TRANSPARENCY = "rt_surface_transparency",
+            FROST = "rt_sheet_blur", SPLASH = "rt_theme_splash";
+    final int bar, radius, header, speed, corners, transparency;
+    final boolean frost, splash;
+
+    int surface(int colour) {
+        return (colour & 0xFFFFFF) | (Math.round(255 * (100 - transparency) / 100f) << 24);
+    }
     final boolean blur, icons, compact, hideLive, small;
     private RadonStyle(SharedPreferences prefs) {
+        corners = read(prefs, CORNERS, 22, 32);
+        transparency = read(prefs, TRANSPARENCY, 8, 55);
+        frost = prefs == null || prefs.getBoolean(FROST, true);
+        splash = prefs == null || prefs.getBoolean(SPLASH, true);
         bar = read(prefs, BAR, 0, 100);
         radius = read(prefs, ROUND, 16, 32);
         header = read(prefs, HEADER, 0, 100);
@@ -57,6 +68,7 @@ final class RadonStyle {
     }
 
     static void fonts(View v) {
+        if (v == null || v.getVisibility() == View.GONE) return;
         if (v instanceof TextView) {
             TextView t = (TextView)v;
             Float base = (Float)t.getTag(FONT_SIZE);
@@ -82,6 +94,7 @@ final class RadonStyle {
         decor.setTag(WATCH, Boolean.TRUE);
         String pkg = activity.getPackageName();
         int top = activity.getResources().getIdentifier("v9j","id",pkg);
+        int search = activity.getResources().getIdentifier("kgd","id",pkg);
         int shadow = activity.getResources().getIdentifier("title_shadow","id",pkg);
         int live = activity.getResources().getIdentifier("kga","id",pkg);
         int chat = activity.getResources().getIdentifier("e4l","id",pkg);
@@ -97,9 +110,14 @@ final class RadonStyle {
                     }
                 }
                 boolean custom = s.compact || s.hideLive || s.header != 0;
-                if (top == 0 || !(custom || restoreHeader)) return;
+                if (top == 0) return;
                 View row = decor.findViewById(top);
-                if (!(row instanceof ViewGroup) || !"X.05Z5".equals(row.getClass().getName())) return;
+                if (!(row instanceof ViewGroup) || !row.isShown()) return;
+                // Feed chrome also needs safe bounds with the Material restyler turned off.
+                ViewGroup group = (ViewGroup) row;
+                ViewGroup tabs = viewport(group, live, search);
+                if (tabs != null) fitFeedHeader(group, tabs, live, search);
+                if (!(custom || restoreHeader)) return;
                 restoreHeader = custom;
                 Object scale = row.getTag(SCALE);
                 if (s.compact && scale == null) {
@@ -121,6 +139,19 @@ final class RadonStyle {
     }
 
     private static final int FEED_INSETS = 0x7e0c0615;
+
+    static ViewGroup viewport(ViewGroup row, int liveId, int searchId) {
+        ViewGroup widest = null;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (!(v instanceof ViewGroup) || v.getVisibility() != View.VISIBLE) continue;
+            ViewGroup group = (ViewGroup)v;
+            if (group.getChildCount() == 0 || (liveId != 0 && group.findViewById(liveId) != null)
+                    || (searchId != 0 && group.findViewById(searchId) != null)) continue;
+            if (widest == null || v.getWidth() > widest.getWidth()) widest = group;
+        }
+        return widest;
+    }
 
     // Constrain the scrollable viewport, leaving TikTok in charge of tab widths and selection.
     static void fitFeedHeader(ViewGroup row, ViewGroup viewport, int liveId, int searchId) {
@@ -146,10 +177,13 @@ final class RadonStyle {
         void fit(ViewGroup row, ViewGroup viewport, int liveId, int searchId) {
             android.graphics.Rect safe = SystemBars.safe(row.getRootWindowInsets());
             float density = row.getResources().getDisplayMetrics().density;
-            int gap = Math.round(6 * density);
+            int gap = Math.round(8 * density);
             row.getLocationInWindow(xy);
+            // The host can reset translation on a tab or orientation change.
+            if (row.getTranslationY() < -1f) return;
+            if (row.getTranslationY() < offset - 1) offset = 0;
             float naturalTop = xy[1] - offset;
-            float shift = Math.max(0, safe.top - naturalTop);
+            float shift = Math.max(0, safe.top + Math.round(4 * density) - naturalTop);
             if (Math.abs(shift - offset) >= 1 && row.getTranslationY() >= offset - 1) {
                 row.setTranslationY(row.getTranslationY() + shift - offset);
                 offset = shift;

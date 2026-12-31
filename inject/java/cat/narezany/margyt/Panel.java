@@ -76,16 +76,11 @@ final class Panel {
         } else {
             card.setPadding(dp(16), dp(10), dp(16), dp(14));
         }
-        GradientDrawable background = new GradientDrawable();
-        if (m3) {
-            background.setColor(Design.m3SurfaceLow(skin));
-            float r = dp(28);
-            background.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        } else {
-            background.setColor(skin.card);
-            background.setCornerRadii(new float[]{dp(32),dp(32),dp(32),dp(32),dp(28),dp(28),dp(28),dp(28)});
-            background.setStroke(dp(1), (skin.text & 0xFFFFFF) | 0x18000000);
-        }
+        RadonStyle options = RadonStyle.get();
+        GradientDrawable background = new Design.FixedGradient();
+        background.setColor(options.surface(m3 ? Design.m3SurfaceLow(skin) : skin.card));
+        background.setCornerRadius(dp(options.corners));
+        background.setStroke(Math.max(1, dp(1)), (skin.text & 0xFFFFFF) | 0x30000000);
         card.setBackground(background);
 
         if (title != null && title.length() > 0) {
@@ -564,17 +559,6 @@ final class Panel {
             dialog.setCanceledOnTouchOutside(true);
             dialog.show();
             Design.dialog(dialog, m3 ? Design.m3SurfaceLow(skin) : skin.card);
-            Window window = dialog.getWindow();
-            if (window != null && !m3) {
-                WindowManager.LayoutParams params = window.getAttributes();
-                params.width = Math.min(dp(480),
-                        context.getResources().getDisplayMetrics().widthPixels - dp(24));
-                params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                params.y = dp(12);
-                window.setAttributes(params);
-            }
-
         } catch (Throwable error) {
             Diary.note("panel: " + error);
         }

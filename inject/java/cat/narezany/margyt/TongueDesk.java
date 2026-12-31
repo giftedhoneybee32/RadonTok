@@ -118,7 +118,7 @@ final class TongueDesk {
             if (!why.isEmpty()) return why;
         } catch (Exception ignored) {
         }
-        return Local.fixed("Нет связи с Margy ID. Попробуй позже.");
+        return Local.fixed("Нет связи с порталом переводчиков. Попробуй позже.");
     }
 
     static void mine(final Teams then) {
@@ -136,7 +136,7 @@ final class TongueDesk {
                 } else why = trouble(said);
             } catch (Throwable error) {
                 Diary.note("my languages: " + error);
-                why = Local.fixed("Нет связи с Margy ID. Попробуй позже.");
+                why = Local.fixed("Нет связи с порталом переводчиков. Попробуй позже.");
             }
             final boolean known = linked;
             final String trouble = why;
@@ -494,7 +494,7 @@ final class TongueDesk {
         final String code = now == null ? "" : Tongue.match(now.codes, Tongue.theirs());
         Net.away("language line", () -> {
             JSONObject found = null;
-            String why = Local.fixed("Нет связи с Margy ID. Попробуй позже.");
+            String why = Local.fixed("Нет связи с порталом переводчиков. Попробуй позже.");
             try {
                 JSONObject body = new JSONObject().put("do", "line").put("id", now == null ? 0 : now.id).put("target", code);
                 if (line.own.isEmpty()) body.put("rid", line.id); else body.put("key", line.own);

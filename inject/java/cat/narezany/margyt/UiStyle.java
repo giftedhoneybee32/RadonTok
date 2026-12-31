@@ -41,7 +41,7 @@ final class UiStyle {
     static final UiStyle ACRYLIC = new UiStyle("fluent", "Fluent", "", "", FLUENT, FLUENT,
             8, 6, 8, 4, 8, 4, 1.15f, .24f, 0f, 0f, .003f, 4, 180, 0f, .995f, true, .075f);
 
-    static final UiStyle INK = new UiStyle("margy", "Margy", "", "", MARGY, MARGY,
+    static final UiStyle INK = new UiStyle("margy", "Чернила", "", "", MARGY, MARGY,
             20, 0, 34, 20, -1, 0, 1.45f, .24f, 1f, .065f, .003f, 0, 340, 1.6f, .985f, false, 0f);
 
     static final UiStyle PLAIN = new UiStyle("tiktok", "TikTok", "", "", MD3, MD3,

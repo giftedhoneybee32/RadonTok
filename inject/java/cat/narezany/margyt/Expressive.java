@@ -255,7 +255,7 @@ final class Expressive {
             // segment large corners all round
             boolean m3 = !Design.frosted();
             // the style's own corners and gap (UiStyle): 16, 4 and 2 for Material 3
-            this.outer = dp(context, Design.style().card);
+            this.outer = dp(context, context instanceof SettingsActivity ? RadonStyle.get().corners : Design.style().card);
             this.inner = dp(context, Design.style().inner);
             this.gap = dp(context, Design.style().gap);
             // a row of one card does not swell into a tile of its own when pressed

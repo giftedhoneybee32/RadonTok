@@ -50,7 +50,7 @@ final class SheetDialog extends Dialog {
                 return;
             }
         }
-        if (centered || Design.frosted() || view == null) {
+        if (centered || view == null) {
             sheetCard = null;
             sheetRoot = null;
             super.setContentView(view);
@@ -63,7 +63,8 @@ final class SheetDialog extends Dialog {
         root.setOnClickListener(v -> { if (dragAllowed) cancel(); });
         view.setClickable(true);
         int screenW = owner.getResources().getDisplayMetrics().widthPixels;
-        int maxW = Math.min(dp(640), screenW);
+        final int cap = dp(Design.frosted() ? 480 : 640);
+        int maxW = Math.min(cap, screenW);
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
                 maxW, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
@@ -71,12 +72,14 @@ final class SheetDialog extends Dialog {
         // A fixed width from DisplayMetrics would overflow in split screen or beside a cutout.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Rect safe = SystemBars.safe(insets);
-            int side = dp(12);
-            v.setPadding(safe.left + side, safe.top, safe.right + side, safe.bottom + dp(12));
+            int side = dp(16);
+            v.setPadding(safe.left + side, safe.top + dp(8), safe.right + side, safe.bottom + dp(16));
+            int width = Math.min(cap, v.getWidth() - v.getPaddingLeft() - v.getPaddingRight());
+            if (width > 0 && width != lp.width) { lp.width = width; view.setLayoutParams(lp); }
             return insets;
         });
         root.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
-            int width = Math.min(dp(640), r - l - v.getPaddingLeft() - v.getPaddingRight());
+            int width = Math.min(cap, r - l - v.getPaddingLeft() - v.getPaddingRight());
             if (width > 0 && lp.width != width) {
                 lp.width = width;
                 view.setLayoutParams(lp);
@@ -97,7 +100,7 @@ final class SheetDialog extends Dialog {
         getWindow().setWindowAnimations(0);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         boolean m3 = !Design.frosted();
-        if (m3) {
+        if (m3 || sheetRoot != null) {
             getWindow().getDecorView().setPadding(0, 0, 0, 0);
             if (well != null || !centered && sheetCard != null) {
                 getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -131,7 +134,16 @@ final class SheetDialog extends Dialog {
                 if (sheetRoot != null) sheetRoot.requestApplyInsets();
             }
         }
-        // Floating glass/small dialogs keep WindowManager's fitted frame.
+        if (sheetCard != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            android.view.Window window = getWindow();
+            boolean blur = RadonStyle.get().frost;
+            if (blur) window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.setBlurBehindRadius(blur ? dp(20) : 0);
+            window.setAttributes(attrs);
+        }
+        // Centered dialogs keep WindowManager's fitted frame.
         if (sheetRoot == null) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
             if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);

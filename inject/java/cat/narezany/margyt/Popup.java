@@ -457,15 +457,10 @@ public final class Popup {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 12));
             inside(context, card, true);
-            GradientDrawable background = new GradientDrawable();
-            if (m3()) {
-                background.setColor(Design.m3SurfaceLow(skin));
-                float r = dp(context, 28);
-                background.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            } else {
-                background.setColor(skin.card);
-                background.setCornerRadius(Math.max(skin.radius, dp(context, 28)));
-            }
+            GradientDrawable background = new Design.FixedGradient();
+            RadonStyle options = RadonStyle.get();
+            background.setColor(options.surface(m3() ? Design.m3SurfaceLow(skin) : skin.card));
+            background.setCornerRadius(dp(context, options.corners));
             card.setBackground(background);
 
             TextView head = new TextView(context);
@@ -540,14 +535,6 @@ public final class Popup {
             dialog.setCanceledOnTouchOutside(true);
             dialog.show();
 
-            if (window != null && !m3()) {
-                WindowManager.LayoutParams params = window.getAttributes();
-                params.width = Math.min(dp(context, 320),
-                        (int) (context.getResources().getDisplayMetrics().widthPixels * 0.86f));
-                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                params.y = dp(context, 12);
-                window.setAttributes(params);
-            }
         } catch (Throwable error) {
             Diary.note("popup: " + error);
         }
@@ -852,15 +839,10 @@ public final class Popup {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 12));
             inside(context, card, true);
-            GradientDrawable background = new GradientDrawable();
-            if (m3()) {
-                background.setColor(Design.m3SurfaceLow(skin));
-                float r = dp(context, 28);
-                background.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            } else {
-                background.setColor(skin.card);
-                background.setCornerRadius(Math.max(skin.radius, dp(context, 28)));
-            }
+            GradientDrawable background = new Design.FixedGradient();
+            RadonStyle options = RadonStyle.get();
+            background.setColor(options.surface(m3() ? Design.m3SurfaceLow(skin) : skin.card));
+            background.setCornerRadius(dp(context, options.corners));
             card.setBackground(background);
 
             if (title != null && title.length() > 0) {
@@ -995,14 +977,6 @@ public final class Popup {
             dialog.setCanceledOnTouchOutside(false);
             dialog.show();
 
-            if (window != null && !m3()) {
-                WindowManager.LayoutParams params = window.getAttributes();
-                params.width = Math.min(dp(context, 340),
-                        (int) (context.getResources().getDisplayMetrics().widthPixels * 0.88f));
-                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                params.y = dp(context, 12);
-                window.setAttributes(params);
-            }
         } catch (Throwable error) {
             Diary.note("ask: " + error);
         }

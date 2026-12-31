@@ -108,7 +108,11 @@ final class Skin {
     }
 
     static Skin radon(Context context, cat.narezany.margyt.holiday.HolidayTheme event) {
-        int page = GRAPHITE, card = CARD;
+        int chosen = Themes.currentPreset();
+        int page = chosen < 0 ? GRAPHITE : Themes.presetBackground(chosen, true);
+        int card = chosen == Themes.BLACK ? 0xFF111111 : chosen == Themes.NEON ? 0xFF251949
+                : chosen == Themes.GLASS ? 0xFF244561 : chosen <= 2 && chosen >= 0
+                ? NavBar.mix(page, 0xFFFFFFFF, .07f) : CARD;
 
         if (event != null) {
             page = NavBar.mix(page, event.tint, 0.12f);

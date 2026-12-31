@@ -86,20 +86,7 @@ final class MaterialSlop {
     private static long morphedAt = -1;
     private static int morphedSeed = -1;
 
-    static boolean on() {
-        int known = state;
-        if (known < 0) {
-            Context c = Margy.context();
-            if (c == null) return false;
-            try {
-                known = c.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false) ? 1 : 0;
-            } catch (Throwable error) {
-                known = 0;
-            }
-            state = known;
-        }
-        return known == 1;
-    }
+    static boolean on() { return false; }
 
     static void set(Context c, boolean on) {
         state = on ? 1 : 0;

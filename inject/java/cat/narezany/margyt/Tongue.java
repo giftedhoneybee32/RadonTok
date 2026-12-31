@@ -393,7 +393,7 @@ public final class Tongue {
     static void find(final String slug, final Found then) {
         Net.away("language info", () -> {
             Pack pack = null;
-            String trouble = Local.fixed("Нет связи с Margy ID. Попробуй позже.");
+            String trouble = Local.fixed("Нет связи с порталом переводчиков. Попробуй позже.");
             try {
                 Net.Said said = Net.ask(SITE + "/api/lang/info?slug=" + slug);
                 JSONObject body = said.body.isEmpty() ? new JSONObject() : new JSONObject(said.body);
@@ -415,7 +415,7 @@ public final class Tongue {
         final Locale locale = theirs();
         Net.away("language library", () -> {
             List<Pack> found = null;
-            String trouble = Local.fixed("Нет связи с Margy ID. Попробуй позже.");
+            String trouble = Local.fixed("Нет связи с порталом переводчиков. Попробуй позже.");
             try {
                 Net.Said said = Net.ask(SITE + "/api/lang/library?locale=" + locale.toString().replaceAll("[^A-Za-z0-9_-]", ""));
                 if (said.ok()) {

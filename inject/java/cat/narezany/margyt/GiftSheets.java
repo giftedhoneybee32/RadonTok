@@ -869,36 +869,6 @@ final class GiftSheets {
             });
             sheet.body.addView(buy, lp(activity, -1, 48, 0, 12, 0, 0));
         }
-        if (!Goodies.on() && !Version.LITE) {
-            LinearLayout note = new LinearLayout(activity);
-            note.setGravity(Gravity.CENTER_VERTICAL);
-            note.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 12), dp(activity, 12));
-            GradientDrawable noteBack = new GradientDrawable();
-            noteBack.setColor(k.tonal);
-            noteBack.setCornerRadius(dp(activity, 18));
-            note.setBackground(noteBack);
-            ImageView gift = new ImageView(activity);
-            gift.setImageDrawable(SettingsGlyph.make("redeem", k.onTonal));
-            note.addView(gift, lp(activity, 22, 22, 0, 0, 10, 0));
-            TextView words = text(activity, Local.of("Подарки и марги-коины включаются в «Смешнявках». Хочешь такие же? Включи"), k.onTonal, 13, false);
-            words.setSingleLine(false);
-            note.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView turn = text(activity, Local.of("Включить"), k.onPrimary, 13, true);
-            turn.setGravity(Gravity.CENTER);
-            turn.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
-            GradientDrawable turnBack = new GradientDrawable();
-            turnBack.setColor(k.primary);
-            turnBack.setCornerRadius(dp(activity, 17));
-            turn.setBackground(turnBack);
-            turn.setOnClickListener(v -> {
-                Goodies.set(true);
-                sheet.close();
-                Screen.say(Local.of("Подарки и марги-коины включены"));
-            });
-            Motion.touch(turn);
-            note.addView(turn, lp(activity, -2, 34, 10, 0, 0, 0));
-            sheet.body.addView(note, lp(activity, -1, -2, 0, 10, 0, 0));
-        }
         if (own && one.refund > 0) {
             final boolean[] sure = {false};
             long days = Math.max(1, (one.refundLeft + 86399) / 86400);

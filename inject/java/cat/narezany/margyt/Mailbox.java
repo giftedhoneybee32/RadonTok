@@ -65,8 +65,6 @@ final class Mailbox {
         } catch (Throwable error) {
             Diary.note("mail: " + error);
         }
-        Party.invitation(out);
-        Season.invitation(out);
         return out;
     }
 
