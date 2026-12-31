@@ -39,6 +39,13 @@ final class Blocked {
         p.edit().putLong(TOTAL, p.getLong(TOTAL, 0) + 1).apply();
     }
 
+    /** Playful display only. One blocked item counts as one point. */
+    static synchronized String geiger(Context context) {
+        return Text.pick("За сеанс ", "За сеанс ", "Session ") + session
+                + Text.pick("  ·  Всего ", "  ·  Усього ", "  ·  Total ") + prefs(context).getLong(TOTAL, 0)
+                + Text.pick(" мкЗв", " мкЗв", " µSv");
+    }
+
     static synchronized String summary(Context context) {
         return Text.pick("За сеанс ", "За сеанс ", "Session ") + session
                 + Text.pick("   ·   Всего ", "   ·   Усього ", "   ·   All time ") + prefs(context).getLong(TOTAL, 0);

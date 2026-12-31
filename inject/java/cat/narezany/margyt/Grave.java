@@ -22,7 +22,7 @@ final class Grave {
             "ChatFolders", "ChatM3", "ChessRoom", "CoinsScreen", "CommentSend", "CommentStyle", "CrashConsent", "DateOverlay", "Dates", "Design",
             "Dim", "DownloadChoice", "Face", "Feed", "FeedRail", "FeedScroll", "Fonts", "Frames", "FriendAvatars", "Ghost", "GlassBackdrop",
             "GlassVideo", "Glyphs", "InboxClean", "InboxMd3", "InkAsk", "InkCard", "InkFace", "InkFeed", "InkFront", "InkIsland", "InkMenu",
-            "InkPress", "InkRise", "InkSet", "InkStage", "InkTok", "InkVolume", "LikeCake", "LikeColors", "LiveGlass", "Mailbox", "MaterialSlop",
+            "InkPress", "InkRise", "InkSet", "InkStage", "InkTok", "InkVolume", "LikeCake", "LikeColors", "LiveGlass", "MaterialSlop",
             "Md3", "MotionBlur", "MotionCues", "MusicTab", "NativeRepostVisual", "NavBar", "NoFeed", "NotInterested", "OfflineComments", "Oilify", "OwnLike",
             "PlayerTools", "Popup", "ProfileGrid", "ProfileLayout", "ProfileMd3", "ProfileVerdict", "Repost", "Rubble", "Screen", "Seekbar",
             "ShareFolders", "Shot", "Sliced", "SponsorBlock", "StoryLikes", "TabBadges", "Themes", "TilcayoRun", "TouchHook", "Tutorial", "UiMotion",

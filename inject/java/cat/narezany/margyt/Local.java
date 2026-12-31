@@ -64,7 +64,6 @@ final class Local {
         add("Релизы RadonTok", "Релізи RadonTok", "RadonTok releases");
         add("Связать аккаунт с порталом переводчиков", "Зв’язати акаунт з порталом перекладачів", "Link account to the translation portal");
         add("Открываю портал…", "Відкриваю портал…", "Opening the portal…");
-        add("Установите MargyCode для подключения редактора", "Установіть MargyCode для підключення редактора", "Install MargyCode to use the editor");
         add("Свои языки", "Власні мови", "Custom languages");
         add("Добавить язык", "Додати мову", "Add a language");
         add("Язык ищется по ID, который дал автор, например cat.vasya.kotiki. Ссылку на язык тоже можно вставить.", "Мова шукається за ID, який дав автор, наприклад cat.vasya.kotiki. Посилання на мову теж можна вставити.", "A language is found by the ID its author gave you, for example cat.vasya.kotiki. You can paste a link to it too.");
@@ -179,13 +178,7 @@ final class Local {
         add("Ссылки в комментариях", "Посилання в коментарях", "Links in comments");
         add("Адреса в комментариях становятся голубыми, и по ним можно нажать.", "Адреси в коментарях стають блакитними, і на них можна натиснути.", "Addresses in comments turn blue, and you can tap them.");
         add("Нечем открыть ссылку", "Немає чим відкрити посилання", "Nothing can open this link");
-        add("Подключить MargyCode?", "Підключити MargyCode?", "Connect MargyCode?");
-        add("Агент MargyCode сможет ставить плагины в TikTok, смотреть экраны, нажимать и читать журнал, чтобы писать плагины за тебя.\n\nПлагин работает внутри TikTok со всеми его правами, в том числе с твоим аккаунтом, поэтому подключай, только если доверяешь модели, с которой работаешь. Отключить можно в настройках мода, в разделе «Плагины».", "Агент MargyCode зможе ставити плагіни в TikTok, дивитися екрани, натискати й читати журнал, щоб писати плагіни за тебе.\n\nПлагін працює всередині TikTok з усіма його правами, зокрема з твоїм акаунтом, тому підключай, лише якщо довіряєш моделі, з якою працюєш. Вимкнути можна в налаштуваннях мода, у розділі «Плагіни».", "MargyCode's agent will be able to install plugins in TikTok, look at screens, tap and read the log, to write plugins for you.\n\nA plugin runs inside TikTok with all its rights, your account included, so connect only if you trust the model you work with. You can disconnect in the mod's settings, under Plugins.");
         add("Подключить", "Підключити", "Connect");
-        add("MargyCode подключён", "MargyCode підключено", "MargyCode is connected");
-        add("Его агент пишет и ставит плагины. Нажми, чтобы отключить", "Його агент пише й ставить плагіни. Натисни, щоб вимкнути", "Its agent writes and installs plugins. Tap to disconnect");
-        add("Писать плагины через ИИ", "Писати плагіни через ШІ", "Write plugins with AI");
-        add("Установи MargyCode и подключи MargyT в его настройках. Агент сам напишет плагин и проверит его прямо на телефоне", "Встанови MargyCode і підключи MargyT у його налаштуваннях. Агент сам напише плагін і перевірить його прямо на телефоні", "Install MargyCode and connect MargyT in its settings. The agent writes the plugin and tests it right on the phone");
         add("Рамки аватарки", "Рамки аватарки", "Avatar frames");
         add("Точки на экране, чтобы не тошнило в дороге", "Крапки на екрані, щоб не нудило в дорозі", "Dots on the screen so you don't get sick on the road");
         add("Сохранять удалённые сообщения", "Зберігати видалені повідомлення", "Keep deleted messages");
@@ -975,12 +968,6 @@ final class Local {
                 "Гальмує застосунок: підвисань за цей запуск",
                 "Slows the app down: stalled this run for");
         add("с", "с", "s");
-        add("Добавить плагин",
-                "Додати плагін",
-                "Add a plugin");
-        add("Пока нет установленных плагинов",
-                "Поки немає встановлених плагінів",
-                "No plugins installed yet");
         add("Включён",
                 "Увімкнено",
                 "On");
@@ -1350,9 +1337,6 @@ final class Local {
         add("Акцент меняет цвет кнопок и вкладок. Тема и шрифты отдельно.",
                 "Акцент змінює колір кнопок і вкладок. Тема й шрифти окремо.",
                 "The accent recolours buttons and tabs. Theme and fonts are separate.");
-        add("Значки и градиент на ник. Сначала надо один раз подтвердить аккаунт.",
-                "Значки й градієнт на нік. Спершу треба один раз підтвердити акаунт.",
-                "Badges and a gradient name. Confirm the account once first.");
         add("Удержание «Отправить» открывает скачивание и перемотку, удержание края видео ускоряет его.",
                 "Утримання «Надіслати» відкриває завантаження й перемотування, утримання краю відео пришвидшує його.",
                 "Hold Share for downloading and seeking; hold the edge of a video to speed it up.");
@@ -1362,9 +1346,6 @@ final class Local {
         add("Здесь находятся версия мода, обновления, журнал и участники.",
                 "Тут версія мода, оновлення, журнал і учасники.",
                 "The mod's version, updates, the diary and the people behind it.");
-        add("Магазин и настройки плагинов. Ставь только те, которым доверяешь.",
-                "Магазин і налаштування плагінів. Став лише ті, яким довіряєш.",
-                "Plugin store and settings. Install only what you trust.");
         add("Автопродление серий и уведомления мода.",
                 "Автопродовження серій і сповіщення мода.",
                 "Streaks kept going on their own, and the mod's notifications.");
@@ -1374,9 +1355,6 @@ final class Local {
         add("Акцент, тема и шрифты",
                 "Акцент, тема та шрифти",
                 "Accent, theme and fonts");
-        add("Значки, градиент и аккаунт",
-                "Значки, градієнт і акаунт",
-                "Badges, gradient and account");
         add("Просмотр, кнопки, защита экрана и регион",
                 "Перегляд, кнопки, захист екрана та регіон",
                 "Viewing, buttons, screen protection and region");
@@ -1524,7 +1502,6 @@ final class Local {
         add("Окошко",
                 "Віконце",
                 "Window");
-        // 2.3.1: the mailbox
         add("Автор SkyTok: анимации интерфейса и другое",
                 "Автор SkyTok: анімації інтерфейсу та інше",
                 "Made SkyTok: interface animations and more");
@@ -1828,69 +1805,6 @@ final class Local {
         add("Затухание",
                 "Згасання",
                 "Fade");
-        add("Почтовый ящик",
-                "Поштова скринька",
-                "Mailbox");
-        add("Новое письмо в почтовом ящике MargyT",
-                "Новий лист у поштовій скриньці MargyT",
-                "New letter in the MargyT mailbox");
-        add("Писем пока нет. Когда Нарезанный что-нибудь напишет, оно придёт сюда.",
-                "Листів поки немає. Коли Нарезаний щось напише, воно прийде сюди.",
-                "No letters yet. When Narezany writes something, it will arrive here.");
-        add("Новое",
-                "Нове",
-                "New");
-        add("Админка",
-                "Адмінка",
-                "Admin");
-        add("Написать письмо",
-                "Написати лист",
-                "Write a letter");
-        add("Отправленные",
-                "Надіслані",
-                "Sent");
-        add("Кому: id аккаунтов через пробел, пусто значит всем. Версия: например 2.3, пусто значит всем. Срок в днях, пусто значит навсегда.",
-                "Кому: id акаунтів через пробіл, порожньо означає всім. Версія: наприклад 2.3, порожньо означає всім. Строк у днях, порожньо означає назавжди.",
-                "To: account ids separated by spaces, empty means everyone. Version: for example 2.3, empty means everyone. Days to keep, empty means forever.");
-        add("Кому (пусто = всем)",
-                "Кому (порожньо = всім)",
-                "To (empty = everyone)");
-        add("Заголовок",
-                "Заголовок",
-                "Title");
-        add("Текст письма",
-                "Текст листа",
-                "Letter text");
-        add("Подпись",
-                "Підпис",
-                "Signature");
-        add("Версия (пусто = все)",
-                "Версія (порожньо = всі)",
-                "Version (empty = all)");
-        add("Срок в днях (пусто = навсегда)",
-                "Строк у днях (порожньо = назавжди)",
-                "Days (empty = forever)");
-        add("Письмо пустое",
-                "Лист порожній",
-                "The letter is empty");
-        add("Кому: только цифры id",
-                "Кому: лише цифри id",
-                "To: digits of ids only");
-        add("Письмо отправлено",
-                "Лист надіслано",
-                "Letter sent");
-        add("Пока ничего не отправлено.",
-                "Поки нічого не надіслано.",
-                "Nothing sent yet.");
-        add("всем",
-                "всім",
-                "everyone");
-        add("Удалить письмо?",
-                "Видалити лист?",
-                "Delete the letter?");
-        add("Оно пропадёт из почтовых ящиков у всех.",
-                "Він зникне з поштових скриньок у всіх.",
-                "It will disappear from everyone's mailbox.");
         add("Нарезанный",
                 "Нарезаний",
                 "Narezany");
@@ -1903,7 +1817,6 @@ final class Local {
                 "Якщо в моді щось зламалося, MargyT сам завантажує маленьке виправлення й ставить його, без нової версії. Кожне виправлення підписане ключем автора: підроблене мод не прийме.\n\nЯкщо вимкнути, виправлення не завантажуються, а вже встановлені видаляються.",
                 "If something in the mod breaks, MargyT downloads a small fix and applies it by itself, without a new version. Every fix is signed with the author's key: the mod rejects a forged one.\n\nTurn this off and no fixes are downloaded, and the ones already applied are removed.");
         add("Заплатки", "Латки", "Hotfixes");
-        add("Значки, градиент ника и аккаунт", "Значки, градієнт ніка та акаунт", "Badges, name gradient and account");
         add("Значок", "Значок", "Icon");
         add("Иконка приложения", "Значок застосунку", "App icon");
         add("Импорт", "Імпорт", "Import");

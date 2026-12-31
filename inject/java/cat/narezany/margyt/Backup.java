@@ -21,7 +21,8 @@ public final class Backup {
     private static final String[] RADON_STYLE = {
             RadonStyle.CORNERS, RadonStyle.TRANSPARENCY, RadonStyle.FROST, RadonStyle.SPLASH,
             RadonStyle.BAR, RadonStyle.ROUND, RadonStyle.BLUR, RadonStyle.ICONS, RadonStyle.COMPACT,
-            RadonStyle.LIVE, RadonStyle.HEADER, RadonStyle.FONT, RadonStyle.SPEED, "glass_tint",
+            RadonStyle.LIVE, RadonStyle.HEADER, RadonStyle.FONT, RadonStyle.SPEED, "glass_tint", "rt_radius",
+            SettingsSnow.KEY, RadonExtras.KEY, RadonExtras.PLACE,
             "rt_home_region", "rt_home_quick", "rt_home_shortcuts", "rt_home_style", "rt_home_holiday",
             "rt_home_updates", "rt_icon_style", "radontok_holidays", "rt_holiday_selected", Themes.KEY_PRESET, Themes.KEY_GRADIENT, Themes.KEY_AMOLED, "accent_custom"
     };
@@ -36,11 +37,15 @@ public final class Backup {
         if (!java.util.Arrays.asList(RADON_STYLE).contains(key)) return true;
         if ("accent_custom".equals(key)) return value instanceof Integer;
         int limit;
-        if (key.equals(Themes.KEY_PRESET)) limit = Themes.GLASS;
+        if ("rt_holiday_selected".equals(key))
+            return value instanceof String && ((String) value).matches("[a-z0-9_]{0,64}");
+        if (RadonExtras.PLACE.equals(key)) return value instanceof String && RadonExtras.valid((String) value);
+        if (RadonIcon.KEY.equals(key)) limit = RadonIcon.STYLES.length - 1;
+        else if (key.equals(Themes.KEY_PRESET)) limit = Themes.BLUE;
         else if (key.equals(RadonStyle.CORNERS) || key.equals(RadonStyle.ROUND)) limit = 32;
         else if (key.equals(RadonStyle.TRANSPARENCY)) limit = 55;
         else if (key.equals(RadonStyle.SPEED)) limit = 3;
-        else if (key.equals(RadonStyle.BAR) || key.equals(RadonStyle.HEADER) || key.equals("glass_tint")) limit = 100;
+        else if (key.equals(RadonStyle.BAR) || key.equals(RadonStyle.HEADER) || key.equals("glass_tint") || key.equals("rt_radius")) limit = 100;
         else return value instanceof Boolean;
         return value instanceof Integer && (Integer)value >= 0 && (Integer)value <= limit;
     }
@@ -61,6 +66,10 @@ public final class Backup {
             "profile_gradient_speed", "profile_badge_offset_x", "profile_badge_offset_y",
             "profile_badge_size", "profile_crown_offset_x", "profile_crown_offset_y",
             "profile_badge_x", "profile_badge_y", "profile_badge_zoom",
+            Feed.KEY_AI, VideoResume.KEY, VideoActions.WINDOW_KEY, Playback.KEY_QUALITY, Playback.KEY_H264,
+            Ghost.KEY, Ghost.ONLINE, Ghost.READ, Ghost.TYPING, Ghost.STORIES, Ghost.PROFILES, Ghost.VIEWS,
+            SponsorBlock.KEY_ON, SponsorBlock.KEY_SKIP, SponsorBlock.KEY_MARKS, SponsorBlock.KEY_MOBILE,
+            SponsorBlock.KEY_SOUND, SponsorBlock.KEY_WORDS, AdWords.HIDE, AdWords.DEFAULTS, AdWords.LIST,
             Feed.KEY, Feed.KEY_LIVE, Feed.KEY_PHOTOS,
             "rail_show_like","rail_show_comment","rail_show_fav","rail_show_share",
             "streak_send_minute","repost_btn","repost_pos","profile_layout","friends_pinned","message_times","notify_messages","notify_promos","notify_other","notify_no_prompts",
@@ -76,6 +85,25 @@ public final class Backup {
     );
 
     static String[] settingKeys(){return SAFE.clone();}
+
+    // Playback and SponsorBlock use the current account's preferences even for keys
+    // which predate the appearance key registry. Export options only, never session state.
+    private static boolean perAccount(String key) {
+        return AccountAppearance.appearanceKey(key) || key.startsWith("sb_") || key.startsWith("play_");
+    }
+
+    private static boolean validOption(String key, Object value) {
+        if (Playback.KEY_QUALITY.equals(key))
+            return value instanceof Integer && (int) value >= 0 && (int) value < Playback.QUALITIES.length;
+        if (AdWords.LIST.equals(key)) return value instanceof String && ((String) value).length() <= 8000;
+        if (key.startsWith("sb_") || key.startsWith("ghost") || key.startsWith("adwords_")
+                || key.equals(VideoResume.KEY) || key.equals(VideoActions.WINDOW_KEY) || key.equals(Playback.KEY_H264)
+                || key.equals(Feed.KEY_AI) || key.equals(Feed.KEY) || key.equals(Feed.KEY_LIVE) || key.equals(Feed.KEY_PHOTOS))
+            return value instanceof Boolean;
+        if (key.equals(Margy.KEY_COUNTRY)) return value instanceof String && value.equals(Margy.row((String) value)[Margy.ISO]);
+        if (key.equals(AvatarShape.KEY)) return value instanceof String && java.util.Arrays.asList(AvatarShape.ALL).contains(value);
+        return validStyleValue(key, value);
+    }
     public static final class Review {
         final android.os.Bundle values;
         final String error;
@@ -98,17 +126,23 @@ public final class Backup {
             java.util.Map<String,?> appearance=AccountAppearance.prefs(context).getAll();
             org.json.JSONObject settings = new org.json.JSONObject();
             for (String key : SAFE) {
-                Object value = AccountAppearance.appearanceKey(key)?appearance.get(key):all.get(key);
+                Object value = perAccount(key)?appearance.get(key):all.get(key);
                 if (value instanceof Boolean || value instanceof Integer || value instanceof Long
                         || value instanceof Float || value instanceof String) {
                     settings.put(key, value);
                 }
             }
+            // Include the off state on a new installation as well.
+            for (String key : new String[]{SettingsSnow.KEY, RadonExtras.KEY, Feed.KEY_AI})
+                if (!settings.has(key)) settings.put(key, false);
+            settings.put(RadonExtras.PLACE, RadonExtras.selected(context));
             org.json.JSONObject root = new org.json.JSONObject();
+            root.put("app", "RadonTok");
             root.put("schema", SCHEMA);
             root.put("settings", settings);
             byte[] raw = root.toString(2).getBytes("UTF-8");
-            java.io.OutputStream out = context.getContentResolver().openOutputStream(where, "w");
+            if (raw.length > MOST_BYTES) return false;
+            java.io.OutputStream out = context.getContentResolver().openOutputStream(where, "wt");
             if (out == null) return false;
             try {
                 out.write(raw);
@@ -136,6 +170,7 @@ public final class Backup {
                 in.close();
             }
             org.json.JSONObject root = new org.json.JSONObject(new String(raw, "UTF-8"));
+            if (root.has("app") && !"RadonTok".equals(root.optString("app"))) return new Review(null, "wrong application");
             if (root.optInt("schema", -1) != SCHEMA) return new Review(null, "unsupported backup");
             org.json.JSONObject settings = root.optJSONObject("settings");
             if (settings == null) return new Review(null, "settings missing");
@@ -144,7 +179,7 @@ public final class Backup {
             for (String key : SAFE) {
                 if (!settings.has(key) || settings.isNull(key)) continue;
                 Object value = settings.get(key);
-                if (!validStyleValue(key, value)) return new Review(null, "invalid style: " + key);
+                if (!validOption(key, value)) return new Review(null, "invalid style: " + key);
                 if (key.equals(Design.KEY) && (!(value instanceof String) || !Design.valid((String)value)))
                     return new Review(null,"invalid interface style");
                 if(key.startsWith("rail_")||key.startsWith("notify_")||key.equals("repost_btn")||key.equals("message_times")||key.equals(Feed.KEY_STORIES)||key.equals(Feed.KEY_SUGGESTIONS)) {
@@ -174,6 +209,9 @@ public final class Backup {
                 else if (value instanceof Double) clean.putFloat(key, ((Double) value).floatValue());
                 else if (value instanceof String) clean.putString(key, (String) value);
             }
+            if (clean.size() == 0) return new Review(null, "no supported settings");
+            if (clean.containsKey(RadonExtras.KEY) && !clean.getBoolean(RadonExtras.KEY))
+                clean.putString(RadonExtras.PLACE, "");
             return new Review(clean, null);
         } catch (Throwable error) {
             Diary.note("backup import: " + error);
@@ -189,7 +227,7 @@ public final class Backup {
                     Margy.PREFS, Context.MODE_PRIVATE).edit();
             SharedPreferences.Editor appearance=AccountAppearance.prefs(context).edit();
             for (String key : review.values.keySet()) {
-                SharedPreferences.Editor edit=AccountAppearance.appearanceKey(key)?appearance:global;
+                SharedPreferences.Editor edit=perAccount(key)?appearance:global;
                 Object value = review.values.get(key);
                 if (value instanceof Boolean) edit.putBoolean(key, ((Boolean) value).booleanValue());
                 else if (value instanceof Integer) edit.putInt(key, ((Integer) value).intValue());
@@ -198,6 +236,7 @@ public final class Backup {
                 else if (value instanceof String) edit.putString(key, (String) value);
             }
             global.apply();appearance.apply();AppearanceColors.reload();Design.reload(); RadonStyle.reset(); Accent.reload();
+            Feed.reloadSettings();Playback.reloadSettings();VideoResume.reloadSettings();AdWords.reloadSettings();
             FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
             FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
             Themes.forget();
@@ -231,6 +270,10 @@ public final class Backup {
                 Stickers.KEY, Comments.KEY_COPY, Streaks.KEY_ON, Streaks.KEY_MODE, Streaks.KEY_TEXT
         };
         else if (group == 3) keys = new String[] {
+                Feed.KEY_AI, VideoResume.KEY, VideoActions.WINDOW_KEY, Playback.KEY_QUALITY, Playback.KEY_H264,
+                Ghost.KEY, Ghost.ONLINE, Ghost.READ, Ghost.TYPING, Ghost.STORIES, Ghost.PROFILES, Ghost.VIEWS,
+                SponsorBlock.KEY_ON, SponsorBlock.KEY_SKIP, SponsorBlock.KEY_MARKS, SponsorBlock.KEY_MOBILE,
+                SponsorBlock.KEY_SOUND, SponsorBlock.KEY_WORDS, AdWords.HIDE, AdWords.DEFAULTS, AdWords.LIST,
                 Feed.KEY, Feed.KEY_LIVE, Feed.KEY_PHOTOS, Flags.KEY_VOICE, Flags.KEY_BANNER,
                 Flags.KEY_SPEED_LOCK, Flags.KEY_COMMENT_REPOST,
                 Flags.KEY_SELF_REPOST,
@@ -243,10 +286,11 @@ public final class Backup {
         SharedPreferences.Editor edit = context.getSharedPreferences(
                 Margy.PREFS, Context.MODE_PRIVATE).edit();
         SharedPreferences.Editor appearance=AccountAppearance.prefs(context).edit();
-        for (String key : keys) (AccountAppearance.appearanceKey(key)?appearance:edit).remove(key);
+        for (String key : keys) (perAccount(key)?appearance:edit).remove(key);
         appearance.apply();AppearanceColors.reload();
         edit.apply();
         Design.reload(); RadonStyle.reset(); Accent.reload();
+        Feed.reloadSettings();Playback.reloadSettings();VideoResume.reloadSettings();AdWords.reloadSettings();
         FeedRail.reloadSettings();AvatarShape.reloadSettings();NavBar.reloadSettings();
         FeedBlacklist.reload();PlayerTools.accountChanged();ProfileLayout.reload();MessageTimes.reload();ModNotifications.reload();Repost.reload();
         Themes.forget();

@@ -19,13 +19,23 @@ def run_java(source):
 
 
 class RadonRelease(unittest.TestCase):
+    def test_retired_settings_have_no_routes(self):
+        src = (JAVA / "SettingsActivity.java").read_text(encoding="utf-8")
+        for token in ("Mailbox.", "OPEN_PLUGIN", "MargyCode", "Text.BADGES", "giftRow(",
+                      "proveRow(", "margyt_prove", "new ThanksSpace("):
+            self.assertNotIn(token, src)
+        manifest = (Path(__file__).resolve().parents[1] / "margyt/build.py").read_text(encoding="utf-8")
+        for token in ("DevLinkActivity", "PluginOpenActivity", "PluginEditorActivity", "StoreActivity"):
+            self.assertNotIn(token, manifest)
+        self.assertIn("new RadonThanksSpace(", src)
+
     def test_dashboard_pages_have_routes_and_content(self):
         src = (JAVA / "SettingsActivity.java").read_text(encoding="utf-8")
         shelves = dict(re.findall(r'new Shelf\((\d), "(\w+)"', src))
         ids = set(re.findall(r'new Shelf\(\d, "(\w+)"', src))
-        expected = set("""style md3 theme font tongue typing motionblur uimotion badges
+        expected = set("""style md3 theme font tongue typing motionblur uimotion
             frames gradient nickfont look account reposts feed video sponsor region burn
-            motion downloads backup diagnostics diary update thanks plugins ghost cleanlinks
+            motion downloads backup diagnostics diary update thanks ghost cleanlinks
             streaks notifications applock nofeed radon_visual""".split())
         self.assertEqual(expected, ids)
         groups = re.search(r'int\[\] groups = \{([\d, ]+)};', src).group(1).split(", ")
@@ -153,6 +163,47 @@ public class Test {
         if (list.tree.listener!=null || list.layout!=null) throw new AssertionError("stale observer");
         list.state.onViewAttachedToWindow(list);
         if (seen.size()!=2 || list.tree.listener==null) throw new AssertionError("reattach");
+    }
+}
+""")
+
+
+    @unittest.skipUnless(JDK, "requires a JDK")
+    def test_modal_selection_and_button_contrast(self):
+        from test_settings_safety_runtime import method
+        palette = "\n".join(method("Skin.java", signature) for signature in (
+            "    int accentInk()", "    int onAccent()", "    private static double light(",
+            "    private static double linear("))
+        mix = method("NavBar.java", "    static int mix(")
+        run_java("""
+class Color {
+    static int red(int c) { return c >> 16 & 255; }
+    static int green(int c) { return c >> 8 & 255; }
+    static int blue(int c) { return c & 255; }
+    static int argb(int a,int r,int g,int b) { return a<<24 | r<<16 | g<<8 | b; }
+}
+class NavBar { """ + mix + """ }
+class Accent { static int value; static int colour() { return value; } }
+class Test {
+    int card;
+    boolean dark() { return true; }
+""" + palette + """
+    static double contrast(int a, int b) {
+        double x = light(a) + .05, y = light(b) + .05;
+        return Math.max(x/y, y/x);
+    }
+    public static void main(String[] args) {
+        Test skin = new Test();
+        for (int card : new int[]{0xff1d2228, 0xff1e293b, 0xff111111, 0xff244561, 0xff251949}) {
+            skin.card = card;
+            for (int tint : new int[]{0xff3cf6d5, 0xff38bff8, 0xff050505, 0xffbb2626, card}) {
+                Accent.value = tint;
+                int accent = skin.accentInk();
+                if (contrast(accent, card) < 4.5 || contrast(accent, skin.onAccent()) < 4.5)
+                    throw new AssertionError("insufficient contrast");
+                if (tint == 0xff3cf6d5 && accent != tint) throw new AssertionError("changed Radon accent");
+            }
+        }
     }
 }
 """)

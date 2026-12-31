@@ -32,14 +32,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Frames round an avatar, bigger than the avatar.
- *
- * A frame comes with a badge or is given by hand, and the server says who wears which. Drawing is
- * the odd part: nothing about an avatar view says whose it is. But every avatar passes through two
- * places on its way to the screen: a read of its address off the account's model, and the image
- * loader's display call with that address and the view. So the first remembers the pictures of
- * accounts with a frame, and the second, finding one of those pictures, hangs the frame on the view.
- *
+ * The current account wears a local frame. Public data describes other accounts only.
+ * To identify an avatar, we match the address from the account model to the image loader.
+ * A frame is attached to the matching view and removed when that view is recycled.
  * It goes in the view's overlay, which moves and recycles with the view, and the parents up the
  * chain stop clipping it, because a frame is meant to stick out.
  */
@@ -55,7 +50,7 @@ public final class Frames {
     public static final class Frame {
         public final String id, image, title, text;
         public final float scale, dy;
-        /** A picture for each avatar shape, when the frame follows the shape (the angel's glow). */
+        /** Optional shape-specific artwork for public frames. */
         final Map<String, String> shapes;
         Frame(String id, String image, float scale, float dy, String title, String text, Map<String, String> shapes) {
             this.id = id; this.image = image; this.scale = scale; this.dy = dy; this.title = title; this.text = text;
@@ -79,41 +74,9 @@ public final class Frames {
     private static String lastUid;
     private static int lastInk;
 
-    private static final Map<String, Frame> local = new java.util.LinkedHashMap<>();
-    static {
-        local.put("local:glow", new Frame("local:glow", "local:glow", 1.55f, 0,
-                Text.pick("Свечение", "Сяйво", "Glow"), "", java.util.Collections.emptyMap()));
-        local.put("local:crown", new Frame("local:crown", "local:crown", 1.85f, 0,
-                Text.pick("Корона", "Корона", "Crown"), "", java.util.Collections.emptyMap()));
-        for (String id : new String[]{"Radon", "Aurora", "Solar", "Orbit"}) {
-            String key = "local:" + id;
-            local.put(key, new Frame(key, key, 1.18f, 0, id, "", java.util.Collections.emptyMap()));
-        }
-    }
-
-    private static Bitmap ring(String path) {
-        Bitmap image = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(image);
-        int[] colours = path.endsWith("Solar") ? new int[]{0xffffc65a,0xfffc5353,0xfffff3b2}
-                : path.endsWith("Aurora") ? new int[]{0xffa07cff,0xff40dcff,0xffff6fd6}
-                : new int[]{0xff3cf6d5,0xff3683ff,0xffa4fff2};
-        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        line.setShader(new android.graphics.SweepGradient(160,160,
-                new int[]{colours[0],colours[1],colours[2],colours[0]},null));
-        line.setStyle(Paint.Style.STROKE);
-        line.setStrokeCap(Paint.Cap.ROUND);
-        line.setStrokeWidth(10);
-        if (path.endsWith("Orbit")) {
-            for (int a=0; a<360; a+=60) canvas.drawArc(16,16,304,304,a,45,false,line);
-        } else {
-            canvas.drawCircle(160,160,143,line);
-            line.setStrokeWidth(3);
-            canvas.drawCircle(160,160,154,line);
-        }
-        return image;
-    }
-
-    // ------------------------------------------------------- what the server says
+    static final String OUTLINE = "local:outline", CUSTOM = "local:custom";
+    private static final Frame outline = new Frame(OUTLINE, "", 1, 0, "", "", java.util.Collections.emptyMap());
+    private static final Frame custom = new Frame(CUSTOM, "", 1, 0, "", "", java.util.Collections.emptyMap());
 
     static void learn(JSONObject root) {
         JSONArray list = root.optJSONArray("frames");
@@ -147,13 +110,14 @@ public final class Frames {
     }
 
     /** What's on the screen goes by what's known now. */
-    private static void refresh() {
+    static void refresh() {
         for (View view : new ArrayList<>(hanging)) {
             Object tag = view.getTag(TAG);
             if (!(tag instanceof Hung)) continue;
             Hung hung = (Hung) tag;
             Frame now = of(hung.uid);
             if (now != hung.frame) show(view, hung.uid, now, hung.pinned);
+            else if (now == custom || now == outline) hung.invalidateSelf();
         }
         LinearLayout block = lastBlock == null ? null : lastBlock.get();
         if (block != null && block.isAttachedToWindow()) profile(block, lastUid, lastInk);
@@ -167,17 +131,21 @@ public final class Frames {
     /** The frame an account shows, or null. */
     public static Frame of(String uid) {
         if (uid == null) return null;
-        return byId(LocalProfile.own(uid) ? mineWorn() : worn.get(uid));
+        return LocalProfile.own(uid) ? local(mineWorn()) : frames.get(worn.get(uid));
     }
 
-    static Frame byId(String id) { return local.containsKey(id) ? local.get(id) : frames.get(id); }
+    static Frame byId(String id) { return frames.get(id); }
 
-    static List<String> mine() {
-        return new ArrayList<>(local.keySet());
+    static Frame local(String id) {
+        return OUTLINE.equals(id) ? outline : CUSTOM.equals(id) ? custom : null;
     }
 
     static String mineWorn() {
-        return LocalProfile.get("frame", worn.getOrDefault(Account.id(), ""));
+        String id = LocalProfile.get("frame", "");
+        if (id.isEmpty() || OUTLINE.equals(id) || (CUSTOM.equals(id) && FrameFile.exists())) return id;
+        LocalProfile.set("frame", "");
+        FrameFile.clear();
+        return "";
     }
 
     static void wear(String id) {
@@ -192,7 +160,7 @@ public final class Frames {
         try {
             if (uid == null || url == null) return;
             // your own pictures are kept whatever you wear: you may put a frame on in a moment
-            if (of(uid) == null && !uid.equals(Account.id())) return;
+            if (!LocalProfile.own(uid) && !worn.containsKey(uid)) return;
             List list = url.getUrlList();
             if (list == null) return;
             if (pictures.size() > MOST_PICTURES) pictures.clear();
@@ -207,7 +175,7 @@ public final class Frames {
     public static UrlModel contact(Object model) {
         Object url = NativeRead.get(model, "getAvatarThumb");
         UrlModel found = url instanceof UrlModel ? (UrlModel) url : null;
-        if (found != null && !frames.isEmpty()) saw(NativeRead.string(NativeRead.get(model, "getUid")), found);
+        if (found != null) saw(NativeRead.string(NativeRead.get(model, "getUid")), found);
         return found;
     }
 
@@ -249,7 +217,8 @@ public final class Frames {
     /** The image loader is about to show a picture in a view. Runs for every picture: mostly a look-up. */
     public static void display(Object request) {
         try {
-            if (frames.isEmpty()) return;
+            // Local avatars are tracked even if no public catalogue was downloaded.
+            if (pictures.isEmpty()) return;
             fields(request);
             if (requestView == null) return;
             Object target = requestView.get(request);
@@ -286,6 +255,43 @@ public final class Frames {
     }
 
     /** What's hanging on a view. */
+    /** Both the real overlay and the settings preview use the avatar cutter's unit path. */
+    private static final class Border {
+        final android.graphics.Path mask = new android.graphics.Path();
+        private final android.graphics.Matrix transform = new android.graphics.Matrix();
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final android.graphics.RectF bounds = new android.graphics.RectF();
+
+        void shape(float x, float y, float radius) {
+            transform.setScale(radius, radius);
+            transform.postTranslate(x, y);
+            AvatarShape.chosenUnit().transform(transform, mask);
+            bounds.set(x - radius, y - radius, x + radius, y + radius);
+        }
+
+        void draw(Canvas canvas, View view, Frame frame) {
+            if (frame == outline) {
+                float density = view.getResources().getDisplayMetrics().density;
+                float width = Math.max(density, Math.min(2.5f * density, bounds.width() * .045f));
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(width * 2);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(Accent.colour());
+                int saved = canvas.save();
+                canvas.clipPath(mask);
+                canvas.drawPath(mask, paint);
+                canvas.restoreToCount(saved);
+            } else if (frame == custom) {
+                Bitmap art = FrameFile.image(view.getContext());
+                if (art == null) return;
+                int saved = canvas.save();
+                canvas.clipPath(mask);
+                canvas.drawBitmap(art, null, bounds, paint);
+                canvas.restoreToCount(saved);
+            }
+        }
+    }
+
     private static final class Hung extends Drawable {
         final View view;
         String uid;
@@ -294,11 +300,27 @@ public final class Frames {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Rect from = new Rect();
         private int tries;
+        private Border border;
 
         Hung(View view) { this.view = view; }
 
         @Override public void draw(Canvas canvas) {
             if (frame == null) return;
+            if (frame == outline || frame == custom) {
+                Rect area = getBounds();
+                if (area.isEmpty()) return;
+                if (border == null) border = new Border();
+                float x = area.exactCenterX(), y = area.exactCenterY();
+                border.shape(x, y, area.width() / 2f);
+                int saved = canvas.save();
+                if (AvatarShape.turning()) {
+                    canvas.rotate(AvatarShape.angle(), x, y);
+                    AvatarShape.again(view);
+                }
+                border.draw(canvas, view, frame);
+                canvas.restoreToCount(saved);
+                return;
+            }
             Bitmap art = picture(view.getContext(), frame.picture());
             if (art == null) {
                 // on its way: it's a small file, and this is the only view waiting for it
@@ -503,7 +525,7 @@ public final class Frames {
     private static final ImageCache art = new ImageCache(8);
     private static final android.util.LruCache<String, Long> asked = new android.util.LruCache<>(256);
 
-    static void trimMemory() { art.evictAll(); }
+    static void trimMemory() { art.evictAll(); FrameFile.clear(); }
 
     /** The frame's picture, untouched: unlike a badge's it keeps its margin, the size depends on it. */
     static Bitmap picture(final Context context, final String path) {
@@ -512,18 +534,6 @@ public final class Frames {
         synchronized (art) {
             Bitmap known = art.get(path);
             if (known != null) return known;
-            if (local.containsKey(path)) {
-                Bitmap ring;
-                if ("local:glow".equals(path) || "local:crown".equals(path)) {
-                    String asset = "local:crown".equals(path) ? "crown" : "glow";
-                    try (java.io.InputStream stream = context.getAssets().open("radontok/" + asset + ".png")) {
-                        ring = android.graphics.BitmapFactory.decodeStream(stream);
-                    } catch (java.io.IOException missing) { return null; }
-                    if (ring == null) return null;
-                } else ring = ring(path);
-                art.put(path, ring);
-                return ring;
-            }
             Long when = asked.get(path);
             if (when != null && now - when < 60000) return null;
             asked.put(path, now);
@@ -562,7 +572,7 @@ public final class Frames {
             Frame frame = of(uid);
             View avatar = nearest(block);
             if (avatar != null) show(avatar, uid, frame, frame != null);
-            plate(block, frame, ink);
+            plate(block, LocalProfile.own(uid) ? null : frame, ink);
         } catch (Throwable error) {
             Diary.note("frames: profile: " + error);
         }
@@ -698,23 +708,6 @@ public final class Frames {
         return null;
     }
 
-    private static final Map<String, float[]> covered = new HashMap<>();
-
-    /** The part of a frame's picture that isn't see-through, as fractions: left, top, right, bottom. */
-    private static float[] covers(Frame frame, Bitmap art) {
-        float[] known = covered.get(frame.picture());
-        if (known != null) return known;
-        Rect solid = solid(art);
-        float[] out = solid == null ? new float[] {0, 0, 1, 1} : new float[] {
-                solid.left / (float) art.getWidth(), solid.top / (float) art.getHeight(),
-                solid.right / (float) art.getWidth(), solid.bottom / (float) art.getHeight()};
-        covered.put(frame.picture(), out);
-        return out;
-    }
-
-    /** Where the picture really is. The soft shadow round it doesn't count. */
-    private static Rect solid(Bitmap art) { return solid(art, 180); }
-
     private static Rect solid(Bitmap art, int least) {
         int width = art.getWidth(), height = art.getHeight();
         int[] pixels = new int[width * height];
@@ -737,8 +730,7 @@ public final class Frames {
         private final Paint round = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint empty = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Matrix place = new android.graphics.Matrix();
-        private final android.graphics.Matrix maskPlace = new android.graphics.Matrix();
-        private final android.graphics.Path mask = new android.graphics.Path();
+        private final Border border = new Border();
         private final Rect to = new Rect();
         private Bitmap shaded;
         private Frame frame;
@@ -756,40 +748,14 @@ public final class Frames {
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            Bitmap art = frame == null ? null : picture(getContext(), frame.picture());
-            if (frame != null && art == null) postDelayed(this::invalidate, 400);
-            // everything in units of the avatar's diameter, with its centre at nought
-            float x0 = -0.5f, y0 = -0.5f, x1 = 0.5f, y1 = 0.5f;
-            if (art != null) {
-                float[] c = covers(frame, art);
-                x0 = Math.min(x0, (c[0] - 0.5f) * frame.scale);
-                x1 = Math.max(x1, (c[2] - 0.5f) * frame.scale);
-                y0 = Math.min(y0, (c[1] - 0.5f) * frame.scale + frame.dy);
-                y1 = Math.max(y1, (c[3] - 0.5f) * frame.scale + frame.dy);
-            }
             boolean turning = AvatarShape.turning();
+            float unit = Math.min(w, h) * (turning ? .65f : .84f);
+            float cx = w / 2, cy = h / 2, radius = unit / 2;
+            border.shape(cx, cy, radius);
+            android.graphics.Path mask = border.mask;
+            int base = canvas.save();
             float angle = turning ? AvatarShape.angle() : 0;
-            if (turning) {
-                // Reserve the whole sweep, including corners, while the mask turns.
-                float reach = (float)Math.hypot(.5f,.5f);
-                if(art!=null){
-                    float[] c=covers(frame,art);
-                    float rx=Math.max(Math.abs(c[0]-.5f),Math.abs(c[2]-.5f))*frame.scale;
-                    float ry=Math.max(Math.abs(c[1]-.5f),Math.abs(c[3]-.5f))*frame.scale;
-                    reach=Math.max(reach,Math.abs(frame.dy)+(float)Math.hypot(rx,ry));
-                }
-                x0=y0=-reach;x1=y1=reach;
-            }
-            float unit = Math.min(w / (x1 - x0), h / (y1 - y0)) * 0.94f;
-            // no frame on: the bare avatar shouldn't fill the whole card
-            if (art == null) unit *= 0.62f;
-            float cx = w / 2 - (x0 + x1) / 2 * unit, cy = h / 2 - (y0 + y1) / 2 * unit;
-            float radius = unit / 2;
-            maskPlace.setScale(radius,radius);
-            maskPlace.postTranslate(cx,cy);
-            if(turning)maskPlace.postRotate(angle,cx,cy);
-            mask.rewind();mask.addPath(AvatarShape.chosenUnit(),maskPlace);
-
+            if (turning) canvas.rotate(angle, cx, cy);
             Bitmap own = face(this);
             if (own != null) {
                 if (shaded != own) {
@@ -799,6 +765,7 @@ public final class Frames {
                 float scale = unit / Math.min(own.getWidth(), own.getHeight());
                 place.setScale(scale, scale);
                 place.postTranslate(cx - own.getWidth() * scale / 2, cy - own.getHeight() * scale / 2);
+                if (turning) place.postRotate(-angle, cx, cy);
                 round.getShader().setLocalMatrix(place);
                 canvas.drawPath(mask, round);
             } else {
@@ -811,14 +778,9 @@ public final class Frames {
                     canvas.drawBitmap(note, null, to, plain);canvas.restoreToCount(saved);
                 }
             }
-            if(turning)AvatarShape.again(this);
-            if (art == null) return;
-            int side = Math.round(unit * frame.scale);
-            int fx = Math.round(cx), fy = Math.round(cy + unit * frame.dy);
-            to.set(fx - side / 2, fy - side / 2, fx + side / 2, fy + side / 2);
-            int saved=canvas.save();
-            if(turning)canvas.rotate(angle,cx,cy+unit*frame.dy);
-            canvas.drawBitmap(art, null, to, plain);canvas.restoreToCount(saved);
+            border.draw(canvas, this, frame);
+            canvas.restoreToCount(base);
+            if (turning) AvatarShape.again(this);
         }
     }
 }

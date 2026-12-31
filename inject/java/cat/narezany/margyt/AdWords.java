@@ -86,6 +86,13 @@ final class AdWords {
     /** Skip without saying so: never -- every skip shows its island with "Вернуть" (it had stopped showing at all). */
     static boolean quiet() { return false; }
     private static volatile Boolean quietOn;
+    static void reloadSettings() {
+        hideOn = skipOn = markOn = quietOn = null;
+        words = mine = weak = null;
+        synchronized (found) { found.clear(); settled.clear(); }
+        synchronized (verdicts) { verdicts.clear(); }
+    }
+
     static void set(String key, boolean on) {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(key, on).apply();
@@ -100,9 +107,7 @@ final class AdWords {
         SharedPreferences p = prefs();
         if (p == null) return;
         p.edit().putString(LIST, text.length() > 8000 ? text.substring(0, 8000) : text).putBoolean(DEFAULTS, builtIn).apply();
-        words = mine = null;
-        synchronized (found) { found.clear(); settled.clear(); }
-        synchronized (verdicts) { verdicts.clear(); }
+        reloadSettings();
     }
 
     /** The strong words: built in, and the person's own. */

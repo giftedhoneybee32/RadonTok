@@ -68,12 +68,20 @@ public final class AvatarShape {
     static void choose(Context context, String shape) {
         int found = 0;
         for (int i = 0; i < ALL.length; i++) if (ALL[i].equals(shape)) found = i;
+        if (found == 1) {
+            android.content.SharedPreferences prefs = context.getSharedPreferences(Margy.PREFS, 0);
+            int radius = prefs.getInt("rt_radius", 44);
+            if (radius <= 0 || radius >= 100) prefs.edit().putInt("rt_radius", 44).apply();
+            UNIT[1] = null;
+        }
         chosen = found;
         context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).edit()
                 .putString(KEY, ALL[found]).apply();
+        Frames.refresh();
     }
 
     static void reloadSettings() {
+        UNIT[1] = null;
         chosen = -1;
         spin = -1;
     }

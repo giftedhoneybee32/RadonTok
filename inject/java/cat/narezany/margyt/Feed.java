@@ -30,6 +30,7 @@ public final class Feed {
 
     static void reloadSettings(){clean=null;}
     public static final String KEY = "hide_ads";
+    public static final String KEY_AI = "rt_hide_ai";
     public static final String KEY_LIVE = "hide_live";
     public static final String KEY_PHOTOS = "hide_photos";
     public static final String KEY_STORIES="hide_stories",KEY_SUGGESTIONS="hide_suggestions";
@@ -211,12 +212,65 @@ public final class Feed {
      */
     public static List getItems(FeedItemList page) {
         if (page == null) return null;
-        // the video left off last time goes first, once (VideoResume)
-        VideoResume.into(page);
         long probe = Probe.start();
         List out = without(page.getItems());
         Probe.stop(Probe.FEED, probe);
         return out;
+    }
+
+    /** FeedItemList is also the backing model for authored posts and reposts. Only FeedFetchModel
+     * has a recommendation page. Keep its changes out of the original response and its cache. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static FeedItemList homePage(FeedItemList page) {
+        if (page == null) return null;
+        try {
+            boolean hideAi = hides(KEY_AI);
+            if (!hideAi && !VideoResume.pending()) return page;
+            Object user = NativeRead.get(page, "getDataUserId");
+            if (user instanceof String && !((String) user).isEmpty() && !"0".equals(user)) return page;
+            List original = page.getItems();
+            if (original == null || original.isEmpty()) return page;
+            List visible = VideoResume.resume(original);
+            if (hideAi) visible = withoutAi(visible);
+            if (visible == original) return page;
+            Object detached = NativeRead.get(page, "clone");
+            if (!(detached instanceof FeedItemList) || detached == page) return page;
+            FeedItemList copy = (FeedItemList) detached;
+            copy.setItems(visible);
+            return copy;
+        } catch (RuntimeException ignored) {
+            return page;
+        }
+    }
+
+    /** Explicit labels only. An AI effect, caption, or music track alone is insufficient. */
+    static boolean generated(Object post) {
+        Object info = NativeRead.get(post, "getAigcInfo");
+        if (info != null) {
+            if (Boolean.TRUE.equals(NativeRead.field(info, "createByAI"))) return true;
+            Object label = NativeRead.get(info, "getAIGCLabelType");
+            if (label instanceof Number && ((Number) label).intValue() > 0) return true;
+        }
+        Object moderation = NativeRead.get(post, "getModerationAigcInfo");
+        if (moderation == null) return false;
+        Object verdict = NativeRead.field(moderation, "moderationAigcLabelType");
+        return verdict instanceof Number && ((Number) verdict).intValue() > 0;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static List withoutAi(List items) {
+        List kept = null;
+        int index = 0;
+        for (Object item : items) {
+            if (item instanceof Aweme && !mine((Aweme) item) && generated(item)) {
+                if (kept == null) {
+                    kept = new ArrayList(items.size());
+                    kept.addAll(items.subList(0, index));
+                }
+            } else if (kept != null) kept.add(item);
+            index++;
+        }
+        return kept == null ? items : kept;
     }
 
     /** A page of posts without the ones nobody asked to see. */

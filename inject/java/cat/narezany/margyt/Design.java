@@ -19,7 +19,7 @@ final class Design {
     static final String KEY = "ui_design";
     private static volatile String chosen;
     private static volatile UiStyle style;
-    private static final int OWNED = 0x4d674c31;
+    private static final int OWNED = 0x4d674c31, SHEET = 0x4d674c32;
     private static final java.util.WeakHashMap<Drawable, GlassOptics> OPTICS = new java.util.WeakHashMap<>();
     private Design() {}
 
@@ -113,7 +113,8 @@ final class Design {
 
     static boolean draw(Canvas canvas, Drawable drawable, View view, RectF rect, float top, float bottom, int colour, float press) {
         if (!frosted()) return false;
-        if (view != null && view.getContext() instanceof SettingsActivity) return false;
+        if (view != null && (view.getContext() instanceof SettingsActivity
+                || view.getRootView().getTag(SHEET) != null)) return false;
         if (GlassBackdrop.capturing) return false;
         if (CommentStyle.anyOpen()) return false;
         if (view == null || rect.width() <= 0 || rect.height() <= 0) return false;
@@ -339,7 +340,10 @@ final class Design {
         Window window = dialog.getWindow();
         if (window == null) return;
         window(window, colour);
-        own(window.getDecorView());
+        // The sheet already has its themed card, buttons and system blur. A second glass
+        // pass here would replace the button fills with the light host surface.
+        if (dialog instanceof SheetDialog && frosted()) window.getDecorView().setTag(SHEET, Boolean.TRUE);
+        else own(window.getDecorView());
         if (frosted()) window.setDimAmount(.24f);
     }
 

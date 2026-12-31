@@ -67,19 +67,19 @@ public final class VideoActions {
   View row=selectedView.get();
   if(post==null || NativeRead.aid(post).length()==0){Screen.say(Text.VIDEO_NOT_READY);return;}
   final View selectedRow=row!=null&&row.isShown()&&row.getRootView()==anchor.getRootView()&&NativeRead.aid(post).equals(NativeRead.aid(selected))?row:anchor;
-  Context c=anchor.getContext();Panel panel=Panel.with(c,Skin.remembered(c),Text.VIDEO_ACTIONS);
+  Context c=anchor.getContext();Panel panel=Panel.with(c,Skin.forSettings(c),Text.VIDEO_ACTIONS);
    panel.item("download",Text.ACT_DOWNLOAD,Text.ACT_DOWNLOAD_HINT,()->chooseDownload(c,post));
  panel.item("play_circle",Text.ACT_PLAYBACK,Text.ACT_PLAYBACK_HINT,()->playback(c));
   if(AdminPanel.owner()&&!SponsorBlock.photos(post))panel.item("fast_forward",Local.of("Отметить рекламу"),Local.of("Где автор рекламирует что-то в видео"),()->SponsorBlock.mark(c,post));
   panel.item("image",Text.SAVE_FRAME,Text.ACT_FRAME_HINT,()->FrameCapture.capture(selectedRow,NativeRead.aid(post)));
   panel.item("visibility_off",Text.ACT_HIDE,Text.ACT_HIDE_HINT,()->{
-   Panel more=Panel.with(c,Skin.remembered(c),Text.ACT_HIDE);
+   Panel more=Panel.with(c,Skin.forSettings(c),Text.ACT_HIDE);
    if(NativeRead.number(NativeRead.get(post,"getRecommendCardType"))>0)more.item("block",Text.BLOCK_SUGGESTION,null,()->FeedBlacklist.addCard(post));
    more.danger("block",Text.BLOCK_AUTHOR,null,()->FeedBlacklist.addPost(post));more.quiet(Text.CLOSE,null).show();
   });
   panel.quiet(Text.CLOSE,null);panel.show();
  }
- static void playback(Context c){Panel panel=Panel.with(c,Skin.remembered(c),Text.ACT_PLAYBACK);
+ static void playback(Context c){Panel panel=Panel.with(c,Skin.forSettings(c),Text.ACT_PLAYBACK);
   panel.item("speed",Text.PLAYER_SPEED,null,()->PlayerTools.choose(c));
   panel.item("fast_rewind",Text.SEEK_BACK,PlayerTools.step()+Local.of(" с"),null,()->PlayerTools.seek(false,false));
   panel.item("fast_forward",Text.SEEK_FORWARD,PlayerTools.step()+Local.of(" с"),null,()->PlayerTools.seek(true,false));

@@ -13,7 +13,7 @@ final class DownloadSheet {
  interface Picks {void on(List<DownloadQuality.Choice> choices);}
  private DownloadSheet(){}
  static void show(Context c,List<DownloadQuality.Choice> videos,List<DownloadQuality.Choice> photos,boolean nativeOnly,final Panel.Click nativeSave,final Pick video,final Picks photo,final Panel.Click audio){
-  final Skin skin=Skin.remembered(c);
+  final Skin skin=Skin.forSettings(c);
   final boolean photoPost=photos!=null&&!photos.isEmpty();
   final Panel panel=Panel.with(c,skin,photoPost?Text.SHEET_POST_TITLE:Text.SHEET_PICK_QUALITY).compact().drops();
   DownloadQuality.Choice best=null;java.util.ArrayList<DownloadQuality.Choice> rest=new java.util.ArrayList<>();

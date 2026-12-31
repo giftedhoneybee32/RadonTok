@@ -96,7 +96,7 @@ final class SheetDialog extends Dialog {
         super.onStart();
         closing = false;
         if (getWindow() == null) return;
-        Design.dialog(this, Skin.remembered(owner).card);
+        Design.dialog(this, Skin.forSettings(owner).card);
         getWindow().setWindowAnimations(0);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         boolean m3 = !Design.frosted();
@@ -113,7 +113,7 @@ final class SheetDialog extends Dialog {
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
                     getWindow().setNavigationBarContrastEnforced(false);
                 }
-                boolean dark = Skin.remembered(owner).dark();
+                boolean dark = Skin.forSettings(owner).dark();
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     getWindow().setDecorFitsSystemWindows(false);
                     Ink.deep(getWindow());
@@ -216,7 +216,7 @@ final class SheetDialog extends Dialog {
             View handle=new View(owner);
             android.graphics.drawable.GradientDrawable pill=new android.graphics.drawable.GradientDrawable();
             pill.setCornerRadius(dp(2));
-            pill.setColor((Design.m3OnSurfaceVariant(Skin.remembered(owner)) & 0xFFFFFF) | 0x66000000);
+            pill.setColor((Design.m3OnSurfaceVariant(Skin.forSettings(owner)) & 0xFFFFFF) | 0x66000000);
             handle.setBackground(pill);
             if(ink==null)grip.addView(handle,new android.widget.FrameLayout.LayoutParams(dp(32),dp(4),android.view.Gravity.CENTER));
         }
@@ -252,7 +252,7 @@ final class SheetDialog extends Dialog {
         android.widget.LinearLayout card=(android.widget.LinearLayout)content.getChildAt(0);
         final int tag=0x4D474361;
         if(card.findViewWithTag(Integer.valueOf(tag))!=null)return;
-        int ink=Skin.remembered(owner).text;
+        int ink=Skin.forSettings(owner).text;
         android.widget.LinearLayout bar=new android.widget.LinearLayout(owner);
         bar.setTag(Integer.valueOf(tag));
         bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);

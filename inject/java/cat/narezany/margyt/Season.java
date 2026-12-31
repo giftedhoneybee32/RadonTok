@@ -4,17 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Base64;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.json.JSONObject;
 
@@ -22,7 +13,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -239,82 +229,4 @@ public final class Season {
         });
     }
 
-    private static String letterId() { return "season-" + id(); }
-
-    static void invitation(java.util.List<Mailbox.Letter> out) {
-        if (!open() || expired()) return;
-        long when = info().optLong("from") * 1000;
-        Mailbox.Letter one = new Mailbox.Letter(letterId(), said("mail"), null, Text.pick("Нарезанный", "Нарізаний", "Narezany"), when);
-        int at = 0;
-        while (at < out.size() && out.get(at).sent > when) at++;
-        out.add(at, one);
-    }
-
-    static boolean opened(Activity a, String id) {
-        if (!open() || !letterId().equals(id)) return false;
-        postcard(a);
-        return true;
-    }
-
-    private static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
-
-    private static Bitmap stamp() {
-        try {
-            byte[] raw = Base64.decode(info().optString("stamp"), Base64.DEFAULT);
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inScaled = false;
-            return BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
-        } catch (Throwable error) {
-            return null;
-        }
-    }
-
-    static View letter(final Activity a) {
-        if (!open() || expired()) return null;
-        final String key = CLOSED + id();
-        try {
-            if (prefs().getBoolean(key, false)) return null;
-        } catch (Throwable ignored) {
-        }
-        final FrameLayout card = new FrameLayout(a);
-        card.addView(new Envelope(a, hand(a), stamp(), info().optString("date"), Text.pick("Тебе письмо", "Тобі лист", "You've got a letter"),
-                Text.pick("от Нарезанного", "від Нарізаного", "from Narezany")), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 118)));
-        TextView close = new TextView(a);
-        close.setText("✕");
-        close.setTextSize(14);
-        close.setTextColor(0x99403A30);
-        close.setGravity(Gravity.CENTER);
-        close.setContentDescription(Text.pick("Убрать письмо", "Прибрати лист", "Put the letter away"));
-        card.addView(close, new FrameLayout.LayoutParams(dp(a, 36), dp(a, 36), Gravity.START | Gravity.TOP));
-        close.setOnClickListener(v -> {
-            try {
-                prefs().edit().putBoolean(key, true).apply();
-                Mailbox.markRead(letterId());
-            } catch (Throwable ignored) {
-            }
-            card.animate().alpha(0f).translationY(-dp(a, 8)).setDuration(180).withEndAction(() -> {
-                ViewGroup parent = (ViewGroup) card.getParent();
-                if (parent != null) parent.removeView(card);
-            }).start();
-        });
-        card.setOnClickListener(v -> postcard(a));
-        card.setContentDescription(Text.pick("Письмо от Нарезанного", "Лист від Нарізаного", "A letter from Narezany"));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(a, 16), dp(a, 4), dp(a, 16), dp(a, 12));
-        card.setLayoutParams(lp);
-        return card;
-    }
-
-    private static android.graphics.Typeface hand(Context c) {
-        try {
-            return android.graphics.Typeface.createFromAsset(c.getAssets(), "margyt/fonts/caveat.ttf");
-        } catch (Throwable error) {
-            return android.graphics.Typeface.SERIF;
-        }
-    }
-
-    static void postcard(final Activity a) {
-        Mailbox.markRead(letterId());
-        Paper.show(a, said("when"), null, said("letter"), Text.pick("Нарезанный", "Нарізаний", "Narezany"), Text.pick("Потом", "Потім", "Later"), said("go"), () -> play(a));
-    }
 }

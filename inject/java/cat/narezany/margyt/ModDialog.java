@@ -16,7 +16,7 @@ final class ModDialog {
         private CharSequence[] choices;
         private int selected = -1;
         private DialogInterface.OnClickListener onPositive, onNegative, onChoice;
-        Builder(Context context) { this(context, Skin.remembered(context)); }
+        Builder(Context context) { this(context, Skin.forSettings(context)); }
         Builder(Context context, Skin skin) { this.context = context; this.skin = skin; }
         Builder setTitle(CharSequence v) { title = v; return this; }
         Builder setMessage(CharSequence v) { message = v; return this; }

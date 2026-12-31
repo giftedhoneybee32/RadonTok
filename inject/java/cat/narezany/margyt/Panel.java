@@ -78,7 +78,7 @@ final class Panel {
         }
         RadonStyle options = RadonStyle.get();
         GradientDrawable background = new Design.FixedGradient();
-        background.setColor(options.surface(m3 ? Design.m3SurfaceLow(skin) : skin.card));
+        background.setColor(options.surface(skin.card));
         background.setCornerRadius(dp(options.corners));
         background.setStroke(Math.max(1, dp(1)), (skin.text & 0xFFFFFF) | 0x30000000);
         card.setBackground(background);
@@ -107,7 +107,7 @@ final class Panel {
     }
 
     static Panel with(Context context, Skin skin, String title) {
-        return new Panel(context, skin, title);
+        return new Panel(context, skin.dark() ? skin : Skin.forSettings(context), title);
     }
 
     Panel compact() {
@@ -183,7 +183,7 @@ final class Panel {
         if (heading != null && heading.length() > 0) {
             TextView label = new TextView(context);
             label.setText(heading);
-            label.setTextColor(m3 ? Design.m3Primary(skin) : Accent.colour());
+            label.setTextColor(skin.accentInk());
             if (m3) M3Type.titleSmall(label);
             else {
                 label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -202,7 +202,7 @@ final class Panel {
     private Expressive.Group segments() {
         if (group == null) {
             int fill = m3 ? Design.m3SurfaceHigh(skin) : ((skin.text & 0xFFFFFF) | 0x14000000);
-            int rip = m3 ? ((Design.m3Primary(skin) & 0xFFFFFF) | 0x24000000) : ((Accent.colour() & 0xFFFFFF) | 0x33000000);
+            int rip = (skin.accentInk() & 0xFFFFFF) | 0x33000000;
             group = new Expressive.Group(context, fill, rip);
             view(group);
         }
@@ -258,10 +258,10 @@ final class Panel {
         if (chosen && Design.margy()) {
             ring.setColor(Ink.rim());
         } else if (chosen) {
-            int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
+            int accent = skin.accentInk();
             ring.setColor(accent);
             mark.setText("✓");
-            mark.setTextColor(m3 ? Design.m3OnPrimary(skin) : onAccent(accent));
+            mark.setTextColor(skin.onAccent());
         } else {
             ring.setColor(0);
             ring.setStroke(dp(Design.margy() ? 3 : 2), Design.margy() ? Ink.ring() : m3 ? Design.m3OnSurfaceVariant(skin) : skin.muted());
@@ -275,7 +275,7 @@ final class Panel {
         title = NewChip.plain(title);
         TextView name = new TextView(context);
         name.setText(title);
-        name.setTextColor(chosen ? (m3 ? Design.m3Primary(skin) : Accent.colour()) : (m3 ? Design.m3OnSurface(skin) : skin.text));
+        name.setTextColor(chosen ? (skin.accentInk()) : (m3 ? Design.m3OnSurface(skin) : skin.text));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         if (m3) M3Type.line(name, 16, 0.5f);
         name.setTypeface(Typeface.create(m3 && !chosen ? "sans-serif" : "sans-serif-medium", Typeface.NORMAL));
@@ -305,8 +305,8 @@ final class Panel {
     private Panel row(String icon, String title, String detail, String trailing,
                       boolean hero, boolean danger, final Click then) {
         final boolean stay = stayOpen;
-        int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
-        int onAcc = m3 ? Design.m3OnPrimary(skin) : onAccent(accent);
+        int accent = skin.accentInk();
+        int onAcc = skin.onAccent();
         int tone = danger ? (m3 ? Design.m3Error(skin) : 0xFFE5484D) : accent;
         int ink = hero ? onAcc : danger ? tone : (m3 ? Design.m3OnSurface(skin) : skin.text);
         int badgeBg = m3
@@ -470,15 +470,15 @@ final class Panel {
             b.setPadding(dp(20), 0, dp(20), 0);
         }
         if (main) {
-            int accent = m3 ? Design.m3Primary(skin) : Accent.colour();
-            b.setTextColor(m3 ? Design.m3OnPrimary(skin) : onAccent(accent));
+            int accent = skin.accentInk();
+            b.setTextColor(skin.onAccent());
             b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             b.setBackground(Expressive.tile(context, accent, 0x33FFFFFF, round, round, held));
         } else {
             b.setTextColor(m3 ? Design.m3OnTonalContainer(skin) : skin.text);
             b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             int fill = m3 ? Design.m3TonalContainer(skin) : ((skin.text & 0xFFFFFF) | 0x14000000);
-            int rip = m3 ? ((Design.m3Primary(skin) & 0xFFFFFF) | 0x24000000) : ((Accent.colour() & 0xFFFFFF) | 0x33000000);
+            int rip = (skin.accentInk() & 0xFFFFFF) | 0x33000000;
             b.setBackground(Expressive.tile(context, fill, rip, round, round, held));
             b.setFocusable(true);
         }
@@ -573,7 +573,7 @@ final class Panel {
             dialog.setContentView(card);
             dialog.setCanceledOnTouchOutside(true);
             dialog.show();
-            Design.dialog(dialog, m3 ? Design.m3SurfaceLow(skin) : skin.card);
+            Design.dialog(dialog, skin.card);
         } catch (Throwable error) {
             Diary.note("panel: " + error);
         }
@@ -624,10 +624,7 @@ final class Panel {
         return tile;
     }
 
-    private static int onAccent(int colour) {
-        int red = (colour >> 16) & 0xFF, green = (colour >> 8) & 0xFF, blue = colour & 0xFF;
-        return (red * 299 + green * 587 + blue * 114) / 1000 > 150 ? 0xFF111111 : 0xFFFFFFFF;
-    }
+
 
     private int dp(int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);

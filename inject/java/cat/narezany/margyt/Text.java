@@ -236,7 +236,6 @@ final class Text {
 
     static final String BADGES_OF_ACCOUNT = pick("Все значки аккаунта", "Усі значки акаунта",
             "All badges of this account");
-    static final String BADGES_ON = pick("Значки", "Значки", "Badges");
 
     static final String SAVE_AVATAR = pick(
             "Сохранить аватарку", "Зберегти аватарку", "Save the avatar");
@@ -908,10 +907,11 @@ final class Text {
     static final String SEARCH_TEXTURES = pick("Установить и экспортировать текстурпак", "Встановити й експортувати текстурпак", "Install and export texture pack");
     static final String SEARCH_FONT = pick("Шрифт и эмодзи", "Шрифт та емодзі", "Font and emoji");
 
-    static final String BACKUP = pick("Резервная копия", "Резервна копія", "Backup");
-    static final String BACKUP_EXPORT = pick("Экспортировать настройки", "Експортувати налаштування", "Export settings");
+    static final String HIDE_AI = pick("Скрывать контент, созданный ИИ", "Приховувати контент, створений ШІ", "Hide AI-generated content");
+    static final String BACKUP = pick("Настройки RadonTok · JSON", "Налаштування RadonTok · JSON", "RadonTok settings · JSON");
+    static final String BACKUP_EXPORT = pick("Экспортировать в JSON", "Експортувати налаштування", "Export settings");
     static final String BACKUP_EXPORT_NOTE = pick("Файл с настройками, без данных аккаунта", "Файл із налаштуваннями, без даних акаунта", "A file of the settings, with nothing of your account");
-    static final String BACKUP_IMPORT = pick("Импортировать настройки", "Імпортувати налаштування", "Import settings");
+    static final String BACKUP_IMPORT = pick("Импортировать из JSON", "Імпортувати налаштування", "Import settings");
     static final String BACKUP_IMPORT_NOTE = pick("Сначала покажем, сколько параметров будет изменено", "Спочатку покажемо, скільки параметрів буде змінено", "Shows how many settings will change first");
     static final String BACKUP_APPLY = pick("Применить", "Застосувати", "Apply");
     static final String BACKUP_READING = pick("Читаю резервную копию…", "Читаю резервну копію…", "Reading backup…");
@@ -945,7 +945,6 @@ final class Text {
 
     // --------------------------------------------------------- the plugins
 
-    static final String PLUGINS = pick("Плагины", "Плагіни", "Plugins");
 
     static final String PLUGIN_INSTALL = pick(
             "Установить плагин", "Встановити плагін", "Install a plugin");
@@ -1103,13 +1102,6 @@ final class Text {
             "Помог с разработкой",
             "Допоміг із розробкою",
             "Helped with development");
-
-    static final String BADGES = pick("Значки", "Значки", "Badges");
-
-    static final String SEARCH_BADGES = pick(
-            "значок значки порядок подтверждение аккаунт",
-            "значок значки порядок підтвердження акаунт",
-            "badge badges order proof account");
 
     static final String THANKS_CLAUDE = pick(
             "Написал большую часть того, что в моде есть",
@@ -1343,7 +1335,6 @@ final class Text {
     static final String PAGE_MD3_NOTE = pick("Панель, лента, профиль, входящие и комментарии", "Панель, стрічка, профіль, вхідні й коментарі", "Tab bar, feed, profile, inbox and comments");
     static final String PAGE_THEME_NOTE = pick("Цвета фона и текста, цвета телефона и AMOLED", "Кольори фону й тексту, кольори телефона та AMOLED", "Background and text colours, the phone's palette and AMOLED");
     static final String PAGE_FONT_NOTE = pick("Шрифт для всего TikTok", "Шрифт для всього TikTok", "A typeface for all of TikTok");
-    static final String PAGE_BADGES_NOTE = pick("Твои значки, их порядок и подтверждение аккаунта", "Твої значки, їх порядок і підтвердження акаунта", "Your badges, their order and proving the account");
     static final String PAGE_GRADIENT_NOTE = GRADIENT_NOTE;
     static final String PROFILE_VIEW = pick("Вид профиля", "Вигляд профілю", "Profile layout");
     static final String PAGE_LOOK_NOTE = pick("Новый или старый профиль TikTok", "Новий або старий профіль TikTok", "TikTok's new or old profile");
@@ -1359,7 +1350,7 @@ final class Text {
     static final String PAGE_DIAGNOSTICS_NOTE = pick("Отчёты о сбоях и подвисаниях", "Звіти про збої та підвисання", "Crash and lag reports");
     static final String PAGE_DIARY_NOTE = pick("Журнал мода, если что-то сломалось", "Журнал мода, якщо щось зламалося", "The mod’s log, for when something breaks");
     static final String PAGE_UPDATE_NOTE = pick("Версия, обновления и канал", "Версія, оновлення та канал", "Version, updates and the channel");
-    static final String PAGE_THANKS_NOTE = pick("Кто помогал и как поддержать", "Хто допомагав і як підтримати", "Who helped, and how to support");
+    static final String PAGE_THANKS_NOTE = pick("Команда RadonTok", "Команда RadonTok", "RadonTok team");
     static final String PAGE_STREAKS_NOTE = pick("Чтобы серии не сгорали", "Щоб серії не згоряли", "So streaks do not run out");
     static final String PAGE_NOTIFICATIONS_NOTE = pick("Какие уведомления TikTok показывать", "Які сповіщення TikTok показувати", "Which TikTok notifications to show");
     static final String PAGE_RUBBLE_NOTE = pick("Интерфейс TikTok падает и катается по экрану", "Інтерфейс TikTok падає й котиться екраном", "TikTok's buttons fall and roll about");
@@ -1447,9 +1438,9 @@ final class Text {
             pick("Серии можно продлевать сами: мод отправит стикер, пока огонёк не погас. Во входящих чаты раскладываются по папкам, а лишнее убирается.",
                     "Серії можна продовжувати самостійно: мод надішле стікер, поки вогник не згас. У вхідних чати розкладаються по папках, а зайве прибирається.",
                     "Streaks can extend themselves: the mod sends a sticker before the flame goes out. The inbox sorts chats into folders and hides the clutter."),
-            pick("В «Профиле» выбери рамку, градиент и шрифт ника. Они видны только на этом устройстве. Подтверждение нужно для управления публичными значками.",
-                    "У «Профілі» обери рамку, градієнт і шрифт ніка. Їх видно лише на цьому пристрої. Підтвердження потрібне для керування публічними значками.",
-                    "Choose a frame, gradient and name font under Profile. They are visible on this device only. Verification is required to manage public badges."),
+            pick("В «Профиле» выбери рамку, градиент и шрифт ника. Они видны только на этом устройстве.",
+                    "У «Профілі» обери рамку, градієнт і шрифт ніка. Їх видно лише на цьому пристрої.",
+                    "Choose a frame, gradient and name font under Profile. They are visible on this device only."),
             pick("Зажми «Главную» внизу, и откроются быстрые настройки: укачивание, производительность, призрак и спонсор-блок. Если телефон тормозит, включи режим производительности. Если настройке нужен перезапуск, снизу появится кнопка. Обучение открывается снова на главной RadonTok.",
                     "Затисни «Головну» внизу, і відкриються швидкі налаштування: заколисування, продуктивність, привид і спонсор-блок. Якщо телефон гальмує, увімкни режим продуктивності. Якщо налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Навчання відкривається знову на головній RadonTok.",
                     "Hold Home at the bottom for quick settings: motion sickness, performance, ghost and sponsor block. If the phone stutters, turn on performance mode. When a setting needs a restart, a button appears at the bottom. The tour reopens from the RadonTok main page.")};

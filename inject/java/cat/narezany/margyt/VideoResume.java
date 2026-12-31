@@ -32,12 +32,13 @@ public final class VideoResume {
     private static String aid = "";
     private static WeakReference<Object> player = new WeakReference<>(null);
     /** The place to come back to, while TikTok is coming back; null once found or given up. */
-    private static String wantedAid;
-    private static long wantedAt, wantedUntil;
+    private static volatile String wantedAid;
+    private static long wantedAt;
+    private static volatile long wantedUntil;
     private static boolean cold, plainStart;
     /** The saved video, fetched for a fresh feed, and whether it went into the feed already. */
     private static volatile Object waitingPost;
-    private static volatile boolean placed, saidSo;
+    private static volatile boolean placed;
 
     private static SharedPreferences prefs() {
         Context context = Margy.context();
@@ -55,6 +56,14 @@ public final class VideoResume {
 
     public static Boolean enabledBox() {
         return Boolean.valueOf(on());
+    }
+
+    static void reloadSettings() {
+        on = null;
+        if (!on()) {
+            waitingPost = null;
+            wantedAid = null;
+        }
     }
 
     static void set(boolean value) {
@@ -76,6 +85,7 @@ public final class VideoResume {
     /** TikTok came on screen: the first video to play is held against the saved place. */
     static void came() {
         wantedAid = null;
+        waitingPost = null;
         SharedPreferences p = on() ? prefs() : null;
         if (p == null) { cold = false; return; }
         String saved = p.getString(AID, "");
@@ -92,39 +102,45 @@ public final class VideoResume {
     private static void fetch(final String id) {
         waitingPost = null;
         placed = false;
-        saidSo = false;
         Net.away("resume video", () -> {
             try {
                 Object post = Class.forName("com.ss.android.ugc.aweme.detail.api.DetailApi")
                         .getMethod("LIZ", int.class, int.class, String.class, String.class).invoke(null, 0, 0, id, "homepage_hot");
-                if (post != null && id.equals(NativeRead.aid(post)) && id.equals(wantedAid)) waitingPost = post;
+                if (post != null && id.equals(NativeRead.aid(post)) && id.equals(wantedAid)
+                        && SystemClock.uptimeMillis() <= wantedUntil) waitingPost = post;
             } catch (Throwable error) {
                 Diary.note("resume fetch " + id + ": " + (error.getCause() != null ? error.getCause() : error));
             }
         });
     }
 
-    /**
-     * A feed page passed through Feed.getItems: the saved video goes first in it, once. A page of bare videos only (the
-     * feeds); a page that already has it is left alone. If the fetch was not back for the first page, the next one takes it.
-     */
+    static boolean pending() { return waitingPost != null && !placed; }
+
+    /** Only the recommendation model may consume the pending video. Never write into a shared page. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static void into(com.ss.android.ugc.aweme.feed.model.FeedItemList page) {
-        if (!on()) return;
+    static synchronized java.util.List resume(java.util.List items) {
         Object post = waitingPost;
-        java.util.List items = page == null ? null : page.getItems();
-        if (post == null || placed || items == null || items.isEmpty()) return;
-        try {
-            if (!(items.get(0) instanceof com.ss.android.ugc.aweme.feed.model.Aweme)) return;
-            String id = NativeRead.aid(post);
-            for (Object item : items) if (id.equals(NativeRead.aid(item))) { placed = true; return; }
-            java.util.List fresh = new java.util.ArrayList(items.size() + 1);
-            fresh.add(post);
-            fresh.addAll(items);
-            page.setItems(fresh);
-            placed = true;
-            Diary.note("resume: " + id + " put first in the feed");
-        } catch (Throwable error) { Diary.note("resume into feed: " + error); }
+        if (post == null || placed || !on()) return items;
+        if (SystemClock.uptimeMillis() > wantedUntil || !NativeRead.aid(post).equals(wantedAid)) {
+            waitingPost = null;
+            return items;
+        }
+        if (items == null || items.isEmpty()) return items;
+        String id = NativeRead.aid(post);
+        for (Object item : items) {
+            if (!(item instanceof com.ss.android.ugc.aweme.feed.model.Aweme)) return items;
+            if (id.equals(NativeRead.aid(item))) {
+                placed = true;
+                waitingPost = null;
+                return items;
+            }
+        }
+        java.util.List fresh = new java.util.ArrayList(items.size() + 1);
+        fresh.add(post);
+        fresh.addAll(items);
+        placed = true;
+        waitingPost = null;
+        return fresh;
     }
 
     static void playing(String id, Object manager) {
@@ -133,9 +149,9 @@ public final class VideoResume {
         player = new WeakReference<>(manager);
         String want = wantedAid;
         if (want == null) return;
-        if (SystemClock.uptimeMillis() > wantedUntil) { wantedAid = null; cold = false; return; }
+        if (SystemClock.uptimeMillis() > wantedUntil) { wantedAid = null; waitingPost = null; cold = false; return; }
         if (want.equals(id)) {
-            boolean fromFeed = cold && placed;
+            waitingPost = null;
             wantedAid = null;
             cold = false;
             seekWhenReady(manager, id, wantedAt);
@@ -143,7 +159,7 @@ public final class VideoResume {
             // quietly: no note about it on the screen
             return;
         }
-        // a fresh feed after a plain launch: the saved video is on its way into it (see into); wait for it
+        // a fresh feed after a plain launch: the saved video is on its way into it; wait for it
         if (cold && plainStart) return;
         // back from the background on another video: TikTok (or the person) chose it, it stays
         if (!cold) wantedAid = null;

@@ -977,6 +977,27 @@ COMMENT_MENTION = "Lcom/ss/android/ugc/aweme/comment/keyboard/keyboardv2/refacto
 MENTION_NAME = BADGE + "->mentionName(Ljava/lang/String;)Ljava/lang/String;"
 
 
+HOME_PAGE = f"{FEED}->homePage({FEED_ITEM_LIST}){FEED_ITEM_LIST}"
+
+
+def _recommendations(text: str) -> str:
+    """Only FeedFetchModel handles the home response. Profile and repost models share its DTO."""
+    if '"FeedFetchModel"' not in text or '"homepage_hot"' not in text or HOME_PAGE in text:
+        return text
+    method = (r"(?ms)^\.method public (?:final )?\w+\(" + re.escape(FEED_ITEM_LIST)
+              + r"\)V\n    \.registers \d+\n.*?^\.end method")
+
+    def instrument(match):
+        body = match.group()
+        if not all(marker in body for marker in ('"FeedFetchModel"', '"homepage_hot"', '"feedapi"')):
+            return body
+        entry = body.index("\n", body.index(".registers")) + 1
+        hook = f"\n    invoke-static/range {{p1 .. p1}}, {HOME_PAGE}\n    move-result-object p1\n"
+        return body[:entry] + hook + body[entry:]
+
+    return re.sub(method, instrument, text)
+
+
 def rewrite_models(root: str) -> Dict[str, int]:
     """Rewrite every call on TikTok's models, counting them by signature."""
     counts: Dict[str, int] = {}
@@ -1009,6 +1030,10 @@ def rewrite_models(root: str) -> Dict[str, int]:
                 continue
             before = text
             owner = text.partition("\n")[0].rsplit(" ", 1)[-1]
+            if FEED_ITEM_LIST in text:
+                text = _recommendations(text)
+                if text != before:
+                    counts["home feed response"] = counts.get("home feed response", 0) + 1
             editor = owner in MENTION_EDITORS and MENTION_EDITORS[owner] in text
             for (label, pattern, target), needle in zip(prepared, needles):
                 if editor and label == "User->getNickname":
@@ -2964,6 +2989,7 @@ def rewrite_targets() -> List[str]:
     """Every static the rewrites point at, as `Lowner;->name(descriptor)`."""
     out = ["%s->accent()I" % ACCENT]
     out.extend(port_targets())
+    out.append(HOME_PAGE)
     out.append(RECALL_TARGET)
     out.append(AVATAR_LAYER_TARGET)
     out.append("%s->display(Ljava/lang/Object;)V" % FRAMES)

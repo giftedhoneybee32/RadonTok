@@ -14,14 +14,22 @@ class FramesPreviewRuntimeTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'JDK required')
     def test_selected_shape_frame_and_stationary_photo(self):
         frame = method('Frames.java', '    public static final class Frame {')
+        border = method('Frames.java', '    private static final class Border {')
+        worn = method('Frames.java', '    static String mineWorn() {')
         preview = method('Frames.java', '    static final class Preview extends View {')
         sources = {
             'android/content/Context.java': 'package android.content;public class Context{}',
             'android/view/View.java': '''package android.view;public class View{
  public int width=320,height=190;android.content.Context context;
  public View(android.content.Context c){context=c;}public android.content.Context getContext(){return context;}
+ public static class Metrics {public float density=2;public Metrics getDisplayMetrics(){return this;}}
+ public Metrics getResources(){return new Metrics();}
  public int getWidth(){return width;}public int getHeight(){return height;}public void invalidate(){}
  public void postDelayed(Runnable r,long ms){}protected void onDraw(android.graphics.Canvas c){}
+}''',
+            'android/graphics/RectF.java': '''package android.graphics;public class RectF{
+ public float left,top,right,bottom;public void set(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+ public float width(){return right-left;}
 }''',
             'android/graphics/Rect.java': '''package android.graphics;public class Rect{
  public int left,top,right,bottom;public void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}
@@ -32,6 +40,7 @@ class FramesPreviewRuntimeTest(unittest.TestCase):
 }''',
             'android/graphics/Path.java': '''package android.graphics;public class Path{
  public String shape;public float angle;public void rewind(){shape=null;angle=0;}
+ public void transform(Matrix m,Path p){p.addPath(this,m);}
  public void addPath(Path p,Matrix m){shape=p.shape;angle=m.angle;}
 }''',
             'android/graphics/Shader.java': '''package android.graphics;public class Shader{
@@ -40,7 +49,10 @@ class FramesPreviewRuntimeTest(unittest.TestCase):
             'android/graphics/BitmapShader.java': 'package android.graphics;public class BitmapShader extends Shader{public BitmapShader(Bitmap b,TileMode a,TileMode c){}}',
             'android/graphics/Paint.java': '''package android.graphics;public class Paint{
  public static int ANTI_ALIAS_FLAG=1,FILTER_BITMAP_FLAG=2;Shader shader;
- public Paint(int flags){}public void setColor(int c){}public void setShader(Shader s){shader=s;}public Shader getShader(){return shader;}
+ public enum Style{STROKE}public enum Join{ROUND}
+ public float width;public int color;
+ public void setStyle(Style style){}public void setStrokeJoin(Join join){}public void setStrokeWidth(float w){width=w;}
+ public Paint(int flags){}public void setColor(int c){color=c;}public void setShader(Shader s){shader=s;}public Shader getShader(){return shader;}
 }''',
             'android/graphics/Bitmap.java': '''package android.graphics;public class Bitmap{
  public String name;int width,height;public Bitmap(String n,int w,int h){name=n;width=w;height=h;}
@@ -53,12 +65,21 @@ class FramesPreviewRuntimeTest(unittest.TestCase):
  public void rotate(float a,float x,float y){angle=a;cx=x;cy=y;}
  public boolean clipPath(Path p){clipped=p.shape;return true;}
  public void drawCircle(float x,float y,float r,Paint p){throw new AssertionError("hardcoded circle");}
- public void drawPath(Path path,Paint p){mask=path.shape;maskAngle=path.angle;shaderAngle=p.getShader()==null?0:p.getShader().matrix.angle;}
+ public String frameClip;public int stroke;
+ public void drawPath(Path path,Paint p){
+  mask=path.shape;maskAngle=path.angle+angle;
+  if(p.getShader()!=null)shaderAngle=p.getShader().matrix.angle+angle;
+  if(p.width>0){stroke=p.color;frameClip=clipped;}
+ }
  public void drawBitmap(Bitmap b,Rect from,Rect to,Paint p){
+  if(b.name.equals("note"))noteClipped=clipped!=null;
+ }
+ public void drawBitmap(Bitmap b,Rect from,RectF to,Paint p){
+  frameClip=clipped;
   bitmap=b.name;bitmapAngle=angle;if(b.name.equals("note"))noteClipped=clipped!=null;
   minX=minY=Double.POSITIVE_INFINITY;maxX=maxY=Double.NEGATIVE_INFINITY;
   double a=Math.toRadians(angle),co=Math.cos(a),si=Math.sin(a);
-  for(int x:new int[]{to.left,to.right})for(int y:new int[]{to.top,to.bottom}){
+  for(float x:new float[]{to.left,to.right})for(float y:new float[]{to.top,to.bottom}){
    double px=cx+(x-cx)*co-(y-cy)*si,py=cy+(x-cx)*si+(y-cy)*co;
    minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);
   }
@@ -76,9 +97,22 @@ import android.content.Context;import android.view.View;import android.graphics.
 public class Frames{
  static Bitmap own=new Bitmap("face",400,200);
  static Bitmap face(View v){return own;}
- static Bitmap picture(Context c,String name){return new Bitmap(name,512,512);}
- static float[] covers(Frame frame,Bitmap art){return new float[]{0,0,1,1};}
-''' + frame + preview + '}',
+ static final String OUTLINE="local:outline",CUSTOM="local:custom";
+ static final Frame outline=new Frame(OUTLINE,"",1,0,"","",new java.util.HashMap<>());
+ static final Frame custom=new Frame(CUSTOM,"",1,0,"","",new java.util.HashMap<>());
+ static class Accent {static int colour(){return 0xff3cf6d5;}}
+ static class FrameFile {
+  static boolean present=true;
+  static boolean exists(){return present;}
+  static Bitmap image(Context c){return new Bitmap("user",512,512);}
+  static void clear(){}
+ }
+ static class LocalProfile {
+  static String value=CUSTOM;
+  static String get(String option,String fallback){return value;}
+  static void set(String option,String id){value=id;}
+ }
+''' + frame + border + worn + preview + '}',
             'cat/narezany/margyt/Check.java': '''package cat.narezany.margyt;
 import android.graphics.*;import java.util.*;
 public class Check{
@@ -88,20 +122,33 @@ public class Check{
   Map<String,String> pictures=new HashMap<>();for(String shape:shapes)pictures.put(shape,"glow_"+shape);
   Frames.Frame frame=new Frames.Frame("supporter","default",1.55f,0,"","",pictures);
   Frames.Preview preview=new Frames.Preview(new android.content.Context(),0);
-  preview.set(frame);
-  for(int size:new int[]{40,320})for(String shape:shapes)for(boolean spin:new boolean[]{false,true})for(float offset:new float[]{0,.25f,-.25f}){
-   preview.set(new Frames.Frame("supporter","default",1.55f,offset,"","",pictures));
+  ck(Frames.mineWorn().equals(Frames.CUSTOM),"file is present");
+  Frames.FrameFile.present=false;
+  ck(Frames.mineWorn().isEmpty() && Frames.LocalProfile.value.isEmpty(),"missing file clears preference");
+  Frames.LocalProfile.value="local:glow";
+  ck(Frames.mineWorn().isEmpty(),"old selections are cleared");
+  Frames.LocalProfile.value=Frames.OUTLINE;
+  ck(Frames.mineWorn().equals(Frames.OUTLINE),"outline needs no file");
+  Frames.FrameFile.present=true;
+  for(int size:new int[]{40,320})for(String shape:shapes)for(boolean spin:new boolean[]{false,true})for(Frames.Frame selected:new Frames.Frame[]{null,Frames.custom,Frames.outline}){
+   preview.set(selected);
    preview.width=size;preview.height=size==40?40:190;AvatarShape.shape=shape;AvatarShape.spin=spin;
    Canvas canvas=new Canvas();int redraws=AvatarShape.redraws;preview.onDraw(canvas);
    ck(shape.equals(canvas.mask),"preview avatar follows selected "+shape);
-   ck(("glow_"+shape).equals(canvas.bitmap),"frame artwork follows selected "+shape);
-   ck(canvas.maskAngle==(spin?37:0)&&canvas.bitmapAngle==(spin?37:0),"mask and frame rotate together");
+   ck(canvas.maskAngle==(spin?37:0),"mask rotation");
+   if(selected!=null)ck(shape.equals(canvas.frameClip),"mask and frame use same shape");
+   if(selected==Frames.custom){
+    ck("user".equals(canvas.bitmap),"custom frame drawn");
+    ck(canvas.bitmapAngle==canvas.maskAngle,"mask and frame rotate together");
+   }else if(selected==Frames.outline)ck(canvas.stroke==0xff3cf6d5,"solid accent stroke");
+   else ck(canvas.stroke==0&&canvas.bitmap==null,"no frame");
    ck(canvas.shaderAngle==0,"the photo does not rotate");
    ck(AvatarShape.redraws==redraws+(spin?1:0),"only spinning previews request animation");
-   ck(canvas.minX>=-1&&canvas.minY>=-1&&canvas.maxX<=preview.width+1&&canvas.maxY<=preview.height+1,"full rotating frame fits the showcase");
+   if(selected==Frames.custom)ck(canvas.minX>=-1&&canvas.minY>=-1&&canvas.maxX<=preview.width+1&&canvas.maxY<=preview.height+1,"full rotating frame fits the showcase");
   }
   Frames.own=null;AvatarShape.spin=false;preview.onDraw(new Canvas());Canvas empty=new Canvas();preview.onDraw(empty);
   ck(empty.noteClipped,"fallback icon is clipped to the selected avatar shape");
+  ck(("glow_"+AvatarShape.shape).equals(frame.picture()),"remote picture uses shape");
   pictures.remove(AvatarShape.shape);ck("default".equals(frame.picture()),"missing artwork falls back to default");
  }
 }''',

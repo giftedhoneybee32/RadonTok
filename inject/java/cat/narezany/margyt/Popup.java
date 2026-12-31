@@ -49,13 +49,13 @@ public final class Popup {
      */
     public static void show(Context context, String title, String message,
                             String button, final android.graphics.drawable.Drawable picture) {
-        show(context, title, message, button, picture, Skin.remembered(context));
+        show(context, title, message, button, picture, Skin.forSettings(context));
     }
 
     static void show(View anchor, String title, String message, String button,
                      android.graphics.drawable.Drawable picture) {
         Context context = anchor.getContext();
-        show(context, title, message, button, picture, Skin.onPage(context, Md3.behind(anchor)));
+        show(context, title, message, button, picture, Skin.forSettings(context));
     }
 
     private static void show(Context context, String title, String message, String button,
@@ -105,7 +105,7 @@ public final class Popup {
     }
 
     static Skin skinFor(View anchor) {
-        return Skin.onPage(anchor.getContext(), Md3.behind(anchor));
+        return Skin.forSettings(anchor.getContext());
     }
 
     static void custom(View anchor, String title, String button, View content) {
@@ -139,7 +139,7 @@ public final class Popup {
     public static void show(Context context, String title, String message,
                             String button, String[][] pictures, String[] captions) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             Dialog dialog = new SheetDialog(context, true);
             Window window = dialog.getWindow();
             if (window != null) {
@@ -173,7 +173,7 @@ public final class Popup {
                                 android.graphics.drawable.Drawable[] pictures,
                                 String[] titles, String[] texts) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             Dialog dialog = new SheetDialog(context, true);
             Window window = dialog.getWindow();
             if (window != null) {
@@ -186,7 +186,7 @@ public final class Popup {
             if (card instanceof LinearLayout) {
                 LinearLayout rows = m3() && !Design.margy()
                         ? new Expressive.Group(context, Design.m3SurfaceHighest(skin),
-                                (Design.m3Primary(skin) & 0xFFFFFF) | 0x22000000)
+                                (skin.accentInk() & 0xFFFFFF) | 0x22000000)
                         : new LinearLayout(context);
                 if (!m3() || Design.margy()) rows.setOrientation(LinearLayout.VERTICAL);
                 for (int i = 0; i < titles.length; i++) {
@@ -409,7 +409,7 @@ public final class Popup {
     private static Dialog show(Context context, String title, String message,
                              String button, final Runnable then) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             Dialog dialog = new SheetDialog(context, true).perch();
 
             Window window = dialog.getWindow();
@@ -443,7 +443,7 @@ public final class Popup {
     public static void write(Context context, String title, String current,
                              String button, final Written onDone) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             final Dialog dialog = new SheetDialog(context);
             Window window = dialog.getWindow();
             if (window != null) {
@@ -459,7 +459,7 @@ public final class Popup {
             inside(context, card, true);
             GradientDrawable background = new Design.FixedGradient();
             RadonStyle options = RadonStyle.get();
-            background.setColor(options.surface(m3() ? Design.m3SurfaceLow(skin) : skin.card));
+            background.setColor(options.surface(skin.card));
             background.setCornerRadius(dp(context, options.corners));
             card.setBackground(background);
 
@@ -484,12 +484,12 @@ public final class Popup {
                 field.setMinHeight(dp(context, 56));
                 box.setColor(0);
                 box.setCornerRadius(dp(context, 12));
-                box.setStroke(dp(context, 2), Design.m3Primary(skin));
+                box.setStroke(dp(context, 2), skin.accentInk());
             } else {
                 field.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
                 box.setColor(skin.page);
                 box.setCornerRadius(dp(context, 14));
-                box.setStroke(dp(context, 1), Accent.colour());
+                box.setStroke(dp(context, 1), skin.accentInk());
             }
             field.setBackground(box);
             field.setSelection(field.getText().length());
@@ -497,7 +497,7 @@ public final class Popup {
 
             TextView go = new TextView(context);
             go.setText(button);
-            go.setTextColor(m3() ? Design.m3OnPrimary(skin) : onAccent());
+            go.setTextColor(skin.onAccent());
             go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             go.setTypeface(Typeface.DEFAULT_BOLD);
             go.setGravity(Gravity.CENTER);
@@ -507,12 +507,12 @@ public final class Popup {
             if (m3()) {
                 go.setMinHeight(dp(context, 48));
                 go.setMinimumHeight(dp(context, 48));
-                go.setBackground(Expressive.tile(context, Design.m3Primary(skin), 0x33FFFFFF,
+                go.setBackground(Expressive.tile(context, skin.accentInk(), 0x33FFFFFF,
                         dp(context, 24), dp(context, 24), dp(context, 12)));
                 Motion.touch(go);
             } else {
                 GradientDrawable pill = new GradientDrawable();
-                pill.setColor(Accent.colour());
+                pill.setColor(skin.accentInk());
                 pill.setCornerRadius(dp(context, 20));
                 go.setBackground(pill);
             }
@@ -580,7 +580,7 @@ public final class Popup {
     public static void prove(Context context, String code, final Checking checking,
                              final Fresh fresh) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             final Dialog dialog = m3() ? new SheetDialog(context, true) : new Dialog(context);
             Window window = dialog.getWindow();
             if (window != null) {
@@ -594,7 +594,7 @@ public final class Popup {
             card.setPadding(dp(context, 24), dp(context, 24), dp(context, 24),
                     dp(context, m3() ? 20 : 16));
             GradientDrawable background = new GradientDrawable();
-            background.setColor(m3() ? Design.m3SurfaceHigh(skin) : skin.card);
+            background.setColor(skin.card);
             background.setCornerRadius(Math.max(skin.radius, dp(context, m3() ? 28 : 16)));
             card.setBackground(background);
 
@@ -636,7 +636,7 @@ public final class Popup {
             GradientDrawable box = new GradientDrawable();
             box.setColor(m3() ? Design.m3SurfaceHighest(skin) : skin.page);
             box.setCornerRadius(dp(context, m3() ? 16 : 12));
-            box.setStroke(dp(context, 1), m3() ? Design.m3Primary(skin) : Accent.colour());
+            box.setStroke(dp(context, 1), skin.accentInk());
             shown.setBackground(box);
             shown.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -666,7 +666,7 @@ public final class Popup {
 
             final TextView again = new TextView(context);
             again.setText(Text.PROVE_FRESH);
-            again.setTextColor(m3() ? Design.m3Primary(skin) : Accent.colour());
+            again.setTextColor(skin.accentInk());
             again.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             again.setGravity(Gravity.CENTER);
             again.setPadding(dp(context, 8), dp(context, 10), dp(context, 8),
@@ -683,7 +683,7 @@ public final class Popup {
 
             final TextView go = new TextView(context);
             go.setText(Text.PROVE_CHECK);
-            go.setTextColor(m3() ? Design.m3OnPrimary(skin) : onAccent());
+            go.setTextColor(skin.onAccent());
             go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             go.setTypeface(Typeface.DEFAULT_BOLD);
             go.setGravity(Gravity.CENTER);
@@ -692,12 +692,12 @@ public final class Popup {
             if (m3()) {
                 go.setMinHeight(dp(context, 44));
                 go.setMinimumHeight(dp(context, 44));
-                go.setBackground(Expressive.tile(context, Design.m3Primary(skin), 0x33FFFFFF,
+                go.setBackground(Expressive.tile(context, skin.accentInk(), 0x33FFFFFF,
                         dp(context, 22), dp(context, 22), dp(context, 10)));
                 Motion.touch(go);
             } else {
                 GradientDrawable pill = new GradientDrawable();
-                pill.setColor(Accent.colour());
+                pill.setColor(skin.accentInk());
                 pill.setCornerRadius(dp(context, 12));
                 go.setBackground(pill);
             }
@@ -837,7 +837,7 @@ public final class Popup {
                             String yes,final Runnable onYes,String no,final Runnable onNo,
                             String tick,final Ticked onTick,final boolean pinned) {
         try {
-            Skin skin = Skin.remembered(context);
+            Skin skin = Skin.forSettings(context);
             final Dialog dialog = new SheetDialog(context);
             lastAsked = new java.lang.ref.WeakReference<>(dialog);
             Window window = dialog.getWindow();
@@ -860,7 +860,7 @@ public final class Popup {
             inside(context, card, true);
             GradientDrawable background = new Design.FixedGradient();
             RadonStyle options = RadonStyle.get();
-            background.setColor(options.surface(m3() ? Design.m3SurfaceLow(skin) : skin.card));
+            background.setColor(options.surface(skin.card));
             background.setCornerRadius(dp(context, options.corners));
             card.setBackground(background);
 
@@ -896,9 +896,9 @@ public final class Popup {
             if (tick != null) {
                 final M3Switch box = new M3Switch(context);
                 if (m3()) {
-                    box.colours(Design.m3Primary(skin), Design.m3OnSurfaceVariant(skin), Design.m3SurfaceLow(skin));
+                    box.colours(skin.accentInk(), Design.m3OnSurfaceVariant(skin), Design.m3SurfaceLow(skin));
                 } else {
-                    box.colours(Accent.colour(), skin.muted(), skin.card);
+                    box.colours(skin.accentInk(), skin.muted(), skin.card);
                 }
                 box.setChecked(false);
                 box.setOnChanged(new M3Switch.OnChanged() {
@@ -942,7 +942,7 @@ public final class Popup {
                     refuse.setMinHeight(dp(context, 44));
                     refuse.setMinimumHeight(dp(context, 44));
                     refuse.setBackground(Expressive.tile(context, Design.m3TonalContainer(skin),
-                            (Design.m3Primary(skin) & 0xFFFFFF) | 0x24000000,
+                            (skin.accentInk() & 0xFFFFFF) | 0x24000000,
                             dp(context, 22), dp(context, 22), dp(context, 10)));
                     Motion.touch(refuse);
                 }
@@ -960,7 +960,7 @@ public final class Popup {
             TextView accept = new TextView(context);
             accept.setMinHeight(dp(context, 48));
             accept.setText(yes);
-            accept.setTextColor(m3() ? Design.m3OnPrimary(skin) : onAccent());
+            accept.setTextColor(skin.onAccent());
             accept.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             accept.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             accept.setGravity(Gravity.CENTER);
@@ -969,12 +969,12 @@ public final class Popup {
             if (m3()) {
                 accept.setMinHeight(dp(context, 44));
                 accept.setMinimumHeight(dp(context, 44));
-                accept.setBackground(Expressive.tile(context, Design.m3Primary(skin), 0x33FFFFFF,
+                accept.setBackground(Expressive.tile(context, skin.accentInk(), 0x33FFFFFF,
                         dp(context, 22), dp(context, 22), dp(context, 10)));
                 Motion.touch(accept);
             } else {
                 GradientDrawable pill = new GradientDrawable();
-                pill.setColor(Accent.colour());
+                pill.setColor(skin.accentInk());
                 pill.setCornerRadius(dp(context, 24));
                 accept.setBackground(pill);
             }
@@ -1020,7 +1020,7 @@ public final class Popup {
         inside(context, card, false);
 
         GradientDrawable background = new GradientDrawable();
-        background.setColor(m3() ? Design.m3SurfaceHigh(skin) : skin.card);
+        background.setColor(skin.card);
         background.setCornerRadius(Math.max(skin.radius, dp(context, 28)));
         card.setBackground(background);
 
@@ -1051,7 +1051,7 @@ public final class Popup {
 
         TextView close = new TextView(context);
         close.setText(button == null || button.length() == 0 ? Text.CLOSE : button);
-        close.setTextColor(m3() ? Design.m3OnPrimary(skin) : onAccent());
+        close.setTextColor(skin.onAccent());
         close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         close.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         close.setGravity(Gravity.CENTER);
@@ -1062,12 +1062,12 @@ public final class Popup {
         if (m3()) {
             close.setPadding(dp(context, 24), 0, dp(context, 24), 0);
             close.setMinWidth(dp(context, 84));
-            close.setBackground(Expressive.tile(context, Design.m3Primary(skin), 0x33FFFFFF,
+            close.setBackground(Expressive.tile(context, skin.accentInk(), 0x33FFFFFF,
                     dp(context, 20), dp(context, 20), dp(context, 10)));
             Motion.touch(close);
         } else {
             GradientDrawable pill = new GradientDrawable();
-            pill.setColor(Accent.colour());
+            pill.setColor(skin.accentInk());
             pill.setCornerRadius(dp(context, 24));
             close.setBackground(pill);
         }
@@ -1151,11 +1151,7 @@ public final class Popup {
     }
 
     /** Dark letters on a light accent, white on a dark one. */
-    private static int onAccent() {
-        int colour = Accent.colour();
-        int red = (colour >> 16) & 0xFF, green = (colour >> 8) & 0xFF, blue = colour & 0xFF;
-        return (red * 299 + green * 587 + blue * 114) / 1000 > 150 ? 0xFF1C2C24 : 0xFFFFFFFF;
-    }
+
 
     private static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);

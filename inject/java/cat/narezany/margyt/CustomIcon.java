@@ -138,7 +138,7 @@ final class CustomIcon {
     }
 
     private static void sheet(final Activity activity, final Bitmap picture) {
-        final Skin skin = Skin.remembered(activity);
+        final Skin skin = Skin.forSettings(activity);
         final Panel panel = Panel.with(activity, skin, Text.CUSTOM_ICON).subtitle(Text.CUSTOM_ICON_NOTE);
         final boolean[] fill = {true};
         final Bitmap[] made = {render(picture, true), render(picture, false)};

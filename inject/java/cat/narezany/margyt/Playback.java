@@ -23,6 +23,8 @@ public final class Playback {
         return AccountAppearance.prefs(Margy.context());
     }
 
+    static void reloadSettings() { quality = h264 = -1; }
+
     static int quality() {
         int now = quality;
         if (now < 0) {

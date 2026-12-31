@@ -26,7 +26,6 @@ from .toolchain import Toolchain
 
 PACKAGE = "cat.narezany.margyt"
 SETTINGS_ACTIVITY = PACKAGE + ".SettingsActivity"
-STORE_ACTIVITY = PACKAGE + ".StoreActivity"
 STARTUP_PROVIDER = PACKAGE + ".MargyProvider"
 ALARM_RECEIVER = PACKAGE + ".StreakAlarm"
 # What an exact streak alarm needs: the alarm itself, a wake lock while it
@@ -263,8 +262,6 @@ class Build:
         else:
             manifest_module.add_activity(manifest, SETTINGS_ACTIVITY, SETTINGS_LABEL, theme)
             self.detail("%s declared, reached from TikTok's own settings" % SETTINGS_ACTIVITY)
-        manifest_module.add_activity(manifest, STORE_ACTIVITY, SETTINGS_LABEL, theme)
-        manifest_module.add_activity(manifest, PACKAGE + ".PluginEditorActivity", SETTINGS_LABEL, theme)
         # the birthday game (2.3.1): sideways (6 = sensorLandscape), and a turn or a keyboard does not restart it
         if not NO_PARTY:
             manifest_module.add_activity(manifest, PACKAGE + ".PartyActivity", SETTINGS_LABEL,
@@ -273,14 +270,7 @@ class Build:
         manifest_module.add_activity(manifest, PACKAGE + ".SeasonActivity", SETTINGS_LABEL,
                                      self.tools.framework_constant("Theme_Black_NoTitleBar_Fullscreen"),
                                      orientation=6, config_changes=0x0DA0)
-        # where MargyCode asks to be let in: a window over whatever's on screen, 0x01030010 is Theme.Translucent.NoTitleBar
-        manifest_module.add_activity(manifest, PACKAGE + ".DevLinkActivity", SETTINGS_LABEL, 0x01030010)
-        # a .mtp opened from a file manager comes to the mod (Theme.NoDisplay: it only hands the file on)
-        manifest_module.add_file_opener(manifest, PACKAGE + ".PluginOpenActivity", "Плагин MargyT", 0x01030055, "mtp", ["application/octet-stream", "application/zip", "application/x-zip-compressed"])
-        # Margy Store under its new name and its old one: without this Android 11
-        # and later will not tell the mod whether the store is there at all
-        manifest_module.add_queries(manifest, ["cat.narezany.store", "cat.narezany.patcher", "cat.narezany.margycode", "com.nothing.thirdparty"])
-        self.detail("%s declared, the plugin store" % STORE_ACTIVITY)
+        manifest_module.add_queries(manifest, ["cat.narezany.store", "cat.narezany.patcher", "com.nothing.thirdparty"])
 
         if not self.lite and not manifest_module.has_activity(manifest, TIKTOK_SETTINGS):
             raise RuntimeError(
@@ -708,8 +698,6 @@ class Build:
                 path = os.path.join(folder, name)
                 relative = os.path.relpath(path, party_root).replace(os.sep, "/")
                 entries.append(("assets/margyt/party/" + relative, path))
-        for key, source in (("crown", "frame_owner.png"), ("glow", "frame_supporter.png")):
-            entries.append(("assets/radontok/" + key + ".png", os.path.join(self.root, "server", "icons", source)))
         from . import outline
         with open(os.path.join(asset_root, "radontok", "outline.txt"), encoding="utf-8") as source:
             for name, vector in outline.icons(source):

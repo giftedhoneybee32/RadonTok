@@ -6,7 +6,7 @@
   "notes": "Stable release based on MargyT 3.1. Updated dashboard, glass effects and system bar spacing.",
   "notes_ru": "Стабильный выпуск на базе MargyT 3.1. Обновлены главная страница настроек, эффекты стекла и отступы системных панелей.",
   "notes_uk": "Стабільний випуск на базі MargyT 3.1. Оновлено головну сторінку налаштувань, ефекти скла та відступи системних панелей.",
-  "versionCode": 2024709038,
+  "versionCode": 2024709040,
   "base": "MargyT 3.1",
   "channel": "stable"
 }

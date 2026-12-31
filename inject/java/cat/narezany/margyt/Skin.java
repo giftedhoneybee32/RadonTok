@@ -98,11 +98,33 @@ final class Skin {
         return fallback(context);
     }
 
-    /**
-     * MargyT's own settings in Material 3: the page as remembered, the cards a step
-     * above it in the same neutral (surface container), not the lighter card TikTok
-     * draws. Glass and Fluent keep the measured one.
-     */
+    /** Keep selection labels legible, including when a custom accent is close to the card. */
+    int accentInk() {
+        int base = Accent.colour();
+        int toward = dark() ? 0xFFFFFFFF : 0xFF000000;
+        double background = light(card) + .05;
+        for (int step = 0; step < 10; step++) {
+            int colour = NavBar.mix(base, toward, step / 10f);
+            double ratio = (light(colour) + .05) / background;
+            if (ratio >= 4.5 || ratio <= 1 / 4.5) return colour;
+        }
+        return toward;
+    }
+
+    int onAccent() {
+        return light(accentInk()) > .179 ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    private static double light(int c) {
+        return .2126 * linear(Color.red(c)) + .7152 * linear(Color.green(c)) + .0722 * linear(Color.blue(c));
+    }
+
+    private static double linear(int value) {
+        double v = value / 255.0;
+        return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+    }
+
+    /** RadonTok surfaces follow the selected preset even on a light TikTok page. */
     static Skin forSettings(Context context) {
         cat.narezany.margyt.holiday.HolidayTheme event = cat.narezany.margyt.holiday.HolidayManager.active(context);
         Accent.seasonal(event == null ? 0 : event.tint);
